@@ -335,6 +335,20 @@ body.scene-marvel.marvel-porta #btnDoor {
     bottom: calc(232px + env(safe-area-inset-bottom));
   }
 }
+/* O NINJA VERMELHO: ◀ ▶ ⬆, ⚔️ espada (btnFire), 🌪️ giro/buzina (btnHorn, por cima do ◀) e o 🚪 das carrinhas (btnDoor) */
+body.scene-ninjavermelho #btnLeft,
+body.scene-ninjavermelho #btnRight,
+body.scene-ninjavermelho #btnJump,
+body.scene-ninjavermelho #btnFire { display: block; }
+body.scene-ninjavermelho #btnHorn {
+  display: block;
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(214, 40, 40, 0.55);
+}
+body.scene-ninjavermelho.nv-giro-espera #btnHorn { opacity: 0.4; }
+body.scene-ninjavermelho.nv-porta #btnDoor { display: block; }
+body.scene-ninjavermelho.nv-descansa .ctl { display: none !important; }
+#btnPlayNinjaVermelho { background: linear-gradient(#e63946, #7a0c16); }
 /* OS CAÇADORES: ◀ ▶ ⬆, 🎯 segurar = mira, largar = dispara (btnFire) e o apito 📣 (btnHorn, por cima do ◀) */
 body.scene-cacadores #btnLeft,
 body.scene-cacadores #btnRight,
