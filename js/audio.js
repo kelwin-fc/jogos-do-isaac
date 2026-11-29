@@ -225,7 +225,7 @@
   A.startMusic = function () {
     if (A.musicTimer) return;
     A.musicTimer = setInterval(function () {
-      if (!A.on || !A.ctx || (window.G && G.paused)) return;
+      if (!A.on || !A.ctx || A.semMusica || (window.G && G.paused)) return;   // nas histórias não há música, para se ouvir a leitura
       const step = A.musicStep++;
       let tm = TEMAS[A.tema];
       if (!tm && A.tema) tm = TEMAS[A.tema] = compoe(A.tema);
@@ -261,6 +261,7 @@
   if (window.speechSynthesis && speechSynthesis.addEventListener) {
     speechSynthesis.addEventListener('voiceschanged', function () { vozes = speechSynthesis.getVoices(); });
   }
+  A.voz = escolheVoz;   // (as histórias leem com a mesma voz e seguem as palavras)
   A.fala = function (txt, fila, tom) {
     A.ultimaFala = txt;
     if (!A.on || !window.speechSynthesis) return;

@@ -69,8 +69,9 @@
   G.setScene = function (name) {
     cur = G.scenes[name];
     if (G.ze) G.ze.entra(name);
+    G.audio.semMusica = name === 'historias';
     G.audio.tema = name;   // cada jogo tem a sua música (o Star Wars e o Halloween põem a deles no enter)
-    document.body.classList.remove('scene-flight', 'scene-jungle', 'scene-parachute', 'scene-castle', 'scene-futebol', 'scene-escape', 'scene-carros', 'scene-barbie', 'scene-ninja', 'scene-morcegos', 'scene-damas', 'scene-viuvas', 'scene-pista', 'scene-egito', 'scene-dragao', 'scene-classico', 'scene-paifilho', 'scene-robocarro', 'robocarro-especial-espera', 'scene-mar', 'mar-orca-espera', 'scene-casamarvel', 'casa-especial-espera', 'scene-chita', 'chita-salto-espera', 'scene-lobinhos', 'lobos-salto-espera', 'scene-pokebola', 'pokebola-super-espera', 'scene-bulbasaur', 'bulba-chicote-espera', 'scene-mina', 'scene-bowling', 'scene-cobras', 'scene-legos', 'scene-marvel', 'scene-mauzoes', 'scene-pokemon', 'scene-ash', 'ash-campo-espera', 'scene-robos', 'robos-super', 'scene-starwars', 'scene-halloween', 'scene-rei', 'rei-corneta-espera', 'scene-ninjaslego', 'nl-super-espera', 'scene-dragaorobo', 'dr-ia-espera', 'dr-carro', 'sw-dentro', 'sw-forca-espera', 'sw-pe', 'walking', 'picking', 'cacador', 'marvel-porta', 'marvel-dentro', 'scene-corridamarvel', 'cm-porta', 'cm-dentro', 'cm-horn-espera', 'cm-turbo-vazio', 'marvel-campo-espera', 'ash-dentro');
+    document.body.classList.remove('scene-flight', 'scene-jungle', 'scene-parachute', 'scene-castle', 'scene-futebol', 'scene-escape', 'scene-carros', 'scene-barbie', 'scene-ninja', 'scene-morcegos', 'scene-damas', 'scene-viuvas', 'scene-pista', 'scene-egito', 'scene-dragao', 'scene-classico', 'scene-paifilho', 'scene-robocarro', 'robocarro-especial-espera', 'scene-mar', 'mar-orca-espera', 'scene-casamarvel', 'casa-especial-espera', 'scene-chita', 'chita-salto-espera', 'scene-lobinhos', 'lobos-salto-espera', 'scene-pokebola', 'pokebola-super-espera', 'scene-bulbasaur', 'bulba-chicote-espera', 'scene-mina', 'scene-bowling', 'scene-cobras', 'scene-legos', 'scene-marvel', 'scene-mauzoes', 'scene-pokemon', 'scene-ash', 'ash-campo-espera', 'scene-robos', 'robos-super', 'scene-starwars', 'scene-halloween', 'scene-rei', 'rei-corneta-espera', 'scene-ninjaslego', 'nl-super-espera', 'scene-dragaorobo', 'dr-ia-espera', 'dr-carro', 'sw-dentro', 'sw-forca-espera', 'sw-pe', 'walking', 'picking', 'cacador', 'marvel-porta', 'marvel-dentro', 'scene-corridamarvel', 'cm-porta', 'cm-dentro', 'cm-horn-espera', 'cm-turbo-vazio', 'scene-historias', 'scene-cacadores', 'cc-recarga', 'cc-apito-espera', 'cc-descansa', 'marvel-campo-espera', 'ash-dentro');
     document.body.classList.add('scene-' + name);
     if (name === 'halloween') document.body.classList.add('scene-starwars');   // os mesmos botões do Star Wars
     const motorDragao = name === 'dragao' || name === 'classico' || name === 'paifilho';   // os dois jogos do motor do Dragão
@@ -82,6 +83,8 @@
       name === 'egito' ? '🏹' : (motorDragao ? '🤝' : (name === 'cobras' ? '🎉' : (name === 'marvel' ? '🦸' : (name === 'mauzoes' ? '🤝' : (name === 'ash' ? '🔄' : (name === 'robos' ? '👊' : (name === 'ninjaslego' ? '🌀' : (name === 'dragaorobo' ? '✨' : (name === 'robocarro' ? '💥' : (name === 'mar' ? '🐋' : (name === 'casamarvel' ? '💥' : (name === 'chita' || name === 'lobinhos' ? '🐾' : (name === 'pokebola' ? '🌩️' : (name === 'bulbasaur' ? '🌿' : (name === 'mina' ? '⬇️' : (name === 'starwars' || name === 'halloween' ? '✋' : '📯'))))))))))))))));
     // no jogo do Pikachu o botão da porta é a bola de campo de força
     document.getElementById('btnChama').textContent = '🙋';   // o Star Wars troca-o por 🔄 lá fora
+    if (name === 'historias') document.getElementById('btnFire').textContent = '🔊';
+    if (name === 'cacadores') { document.getElementById('btnFire').textContent = '🎯'; document.getElementById('btnHorn').textContent = '📣'; }   // ler outra vez
     document.getElementById('btnDoor').textContent = name === 'casamarvel' ? '🏹' : name === 'ash' ? '🛡️' : (name === 'robos' ? '💥' : '🚪');
     cur.enter();
   };
@@ -89,8 +92,9 @@
   G.goMenu = function () {
     cur = null;
     G.audio.tema = null;
+    G.audio.semMusica = false;
     if (G.ze) G.ze.entra(null);
-    document.body.classList.remove('scene-flight', 'scene-jungle', 'scene-parachute', 'scene-castle', 'scene-futebol', 'scene-escape', 'scene-carros', 'scene-barbie', 'scene-ninja', 'scene-morcegos', 'scene-damas', 'scene-viuvas', 'scene-pista', 'scene-egito', 'scene-dragao', 'scene-classico', 'scene-paifilho', 'scene-robocarro', 'robocarro-especial-espera', 'scene-mar', 'mar-orca-espera', 'scene-casamarvel', 'casa-especial-espera', 'scene-chita', 'chita-salto-espera', 'scene-lobinhos', 'lobos-salto-espera', 'scene-pokebola', 'pokebola-super-espera', 'scene-bulbasaur', 'bulba-chicote-espera', 'scene-mina', 'scene-bowling', 'scene-cobras', 'scene-legos', 'scene-marvel', 'scene-mauzoes', 'scene-pokemon', 'scene-ash', 'ash-campo-espera', 'scene-robos', 'robos-super', 'scene-starwars', 'scene-halloween', 'scene-rei', 'rei-corneta-espera', 'scene-ninjaslego', 'nl-super-espera', 'scene-dragaorobo', 'dr-ia-espera', 'dr-carro', 'sw-dentro', 'sw-forca-espera', 'sw-pe', 'walking', 'picking', 'cacador', 'marvel-porta', 'marvel-dentro', 'scene-corridamarvel', 'cm-porta', 'cm-dentro', 'cm-horn-espera', 'cm-turbo-vazio', 'marvel-campo-espera', 'ash-dentro');
+    document.body.classList.remove('scene-flight', 'scene-jungle', 'scene-parachute', 'scene-castle', 'scene-futebol', 'scene-escape', 'scene-carros', 'scene-barbie', 'scene-ninja', 'scene-morcegos', 'scene-damas', 'scene-viuvas', 'scene-pista', 'scene-egito', 'scene-dragao', 'scene-classico', 'scene-paifilho', 'scene-robocarro', 'robocarro-especial-espera', 'scene-mar', 'mar-orca-espera', 'scene-casamarvel', 'casa-especial-espera', 'scene-chita', 'chita-salto-espera', 'scene-lobinhos', 'lobos-salto-espera', 'scene-pokebola', 'pokebola-super-espera', 'scene-bulbasaur', 'bulba-chicote-espera', 'scene-mina', 'scene-bowling', 'scene-cobras', 'scene-legos', 'scene-marvel', 'scene-mauzoes', 'scene-pokemon', 'scene-ash', 'ash-campo-espera', 'scene-robos', 'robos-super', 'scene-starwars', 'scene-halloween', 'scene-rei', 'rei-corneta-espera', 'scene-ninjaslego', 'nl-super-espera', 'scene-dragaorobo', 'dr-ia-espera', 'dr-carro', 'sw-dentro', 'sw-forca-espera', 'sw-pe', 'walking', 'picking', 'cacador', 'marvel-porta', 'marvel-dentro', 'scene-corridamarvel', 'cm-porta', 'cm-dentro', 'cm-horn-espera', 'cm-turbo-vazio', 'scene-historias', 'scene-cacadores', 'cc-recarga', 'cc-apito-espera', 'cc-descansa', 'marvel-campo-espera', 'ash-dentro');
     document.body.classList.add('splash-on');
     if (G.audio.engineSet) G.audio.engineSet(0);
     if (G.audio.cala) G.audio.cala();   // a voz (Legos, Marvel) não fica a falar no menu
@@ -332,6 +336,11 @@
   document.getElementById('btnPlayBulbasaur').addEventListener('click', function () { startGame('bulbasaur'); });
   document.getElementById('btnPlayPokebola').addEventListener('click', function () { startGame('pokebola'); });
   document.getElementById('btnPlayCasaMarvel').addEventListener('click', function () { startGame('casamarvel'); });
+  // as histórias: cada botão diz qual é (data-historia) e abre o livro nessa
+  Array.prototype.forEach.call(document.querySelectorAll('[data-historia]'), function (b) {
+    b.addEventListener('click', function () { G.historiaPedida = b.getAttribute('data-historia'); startGame('historias'); });
+  });
+  document.getElementById('btnPlayCacadores').addEventListener('click', function () { startGame('cacadores'); });
   document.getElementById('btnPlayCorridaMarvel').addEventListener('click', function () { startGame('corridamarvel'); });
   document.getElementById('btnPlayMar').addEventListener('click', function () { startGame('mar'); });
   document.getElementById('btnPlayRoboCarro').addEventListener('click', function () { startGame('robocarro'); });
@@ -360,9 +369,11 @@
     { id: 'aventuras', nome: 'AVENTURAS', ic: '🚀', cor: 'linear-gradient(#7b7ff2, #2b2d7a)',
       jogos: ['btnPlayMina', 'btnPlayBulbasaur', 'btnPlayStarWars', 'btnPlayHalloween', 'btnPlayRei', 'btnPlayDragaoRobo', 'btnPlayRoboCarro', 'btnPlayEgito', 'btnPlayFly', 'btnPlayCastle'] },
     { id: 'animais', nome: 'ANIMAIS', ic: '🐆', cor: 'linear-gradient(#9ae66e, #1f7a3a)',
-      jogos: ['btnPlayLobinhos', 'btnPlayChita', 'btnPlayMar', 'btnPlayCobras', 'btnPlayMorcegos', 'btnPlayViuvas', 'btnPlayPokemon', 'btnPlayAsh'] },
+      jogos: ['btnPlayCacadores', 'btnPlayLobinhos', 'btnPlayChita', 'btnPlayMar', 'btnPlayCobras', 'btnPlayMorcegos', 'btnPlayViuvas', 'btnPlayPokemon', 'btnPlayAsh'] },
     { id: 'desporto', nome: 'FUTEBOL E CARROS', ic: '⚽', cor: 'linear-gradient(#5b9bff, #0b3ea8)',
       jogos: ['btnPlayPokebola', 'btnPlayPaiFilho', 'btnPlayClassico', 'btnPlayDragao', 'btnPlayFutebol', 'btnPlayCarros', 'btnPlayPista'] },
+    { id: 'historias', nome: 'HISTÓRIAS', ic: '📖', cor: 'linear-gradient(#f4d58d, #b07d2b)',
+      jogos: ['btnHistTutankamon'] },
     { id: 'brincar', nome: 'BRINCAR', ic: '🧸', cor: 'linear-gradient(#ff7fbf, #c2185b)',
       jogos: ['btnPlayBowling', 'btnPlayLegos', 'btnPlayBarbie', 'btnPlayDamas'] }
   ];

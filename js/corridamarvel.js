@@ -53,7 +53,11 @@
     VILAO_VEL: 160, DIST: [230, 470], VOO_Y: [-120, -200],
     SUPER_N: 16, SUPER_DANO: 3, AMIGO_CADA: 2, POLICIA_V: 650,
     CD_K: 1.0,
-    DANO_PODER: { raio: 1, teia: 1, escudo: 1, trovao: 2, smash: 2, garras: 1.5, laser: 1, paus: 2 }
+    // os carros do meio da rua: só NÓS entramos (pedido do Isaac: "e tem de ser fácil")
+    // polícias na rua com pistolas, que ajudam na luta (pedido do Isaac)
+    GUARDAS: 3, GUARDA_CD: [1.6, 2.8], GUARDA_ALC: 650, GUARDA_DANO: 0.5, GUARDA_V: 820,
+    CARRO_K: 1.85, CARRO_T: 7, CARRO_PERTO: 110, CARRO_CAI: 1.1,
+    DANO_PODER: { raio: 1, teia: 1, escudo: 1, trovao: 2, smash: 2, garras: 1.5, laser: 1, paus: 2, pistola: 1 }
   };
 
   /* ---------- a cidade ---------- */
@@ -137,7 +141,15 @@
     { id: 'aranha', nome: 'Homem-Aranha', poder: 'teia', cd: 0.38, tronco: '#d62828', bracos: '#d62828', pernas: '#1d4e89' }
   ];
   function MA() { return (G.scenes.marvel && G.scenes.marvel.api) || null; }
-  function HEROIS() { const m = MA(); return m && m.herois ? m.herois : HER_FALHA; }
+  // também nos podemos transformar em POLÍCIA, de pistola (pedido do Isaac): vem depois dos heróis no 🦸
+  const POLICIA_HEROI = { id: 'policiaH', nome: 'Polícia', poder: 'pistola', cd: 0.28,
+    tronco: '#1d3557', bracos: '#1d3557', pernas: '#111', ancas: '#111', pes: '#111' };
+  let herCache = null, herBase = null;
+  function HEROIS() {
+    const m = MA(), base = m && m.herois ? m.herois : HER_FALHA;
+    if (base !== herBase) { herBase = base; herCache = base.concat([POLICIA_HEROI]); }
+    return herCache;
+  }
   function VILOES() {
     const m = MA();
     return m && m.viloesDef ? m.viloesDef : [{ id: 'loki', nome: 'Loki', cor: '#52b788', tronco: '#1b5e20', bracos: '#1b5e20', pernas: '#111' }];
@@ -161,6 +173,7 @@
   let fase = 'escolha', faseT = 0, ronda = 1, hi = 0, perdas = 0, piloto = false;
   let corredores = [], classif = [], tempoCorrida = 0, contagem = 0, fimT = -1, posFinal = 0;
   let obst = [], boosts = [], pads = [];
+  let guardas = [], balasPol = [];
   let viloes = [], fila = [], tiros = [], tirosMaus = [], raios = [], ondas = [], arranhoes = [], policias = [], fx = [];
   let civis = [], torcida = [], casas = [], portas = [];
   let vidas = DIF.MAXC, superN = 0, descansos = 0, descRonda = 0, acertos = 0, neutros = 0, lutaT = 0, flash = 0;
@@ -238,7 +251,7 @@
   function novoCorredor(k, lane) {
     const d = HEROIS()[k];
     return { k: k, def: d, mov: MOV[d.id] || MOV_PADRAO, lane: lane, x: PARTIDA, y: 0, vx: 0, vy: 0, noChao: true,
-      plana: null, usouAr: false, turbo: 0, cargas: 0, seta: 0, tonto: 0, buraco: null, fase: rnd(0, TAU), chegou: 0,
+      plana: null, usouAr: false, conduz: null, caiu: 0, turbo: 0, cargas: 0, seta: 0, tonto: 0, buraco: null, fase: rnd(0, TAU), chegou: 0,
       dir: 1, cd: 0, braco: 0, desmonta: null, invul: 0, impulso: 0, garraT: 0, pisao: false, velIA: 1, ia: null, dec: {}, batidas: 0 };
   }
 
@@ -311,7 +324,7 @@
   }
 
   /* ---------- física (a mesma para nós e para os outros) ---------- */
-  function topo(r) { return DIF.VEL * r.mov.vel * r.velIA; }
+  function topo(r) { return DIF.VEL * r.mov.vel * r.velIA * (r.conduz ? DIF.CARRO_K : 1); }
   function buracoEm(x) {
     for (const o of obst) {
       if (o.solido) continue;
@@ -379,6 +392,7 @@
   function fisica(r, dt, ctrl, corrida) {
     r.fase += dt * Math.max(3, Math.abs(r.vx) / 26);
     if (r.turbo > 0) r.turbo -= dt;
+    if (r.caiu > 0) r.caiu -= dt;
     if (r.seta > 0) r.seta -= dt;
     if (r.garraT > 0) r.garraT -= dt;
     if (r.buraco) {
@@ -548,6 +562,49 @@
     banner('🏁 JÁ!', 900);
   }
 
+  // os carros parados no meio da rua: com o herói mesmo atrás de um aparece o 🚪; entra-se e
+  // conduz-se muito depressa uns segundos. Os outros corredores não entram nos carros e, quando
+  // o carro passa por eles, caem (e levantam-se, sem se magoar) — assim ficam para trás
+  function carroPerto(r) {
+    if (r.conduz || !r.noChao || r.y < -1 || r.chegou || r.buraco) return null;
+    for (const o of obst) {
+      if (o.tipo !== 'carro' || o.partido) continue;
+      const d = o.x0 - (r.x + R);
+      if (d > -8 && d < DIF.CARRO_PERTO) return o;
+    }
+    return null;
+  }
+  function carroDoHeroi(r, dt, I) {
+    if (r.conduz) {
+      r.conduz.t -= dt;
+      for (let j = 1; j < corredores.length; j++) {
+        const q = corredores[j];
+        if (q.chegou || q.buraco || q.tonto > 0 || q.caiu > 0) continue;
+        if (Math.abs(q.x - r.x) < 70 && Math.abs(q.y - r.y) < 60) {
+          q.tonto = DIF.CARRO_CAI; q.caiu = DIF.CARRO_CAI; q.vx = 0; q.plana = null;
+          sfx('boing'); faisca(q.x, q.y - 40, '#ffd166', 6, 160);
+        }
+      }
+      const sai = !piloto && (I.justPressed('door') || I.justPressed('down'));
+      if (r.conduz.t <= 0 || sai) {
+        r.conduz = null; r.vy = -420; r.noChao = false; r.usouAr = true;
+        sfx('door'); faisca(r.x, r.y - 30, '#fff', 8, 200);
+        if (!sai) fala('O carro ficou sem gasolina! A correr!');
+      }
+      mostraPorta(true, '🚪');
+      return;
+    }
+    const o = carroPerto(r);
+    mostraPorta(!!o && !piloto, '🚪');
+    if (o && (piloto || I.justPressed('door') || I.justPressed('down'))) {
+      o.partido = true; o.levado = true;
+      r.conduz = { t: DIF.CARRO_T, cor: o.cor };
+      r.x = o.x0 + 80; r.vx = Math.max(r.vx, 300);
+      sfx('door'); sfx('vroom'); fala('Vou de carro! Brrrum!');
+      banner('🚗 Só tu podes ir de carro!', 1500);
+    }
+  }
+
   function updateCorrida(dt) {
     tempoCorrida += dt;
     const me = eu();
@@ -558,6 +615,11 @@
       else if (i === 0) {
         if (piloto) ctrl = pilotoCorrida(r, true);
         else ctrl = { x: I.axis().x, saltar: I.justPressed('jump'), turbo: I.justPressed('fire') };
+        if (r.conduz) {
+          // no carro: anda sempre para a frente e salta sozinho por cima de tudo (é fácil)
+          const pc = pilotoCorrida(r, true);
+          ctrl.x = Math.max(0.6, ctrl.x || 1); ctrl.saltar = ctrl.saltar || pc.saltar;
+        }
       } else {
         // elástico: quem vai muito à frente de nós abranda, quem vai muito atrás acelera
         const d = r.x - me.x;
@@ -574,6 +636,7 @@
         if (i === 0) { sfx('vroom'); fala('Turbo!'); }
       }
       fisica(r, dt, ctrl, true);
+      if (i === 0) carroDoHeroi(r, dt, I);
       // apanhar raios de turbo
       for (const b of boosts) {
         if (b.pegos[i]) continue;
@@ -610,7 +673,8 @@
     fase = 'podio'; faseT = 0;
     ganhou = posFinal === 1;
     const ordem = ordemFinal();
-    corredores.forEach(function (r) { r.ordem = ordem.indexOf(r); r.vx = 0; r.turbo = 0; r.plana = null; r.buraco = null; });
+    mostraPorta(false, '🚪');
+    corredores.forEach(function (r) { r.ordem = ordem.indexOf(r); r.conduz = null; r.caiu = 0; r.vx = 0; r.turbo = 0; r.plana = null; r.buraco = null; });
     resultados.push({ ronda: ronda, pos: posFinal, tempo: +tempoCorrida.toFixed(1), batidas: eu().batidas });
     if (ganhou) {
       perdas = 0;
@@ -634,6 +698,11 @@
     vidas = DIF.MAXC; superN = 0; descRonda = 0; neutros = 0; acertos = 0;
     viloes = []; tiros = []; tirosMaus = []; raios = []; ondas = []; arranhoes = []; policias = [];
     fila = baralha(VILOES());
+    // os polícias saem dos carros e ficam na rua, de pistola, a ajudar
+    guardas = []; balasPol = [];
+    for (let k = 0; k < DIF.GUARDAS; k++) {
+      guardas.push({ x: ARENA0 + 500 + k * (ARENA1 - ARENA0 - 1000) / Math.max(1, DIF.GUARDAS - 1), dir: 1, cd: rnd(1, 2.5), braco: 0, fase: rnd(0, TAU) });
+    }
     sfx('sirene');
     fala('Os vilões estão a atacar a cidade! Vamos apanhá-los!', true);
     banner('⚠️ Os vilões atacam a cidade!', 2600);
@@ -681,8 +750,48 @@
     updateViloes(dt);
     updateTiros(dt);
     updatePolicias(dt);
+    updateGuardas(dt);
     // acabou?
     if (!fila.length && viloes.length && viloes.every(function (v) { return v.estado === 'preso' || v.estado === 'amigo'; })) vaiFesta();
+  }
+
+  function updateGuardas(dt) {
+    for (const g of guardas) {
+      g.cd -= dt; g.braco = Math.max(0, g.braco - dt * 3);
+      let alvo = null, md = DIF.GUARDA_ALC;
+      for (const v of livres()) { const d = Math.abs(v.x - g.x); if (d < md) { md = d; alvo = v; } }
+      if (alvo) g.dir = alvo.x >= g.x ? 1 : -1;
+      if (alvo && g.cd <= 0) {
+        g.cd = rnd(DIF.GUARDA_CD[0], DIF.GUARDA_CD[1]); g.braco = 1;
+        const ox = g.x + g.dir * 22, oy = -48, tx = alvo.x, ty = centroY(alvo);
+        const n = Math.hypot(tx - ox, ty - oy) || 1;
+        balasPol.push({ x: ox, y: oy, vx: (tx - ox) / n * DIF.GUARDA_V, vy: (ty - oy) / n * DIF.GUARDA_V, t: 0 });
+        if (perto(g.x)) sfx('pop');
+      }
+    }
+    for (let i = balasPol.length - 1; i >= 0; i--) {
+      const b = balasPol[i]; b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      let fora = b.t > 1.2;
+      for (const v of livres()) {
+        if (fora) break;
+        if (Math.abs(v.x - b.x) < 30 * (v.def.grande || 1) && Math.abs(centroY(v) - b.y) < 45 * (v.def.grande || 1)) {
+          acerta(v, b.vx > 0 ? 1 : -1, b.dano || DIF.GUARDA_DANO); fora = true;
+        }
+      }
+      if (fora) balasPol.splice(i, 1);
+    }
+  }
+  function guardaDesenho(c, g, t) {
+    c.save(); c.translate(g.x, 0); c.scale(FIG, FIG);
+    boneco(c, POL, { t: t, dir: g.dir, fase: 0, anda: false, braco: 0.75 + g.braco * 0.25 });
+    c.restore();
+    // o boné e a pistola
+    const hy = -altura(POL);
+    c.fillStyle = '#1d3557'; rr(c, g.x - 11, hy - 4, 22, 8, 3); c.fill();
+    c.fillRect(g.x + g.dir * 4, hy, g.dir * 12, 4);
+    c.fillStyle = '#ffd166'; c.beginPath(); c.arc(g.x, hy, 2.5, 0, TAU); c.fill();
+    c.fillStyle = '#343a40'; rr(c, g.x + g.dir * 18 - 7, -52, 14, 7, 2); c.fill();
+    if (g.braco > 0.7) { c.fillStyle = '#ffd166'; c.beginPath(); c.arc(g.x + g.dir * 30, -49, 5, 0, TAU); c.fill(); }
   }
 
   function pilotoLuta(h) {
@@ -742,7 +851,14 @@
     const mx = h.x + h.dir * 26 * (d.grande || 1), my = h.y - altura(d) * 0.58;
     const cd = (d.cd || 0.4) * DIF.CD_K, D = DIF.DANO_PODER;
     h.braco = 1;
-    if (d.poder === 'raio' || d.poder === 'teia') {
+    if (d.poder === 'pistola') {
+      const alvo = alvoMaisPerto(mx, my, h.dir, 760);
+      let vx = h.dir, vy = 0;
+      if (alvo) { const ax = alvo.x - mx, ay = centroY(alvo) - my, n = Math.hypot(ax, ay) || 1; vx = ax / n; vy = ay / n; if (vx * h.dir < 0.2) { vx = h.dir; vy = 0; } }
+      balasPol.push({ x: mx, y: my, vx: vx * 900, vy: vy * 900, t: 0, dano: D.pistola });
+      sfx('pop');
+      h.cd = cd;
+    } else if (d.poder === 'raio' || d.poder === 'teia') {
       const alvo = alvoMaisPerto(mx, my, h.dir, 820);
       let vx = h.dir, vy = 0;
       if (alvo) { const ax = alvo.x - mx, ay = centroY(alvo) - my, n = Math.hypot(ax, ay) || 1; vx = ax / n; vy = ay / n; if (vx * h.dir < 0.2) { vx = h.dir; vy = 0; } }
@@ -1520,6 +1636,7 @@
       }
       return;
     }
+    if (o.levado) return;                 // o carro que nós levámos já não está aqui
     if (o.partido) {
       for (let k = 0; k < 5; k++) { c.fillStyle = k % 2 ? '#c08552' : '#a0673a'; rr(c, x0 - 10 + k * 18, -10 - (k % 2) * 6, 16, 10, 2); c.fill(); }
       return;
@@ -1568,6 +1685,34 @@
     c.restore();
   }
 
+  function carroComHeroi(c, r, d, t, dy) {
+    const w = 160, h = 74, x0 = r.x - w / 2, y = r.y + dy;
+    c.save(); c.translate(0, y);
+    // o herói lá dentro, à janela
+    c.save(); c.translate(r.x + 6, -30); c.scale(FIG * 0.9, FIG * 0.9);
+    boneco(c, d, { t: t, dir: 1, fase: 0, anda: false, braco: 0.3 });
+    c.restore();
+    c.fillStyle = r.conduz.cor; rr(c, x0, -60, w, 46, 12); c.fill();
+    c.globalAlpha = 0.85;
+    c.beginPath(); c.moveTo(x0 + 30, -60); c.lineTo(x0 + 50, -h - 18); c.lineTo(x0 + 56, -h - 18); c.lineTo(x0 + 40, -60); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x0 + w - 40, -60); c.lineTo(x0 + w - 50, -h - 18); c.lineTo(x0 + w - 44, -h - 18); c.lineTo(x0 + w - 22, -60); c.closePath(); c.fill();
+    c.fillRect(x0 + 48, -h - 22, w - 92, 6);
+    c.globalAlpha = 1;
+    const rod = t * 25;
+    for (const wx of [x0 + 34, x0 + w - 34]) {
+      c.fillStyle = '#22223b'; c.beginPath(); c.arc(wx, -14, 15, 0, TAU); c.fill();
+      c.strokeStyle = '#adb5bd'; c.lineWidth = 3; c.beginPath(); c.moveTo(wx + Math.cos(rod) * 9, -14 + Math.sin(rod) * 9); c.lineTo(wx - Math.cos(rod) * 9, -14 - Math.sin(rod) * 9); c.stroke();
+    }
+    c.fillStyle = '#fff3b0'; c.fillRect(x0 + w - 10, -50, 8, 8);
+    // fumo atrás e a barrinha da gasolina por cima
+    c.fillStyle = 'rgba(200,200,200,.6)';
+    for (let k = 0; k < 3; k++) { const f = (t * 3 + k / 3) % 1; c.beginPath(); c.arc(x0 - 10 - f * 50, -18 - f * 14, 6 + f * 10, 0, TAU); c.fill(); }
+    const g = Math.max(0, r.conduz.t / DIF.CARRO_T);
+    c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, r.x - 40, -h - 50, 80, 10, 5); c.fill();
+    c.fillStyle = g > 0.3 ? '#8ac926' : '#f77f00'; rr(c, r.x - 40, -h - 50, 80 * g, 10, 5); c.fill();
+    c.restore();
+  }
+
   function corredorDesenho(c, r, t, i) {
     const d = r.def, sou = i === 0;
     const dy = -r.lane * 5;
@@ -1599,7 +1744,9 @@
     if (P && P.tipo === 'patins') {
       c.fillStyle = 'rgba(0,180,216,.5)'; c.beginPath(); c.ellipse(r.x, r.y + dy + 4, 30, 8, 0, 0, TAU); c.fill();
     }
+    if (r.conduz) { carroComHeroi(c, r, d, t, dy); return; }
     c.save(); c.translate(r.x, r.y + dy); c.scale(FIG, FIG);
+    if (r.caiu > 0) { c.rotate(-1.35); c.translate(-20, 0); }   // caiu de lado (já se levanta)
     if (r.invul > 0 && !r.desmonta && Math.floor(t * 14) % 2) c.globalAlpha = 0.45;
     boneco(c, d, {
       t: t, dir: r.dir, fase: r.fase, anda: r.noChao && Math.abs(r.vx) > 30, noAr: !r.noChao, braco: r.braco || (P ? 0.8 : 0),
@@ -1732,6 +1879,9 @@
       });
       for (const v of viloes) if (v.x > x0 && v.x < x1) vilaoDesenho(c, v, t);
       for (const p of policias) policiaDesenho(c, p, t);
+      for (const g of guardas) if (g.x > x0 - 60 && g.x < x1 + 60) guardaDesenho(c, g, t);
+      c.fillStyle = '#4cc9f0';
+      for (const b of balasPol) { c.beginPath(); c.arc(b.x, b.y, 5, 0, TAU); c.fill(); }
       corredorDesenho(c, eu(), t, 0);
     } else if (fase === 'podio') {
       corredores.slice().sort(function (a, b) { return b.ordem - a.ordem; }).forEach(function (r) {

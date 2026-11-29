@@ -335,6 +335,24 @@ body.scene-marvel.marvel-porta #btnDoor {
     bottom: calc(232px + env(safe-area-inset-bottom));
   }
 }
+/* OS CAÇADORES: ◀ ▶ ⬆, 🎯 segurar = mira, largar = dispara (btnFire) e o apito 📣 (btnHorn, por cima do ◀) */
+body.scene-cacadores #btnLeft,
+body.scene-cacadores #btnRight,
+body.scene-cacadores #btnJump,
+body.scene-cacadores #btnFire { display: block; }
+body.scene-cacadores #btnHorn {
+  display: block;
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(106, 153, 78, 0.6);
+}
+body.scene-cacadores.cc-apito-espera #btnHorn,
+body.scene-cacadores.cc-recarga #btnFire { opacity: 0.4; }
+body.scene-cacadores.cc-descansa .ctl { display: none !important; }
+/* AS HISTÓRIAS: ◀ ▶ mudam de página e 🔊 (btnFire) lê outra vez */
+body.scene-historias #btnLeft,
+body.scene-historias #btnRight,
+body.scene-historias #btnFire { display: block; }
+#btnHistTutankamon { background: linear-gradient(#f4d58d, #c8952e); }
 /* CORRIDA DA MARVEL: ◀ ▶ ⬆, ⚡ turbo/poder (btnFire), 🦸/💥 (btnHorn, por cima do ◀) e a
    porta 🚪/😴 (btnDoor) só quando o herói está à frente de uma; lá dentro só ⚡ e 🚪 */
 body.scene-corridamarvel #btnLeft,
