@@ -699,7 +699,7 @@
   // 4.ª ronda de pedidos do Isaac (2026-10-03): "para chegar à polícia temos de ir de
   // CARRO DE CORRIDA, super rápido, com disparadores no carro; e os mauzões ficam sem
   // veículo quando lhes damos — e eles também dão com pistoladas".
-  const CORRIDA_V = 980, CORRIDA_W = 176;          // o carro dos Vingadores
+  const CORRIDA_V = 1350, CORRIDA_W = 150;         // a MOTA dos Vingadores (era um carro; pedido do Isaac, 2026-11-29: mota e mais rápida)
   const PARQUE_X = CASA_HEROIS.x - 330;            // onde o carro fica quando se vai dormir
   // os vilões que andam a pé vêm de carro (o Venom de mota); os que voam já têm a prancha/jatos
   const VEICULOS = {
@@ -1478,8 +1478,7 @@
     h.invul = 1.3;
     sfx('boing');
     G.shake = Math.max(G.shake, 0.2);
-    vidas = Math.max(0, vidas - 0.5);
-    if (vidas <= 0) setTimeoutJogo(1.0, descansar);
+    // na mota não se perdem corações (pedido do Isaac): só abana e faz boing
   }
 
   function conduz(dt) {
@@ -1488,7 +1487,7 @@
     if (I.isHeld('left')) mv -= 1;
     if (I.isHeld('right')) mv += 1;
     if (mv) car.dir = mv;
-    // arranca depressa e chega MUITO depressa (é um carro de corrida!)
+    // arranca depressa e chega MUITO depressa (é uma mota de corrida!)
     const ac = mv ? (mv * car.vx < 0 ? 5 : 1.8) : 1.4;
     car.vx += (mv * CORRIDA_V - car.vx) * Math.min(1, dt * ac);
     if ((I.justPressed('up') || I.justPressed('jump')) && car.noChao) {
@@ -3329,49 +3328,39 @@
     c.save(); c.translate(car.x + treme, car.y); c.scale(car.dir, 1);
     c.fillStyle = 'rgba(0,0,0,.14)';
     c.beginPath(); c.ellipse(0, -car.y - 3, 92, 8, 0, 0, TAU); c.fill();
-    // asa de trás
-    c.fillStyle = '#3d405b'; rr(c, -84, -64, 8, 30, 2); c.fill();
-    c.fillStyle = '#c1121f'; rr(c, -100, -72, 38, 11, 4); c.fill();
-    c.fillStyle = '#e8b923'; rr(c, -100, -64, 38, 3, 1); c.fill();
-    // disparador de cima (por cima do capô) e o da ilharga
-    c.fillStyle = '#6c757d'; rr(c, 24, -62, 54, 9, 4); c.fill();
-    c.fillStyle = '#495057'; rr(c, 70, -63, 10, 11, 3); c.fill();
-    // a carroçaria em cunha
+    // A MOTA: rodas grandes, quadro vermelho, depósito com o "A", banco, guiador e o disparador à frente
+    rodaCarro(c, -50, -20, 21, car.roda);
+    rodaCarro(c, 52, -20, 21, car.roda * 1.1);
+    c.strokeStyle = '#3d405b'; c.lineWidth = 6; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-50, -20); c.lineTo(-18, -44); c.moveTo(52, -20); c.lineTo(34, -62); c.stroke();
     c.fillStyle = '#c1121f';
-    c.beginPath();
-    c.moveTo(-88, -18); c.lineTo(-88, -48); c.lineTo(-34, -54); c.lineTo(22, -50); c.lineTo(92, -28); c.lineTo(92, -16);
-    c.closePath(); c.fill();
-    c.fillStyle = sombra('#c1121f', -0.2); c.fillRect(-88, -24, 180, 8);
-    c.fillStyle = '#e8b923'; c.fillRect(-88, -30, 178, 5);
-    c.fillStyle = '#6c757d'; rr(c, 34, -42, 48, 8, 3); c.fill();
-    c.fillStyle = '#495057'; rr(c, 76, -43, 10, 10, 3); c.fill();
-    // pinos de Lego na traseira
-    c.fillStyle = sombra('#c1121f', -0.12);
-    for (let k = 0; k < 3; k++) { rr(c, -80 + k * 18, -59, 12, 6, 2); c.fill(); }
-    // o "A" dos Vingadores na porta
-    c.fillStyle = '#f8f9fa'; c.beginPath(); c.arc(-46, -38, 11, 0, TAU); c.fill();
-    c.strokeStyle = '#1d3557'; c.lineWidth = 3; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(-52, -32); c.lineTo(-46, -45); c.lineTo(-40, -32); c.moveTo(-49, -37); c.lineTo(-43, -37); c.stroke();
-    c.lineCap = 'butt';
-    // quem vai lá dentro: o herói ao volante e o vilão algemado atrás
-    c.fillStyle = '#22223b'; c.beginPath(); c.ellipse(-6, -51, 38, 9, 0, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(-40, -36); c.lineTo(-10, -52); c.lineTo(36, -54); c.lineTo(44, -40); c.lineTo(10, -30); c.closePath(); c.fill();
+    c.fillStyle = '#e8b923'; c.fillRect(-36, -38, 74, 4);
+    c.fillStyle = sombra('#c1121f', 0.15); c.beginPath(); c.ellipse(16, -52, 20, 9, 0, 0, TAU); c.fill();   // o depósito
+    c.fillStyle = '#f8f9fa'; c.beginPath(); c.arc(16, -50, 7, 0, TAU); c.fill();
+    c.strokeStyle = '#1d3557'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(12, -46); c.lineTo(16, -54); c.lineTo(20, -46); c.moveTo(14, -49); c.lineTo(18, -49); c.stroke();
+    c.fillStyle = '#22223b'; rr(c, -40, -58, 40, 8, 4); c.fill();   // o banco
+    c.fillStyle = '#6c757d'; rr(c, 30, -46, 42, 7, 3); c.fill();    // o disparador
+    c.fillStyle = '#495057'; rr(c, 68, -47, 9, 9, 3); c.fill();
+    c.strokeStyle = '#22223b'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(34, -62); c.lineTo(26, -74); c.stroke();   // o guiador
+    c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(46, -58, 5, 0, TAU); c.fill();   // o farol
+    c.fillStyle = '#495057'; rr(c, -62, -32, 26, 6, 3); c.fill();    // o escape
+    if (Math.abs(car.vx) > 200) { c.fillStyle = 'rgba(200,200,200,.5)'; c.beginPath(); c.arc(-70 - (t * 80 % 20), -30, 6, 0, TAU); c.fill(); }
+    // quem vai na mota: o herói montado e o vilão algemado atrás
     if (h.conduz) {
-      if (h.carrega) cabecinha(c, h.carrega.def, -38, -64 + Math.sin(t * 9) * 1.5, 1.3, t, {});
-      cabecinha(c, defHeroi(), 0, -68, 1.5, t, {});
+      if (h.carrega) cabecinha(c, h.carrega.def, -44, -74 + Math.sin(t * 9) * 1.5, 1.2, t, {});
+      c.save(); c.translate(-14, -50); c.scale(FIG * 0.95, FIG * 0.95);
+      boneco(c, defHeroi(), { t: t, dir: 1, fase: 0, anda: false, braco: 0.6 });
+      c.restore();
     }
-    c.fillStyle = 'rgba(189,224,254,.55)';
-    c.beginPath(); c.moveTo(18, -51); c.lineTo(30, -50); c.lineTo(22, -72); c.lineTo(14, -72); c.closePath(); c.fill();
-    c.fillStyle = '#fff3b0'; rr(c, 84, -30, 8, 7, 2); c.fill();
-    // fogo dos disparadores
+    // fogo do disparador
     if (car.fogo > 0) {
       const k = car.fogo / 0.12;
       c.fillStyle = 'rgba(255,209,102,' + k + ')';
-      c.beginPath();
-      if (car.lado) c.arc(90, -38, 10 * k + 4, 0, TAU); else c.arc(84, -57, 11 * k + 4, 0, TAU);
-      c.fill();
+      c.beginPath(); c.arc(80, -42, 10 * k + 4, 0, TAU); c.fill();
     }
-    rodaCarro(c, -56, -18, 19, car.roda);
-    rodaCarro(c, 62, -16, 16, car.roda * 1.2);
     c.restore();
     // parado e o herói ao pé: seta a saltar a dizer "entra!"
     if (pertoDoCarro()) {
