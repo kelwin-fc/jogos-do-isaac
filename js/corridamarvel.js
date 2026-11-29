@@ -57,7 +57,8 @@
     // polícias na rua com pistolas, que ajudam na luta (pedido do Isaac)
     GUARDAS: 3, GUARDA_CD: [1.6, 2.8], GUARDA_ALC: 650, GUARDA_DANO: 0.5, GUARDA_V: 820,
     CARRO_K: 1.85, CARRO_T: 7, CARRO_PERTO: 110, CARRO_CAI: 1.1,
-    DANO_PODER: { raio: 1, teia: 1, escudo: 1, trovao: 2, smash: 2, garras: 1.5, laser: 1, paus: 2, pistola: 1 }
+    DANO_PODER: { raio: 1, teia: 1, escudo: 1, trovao: 2, smash: 2, garras: 1.5, laser: 1, paus: 2, pistola: 1, arco: 1 },   // a seta do Gavião bem puxada vale o dobro
+    ARCO_PEGA: 0.12, ARCO_PUXA: 0.3, SETA_V: 1100
   };
 
   /* ---------- a cidade ---------- */
@@ -94,7 +95,9 @@
     thor:    { vel: 0.99, salto: 1.0,  ar: 'martelo', t: 0.85, vy: -20, k: 1.12 },
     hulk:    { vel: 0.97, salto: 1.12, ar: 'duplo',   vy2: 600, parte: true },
     pantera: { vel: 1.03, salto: 1.02, ar: 'dash',    t: 0.35, vy: -110, k: 1.55 },
-    laser:   { vel: 1.01, salto: 1.0,  ar: 'patins',  t: 0.75, vy: 30,  k: 1.1 }
+    laser:   { vel: 1.01, salto: 1.0,  ar: 'patins',  t: 0.75, vy: 30,  k: 1.1 },
+    // o Gavião Arqueiro atira uma seta-gancho lá para cima e balança na corda, como a teia
+    gaviao:  { vel: 1.01, salto: 1.02, ar: 'gancho',  t: 0.8,  vy: 0,   k: 1.18 }
   };
   const MOV_PADRAO = { vel: 1, salto: 1, ar: 'duplo', vy2: 700 };
 
@@ -386,7 +389,7 @@
     }
     r.plana = { tipo: m.ar, t: 0, dur: m.t, vy: m.vy, k: m.k, ax: r.x + Math.max(140, r.vx * m.t * 0.5), ay: r.y - 270 };
     if (m.ar === 'dash') r.vx = Math.max(r.vx, topo(r) * m.k) * (r.dir || 1);
-    if (sou) sfx(m.ar === 'teia' ? 'teia' : (m.ar === 'voo' ? 'repulsor' : (m.ar === 'patins' ? 'zap' : 'whoosh')));
+    if (sou) sfx(m.ar === 'teia' ? 'teia' : (m.ar === 'gancho' ? 'arco' : (m.ar === 'voo' ? 'repulsor' : (m.ar === 'patins' ? 'zap' : 'whoosh'))));
   }
 
   function fisica(r, dt, ctrl, corrida) {
@@ -427,7 +430,7 @@
     if (r.plana) {
       const P = r.plana; P.t += dt;
       const p = Math.min(1, P.t / P.dur);
-      r.vy = P.tipo === 'teia' ? 300 * Math.cos(Math.PI * p) : P.vy;
+      r.vy = P.tipo === 'teia' || P.tipo === 'gancho' ? 300 * Math.cos(Math.PI * p) : P.vy;
       if (P.t >= P.dur) r.plana = null;
     } else if (!r.noChao) r.vy += GRAV * dt;
     let nx = r.x + r.vx * dt;
@@ -693,7 +696,7 @@
     fase = 'luta'; faseT = 0; lutaT = 0;
     obst = []; boosts = []; pads = [];
     const h = eu();
-    h.x = META + 120; h.y = 0; h.vx = 0; h.vy = 0; h.noChao = true; h.turbo = 0; h.seta = 0; h.plana = null;
+    h.x = META + 120; h.y = 0; h.vx = 0; h.vy = 0; h.noChao = true; h.turbo = 0; h.seta = 0; h.plana = null; h.puxar = null;
     h.tonto = 0; h.buraco = null; h.velIA = 1; h.cd = 0; h.invul = 1.5; h.desmonta = null; h.dir = -1;
     vidas = DIF.MAXC; superN = 0; descRonda = 0; neutros = 0; acertos = 0;
     viloes = []; tiros = []; tirosMaus = []; raios = []; ondas = []; arranhoes = []; policias = [];
@@ -733,13 +736,15 @@
     // nós
     let ctrl;
     if (piloto) ctrl = pilotoLuta(h);
-    else ctrl = { x: I.axis().x, saltar: I.justPressed('jump'), ataca: I.isHeld('fire'), super: I.justPressed('horn') };
+    else ctrl = { x: I.axis().x, saltar: I.justPressed('jump'), ataca: I.isHeld('fire'), super: I.justPressed('horn'),
+      puxa: I.justPressed('fire'), segura: I.isHeld('fire') };
     if (h.desmonta) ctrl = { x: 0 };
     fisica(h, dt, ctrl, false);
     if (h.cd > 0) h.cd -= dt;
     if (h.invul > 0) h.invul -= dt;
     if (h.braco > 0) h.braco = Math.max(0, h.braco - dt * 4);
-    if (ctrl.ataca) ataca();
+    if (defHeroi().poder === 'arco') arcoLuta(h, dt, ctrl);
+    else if (ctrl.ataca) ataca();
     if (ctrl.super) superPoder();
     updateDesmonta(h, dt);
     // portas
@@ -812,8 +817,8 @@
       return c;
     }
     const p = defHeroi().poder;
-    const ideal = { raio: 380, teia: 340, escudo: 320, trovao: 380, smash: 140, garras: 160, laser: 150 }[p] || 300;
-    const alcance = { raio: 800, teia: 800, escudo: 620, trovao: 600, smash: 290, garras: 240, laser: 880 }[p] || 600;
+    const ideal = { raio: 380, teia: 340, escudo: 320, trovao: 380, smash: 140, garras: 160, laser: 150, arco: 400 }[p] || 300;
+    const alcance = { raio: 800, teia: 800, escudo: 620, trovao: 600, smash: 290, garras: 240, laser: 880, arco: 860 }[p] || 600;
     const dx = alvo.x - h.x, adx = Math.abs(dx);
     if (adx > ideal + 50) c.x = Math.sign(dx);
     else if (adx < ideal - 70 && ideal > 200) c.x = -Math.sign(dx);
@@ -823,6 +828,8 @@
     if (altoDemais && adx < 220 && h.noChao) c.saltar = true;
     if (adx < alcance && (h.dir === Math.sign(dx) || c.vira)) c.ataca = true;
     if (superN >= DIF.SUPER_N && livres().length >= 2) c.super = true;
+    // o Gavião: carrega, segura até a corda estar toda puxada e larga
+    c.puxa = c.ataca; c.segura = c.ataca && !(h.puxar && h.puxar.puxa >= 1);
     return c;
   }
 
@@ -905,6 +912,9 @@
         sfx('repulsor');
         h.cd = cd;
       }
+    } else if (d.poder === 'arco') {   // (o ⚡ do Gavião passa pelo arcoLuta; isto é um tiro logo)
+      disparaSeta(h, false);
+      h.cd = cd;
     } else if (d.poder === 'garras') {
       h.vx = h.dir * 1100; h.impulso = 0.2; h.garraT = 0.3; h.invul = Math.max(h.invul, 0.3);
       sfx('whoosh');
@@ -918,6 +928,49 @@
       }
       h.cd = cd;
     }
+  }
+  // o arco do Gavião Arqueiro, como na Casa assombrada: carregar no ⚡ tira a seta da aljava
+  // e puxa a corda (~0,3 s, e aí brilha); largar o ⚡ solta a seta. Bem puxada vale por duas
+  function arcoLuta(h, dt, ctrl) {
+    if (h.desmonta) { h.puxar = null; return; }
+    if (!h.puxar) {
+      if (ctrl.puxa && h.cd <= 0) { h.puxar = { pega: DIF.ARCO_PEGA, puxa: 0, solta: false }; sfx('whoosh'); }
+      return;
+    }
+    const A = h.puxar;
+    if (A.pega > 0) A.pega -= dt;
+    else {
+      const antes = A.puxa;
+      A.puxa = Math.min(1, A.puxa + dt / DIF.ARCO_PUXA);
+      if (antes < 1 && A.puxa >= 1) faisca(h.x + h.dir * 34, h.y - altura(defHeroi()) * 0.62, '#ffd166', 5, 120);
+      h.braco = 1;
+    }
+    if (!ctrl.segura) A.solta = true;
+    if (A.solta && A.pega <= 0) {
+      disparaSeta(h, A.puxa >= 1);
+      h.puxar = null; h.cd = (defHeroi().cd || 0.4) * DIF.CD_K;
+    }
+  }
+  function disparaSeta(h, forte) {
+    const d = defHeroi(), D = DIF.DANO_PODER;
+    const mx = h.x + h.dir * 30, my = h.y - altura(d) * 0.62;
+    const alvo = alvoMaisPerto(mx, my, h.dir, 900);
+    let vx = h.dir, vy = 0;
+    if (alvo) { const ax = alvo.x - mx, ay = centroY(alvo) - my, n = Math.hypot(ax, ay) || 1; vx = ax / n; vy = ay / n; if (vx * h.dir < 0.2) { vx = h.dir; vy = 0; } }
+    tiros.push({ tipo: 'seta', x: mx, y: my, vx: vx * DIF.SETA_V, vy: vy * DIF.SETA_V, vida: 1.0, dano: forte ? D.arco * 2 : D.arco, forte: !!forte, t: 0 });
+    h.braco = 1;
+    sfx('arco');
+    if (forte) { sfx('star'); faisca(mx, my, '#ffd166', 6, 160); }
+  }
+  // o que o boneco precisa para desenhar a seta na mão e a corda puxada (igual ao marvel.js)
+  function arcoDesenho(h) {
+    const A = h.puxar;
+    if (!A) return { o: null, bracoT: undefined };
+    if (A.pega > 0) {
+      const u = 1 - A.pega / DIF.ARCO_PEGA;
+      return { o: { pega: Math.max(0.01, u), puxa: 0, seta: false }, bracoT: 2.9 - u * 4.35 };
+    }
+    return { o: { pega: 0, puxa: A.puxa, seta: true }, bracoT: -1.45 };
   }
   function smash() {
     const h = eu();
@@ -1064,12 +1117,14 @@
         }
       }
       tr.x += tr.vx * dt; tr.y += tr.vy * dt;
-      let fora = tr.vida <= 0;
+      if (tr.tipo === 'seta') tr.t += dt;
+      let fora = tr.vida <= 0 || (tr.tipo === 'seta' && tr.y > 10);
       for (const v of livres()) {
         if (tr.acertou && tr.acertou.indexOf(v) >= 0) continue;
         const r = 34 * (v.def.grande || 1);
         if (Math.abs(v.x - tr.x) < r && Math.abs(centroY(v) - tr.y) < r * 1.3) {
           acerta(v, tr.vx >= 0 ? 1 : -1, tr.dano);
+          if (tr.tipo === 'seta') faisca(tr.x, tr.y, tr.forte ? '#ffd166' : '#c77dff', tr.forte ? 12 : 6, 200);
           if (tr.acertou) tr.acertou.push(v); else { fora = true; break; }
         }
       }
@@ -1104,7 +1159,7 @@
       partes[n] = { dx: 0, dy: 0, r: 0, vx: rnd(-90, 90), vy: rnd(-160, -60) - (n === 'cabeca' ? 60 : 0), vr: rnd(-7, 7) };
     }
     h.desmonta = { t: 0, partes: partes };
-    h.vx = 0; h.plana = null; h.impulso = 0; h.invul = DIF.INV + DIF.MONTA + 0.5;
+    h.vx = 0; h.plana = null; h.impulso = 0; h.invul = DIF.INV + DIF.MONTA + 0.5; h.puxar = null;
     sfx('desmonta');
     if (vidas <= 0) depois(DIF.MONTA + 0.6, semCoracoes);
   }
@@ -1140,7 +1195,7 @@
   /* ---------- lá dentro: restaurante, casa de família e a nossa casa ---------- */
   function entraInterior(porta, dormir) {
     const h = eu();
-    h.vx = 0; h.vy = 0; h.plana = null; h.desmonta = null;
+    h.vx = 0; h.vy = 0; h.plana = null; h.desmonta = null; h.puxar = null;
     const tipo = porta.tipo;
     const her = HEROIS();
     const outrosHerois = her.filter(function (d, k) { return k !== hi; });
@@ -1730,6 +1785,17 @@
       c.strokeStyle = 'rgba(34,34,59,.45)'; c.lineWidth = 5; c.beginPath(); c.moveTo(mx, my); c.lineTo(P.ax, P.ay); c.stroke();
       c.strokeStyle = '#fff'; c.lineWidth = 2.6; c.stroke();
     }
+    if (P && P.tipo === 'gancho') {    // a seta-gancho do Gavião espetada lá em cima, com a corda
+      const mx = r.x + 8, my = r.y + dy - altura(d) * 0.95;
+      c.strokeStyle = 'rgba(34,34,59,.45)'; c.lineWidth = 4.5; c.beginPath(); c.moveTo(mx, my); c.lineTo(P.ax, P.ay); c.stroke();
+      c.strokeStyle = '#c9a66b'; c.lineWidth = 2.2; c.stroke();
+      const m = MA();
+      c.save(); c.translate(P.ax, P.ay);
+      const an = Math.atan2(P.ay - my, P.ax - mx);
+      if (m && m.setaGaviao) m.setaGaviao(c, an, false, t);
+      c.restore();
+      c.fillStyle = '#ced4da'; c.beginPath(); c.arc(P.ax + Math.cos(an) * 16, P.ay + Math.sin(an) * 16, 4, 0, TAU); c.fill();
+    }
     if (r.turbo > 0 || r.seta > 0) {   // chamas do turbo e riscos de velocidade
       c.fillStyle = r.turbo > 0 ? 'rgba(255,183,3,.75)' : 'rgba(76,201,240,.6)';
       for (let k = 0; k < 3; k++) {
@@ -1748,9 +1814,11 @@
     c.save(); c.translate(r.x, r.y + dy); c.scale(FIG, FIG);
     if (r.caiu > 0) { c.rotate(-1.35); c.translate(-20, 0); }   // caiu de lado (já se levanta)
     if (r.invul > 0 && !r.desmonta && Math.floor(t * 14) % 2) c.globalAlpha = 0.45;
+    const arco = d.poder === 'arco' && sou && fase === 'luta' && !r.desmonta ? arcoDesenho(r) : { o: null, bracoT: undefined };
     boneco(c, d, {
       t: t, dir: r.dir, fase: r.fase, anda: r.noChao && Math.abs(r.vx) > 30, noAr: !r.noChao, braco: r.braco || (P ? 0.8 : 0),
-      tonto: r.tonto > 0, cima: !!(P && P.tipo === 'teia') || (fase === 'podio' && r.ordem < 3) || (fase === 'festa'),
+      arco: arco.o, bracoT: arco.bracoT,
+      tonto: r.tonto > 0, cima: !!(P && (P.tipo === 'teia' || P.tipo === 'gancho')) || (fase === 'podio' && r.ordem < 3) || (fase === 'festa'),
       jato: P && P.tipo === 'voo' ? 1 : 0, partes: r.desmonta ? r.desmonta.partes : null
     });
     c.restore();
@@ -1901,6 +1969,12 @@
         c.save(); c.translate(tr.x, tr.y); c.rotate(t * 20);
         const an = ['#c1121f', '#f1f1f1', '#c1121f', '#1d4e89'];
         for (let i = 0; i < 4; i++) { c.fillStyle = an[i]; c.beginPath(); c.arc(0, 0, 18 * (1 - i * 0.22), 0, TAU); c.fill(); }
+        c.restore();
+      } else if (tr.tipo === 'seta') {   // a seta do Gavião (o desenho vem do marvel.js)
+        c.save(); c.translate(tr.x, tr.y);
+        const m = MA();
+        if (m && m.setaGaviao) m.setaGaviao(c, Math.atan2(tr.vy, tr.vx), tr.forte, tr.t);
+        else { c.rotate(Math.atan2(tr.vy, tr.vx)); c.strokeStyle = '#d9d9d9'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-26, 0); c.lineTo(14, 0); c.stroke(); }
         c.restore();
       } else if (tr.tipo === 'teia') {
         c.strokeStyle = '#fff'; c.lineWidth = 2;
@@ -2255,6 +2329,7 @@
     portas: function () { return portas.map(function (p) { return { tipo: p.tipo, x: p.x }; }); },
     resultados: function () { return { corridas: resultados.slice(), lutas: lutas.slice() }; },
     obst: function () { return obst; },
+    arco: function () { return eu() ? eu().puxar : null; },
     dif: DIF, meta: META, partida: PARTIDA, arena: [ARENA0, ARENA1]
   };
 

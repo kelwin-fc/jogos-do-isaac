@@ -196,6 +196,46 @@
         }
       }
     },
+    // o Gavião Arqueiro (pedido do Isaac, 2026-11-29): igual ao da Casa assombrada, roxo e
+    // preto, máscara roxa, cabelo curto castanho, a aljava com setas roxas às costas e o
+    // arco na mão. Só desenha isto o Gavião da Marvel (o da Casa assombrada não tem
+    // `poder` e desenha o arco e a máscara à parte, para não ficarem a dobrar).
+    // o.arco = { pega: 0..1 (a tirar a seta), puxa: 0..1 (a corda), seta: true se está na corda }
+    gaviao: {
+      cabeca: function (c, o, d) {
+        if (!d || !d.poder) return;
+        c.fillStyle = '#6b4a2b'; rr(c, -8.6, -71.5, 17.2, 6.5, 3); c.fill(); c.fillRect(-8.6, -68, 3, 5);
+        c.fillStyle = '#5a189a'; rr(c, -6.5, -63.4, 14, 4.6, 2); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.ellipse(-2.2, -61, 1.6, 1.3, 0, 0, TAU); c.ellipse(4.2, -61, 1.6, 1.3, 0, 0, TAU); c.fill();
+        c.fillStyle = '#22223b'; c.beginPath(); c.arc(-1.9, -61, 0.8, 0, TAU); c.arc(4.5, -61, 0.8, 0, TAU); c.fill();
+      },
+      costas: function (c, o, d) {      // a aljava, por trás do corpo, com as penas das setas de fora
+        if (!d || !d.poder) return;
+        c.fillStyle = '#3c096c'; rr(c, -15, -53, 7, 22, 2); c.fill();
+        c.fillStyle = '#c77dff'; c.fillRect(-15, -58, 2, 6); c.fillRect(-11, -59, 2, 7);
+        c.fillStyle = '#7b2cbf'; c.fillRect(-13, -57, 2, 5);
+      },
+      peito: function (c, o, d) {
+        if (!d || !d.poder) return;
+        c.strokeStyle = '#2b2b2b'; c.lineWidth = 2.2;          // a correia da aljava
+        c.beginPath(); c.moveTo(7.5, -50); c.lineTo(-10.5, -30); c.stroke();
+        c.fillStyle = '#c77dff';                               // o alvo roxo no peito
+        c.beginPath(); c.arc(3.5, -42, 3.2, 0, TAU); c.fill();
+        c.fillStyle = '#4a1a6b'; c.beginPath(); c.arc(3.5, -42, 1.4, 0, TAU); c.fill();
+        c.fillStyle = '#1b1b1b'; c.fillRect(-11.6, -30.5, 23.2, 2.4);
+      },
+      mao: function (c, o, d) {         // o arco: em pé fica direito; a apontar fica de lado, com a corda
+        if (!d || !d.poder) return;
+        arcoGaviao(c, o);
+      },
+      maoT: function (c, o, d) {        // a mão de trás com a seta acabada de tirar da aljava
+        if (!d || !d.poder || !o.arco || !(o.arco.pega > 0)) return;
+        c.strokeStyle = '#c77dff'; c.lineWidth = 1.8;
+        c.beginPath(); c.moveTo(0, 8); c.lineTo(0, 30); c.stroke();
+        c.fillStyle = '#e9ecef'; c.beginPath(); c.moveTo(0, 34); c.lineTo(-2.6, 29); c.lineTo(2.6, 29); c.closePath(); c.fill();
+        c.fillStyle = '#7b2cbf'; c.beginPath(); c.moveTo(0, 10); c.lineTo(-3, 5); c.lineTo(0, 7); c.lineTo(3, 5); c.closePath(); c.fill();
+      }
+    },
     capitao: {
       cabeca: function (c) {
         c.fillStyle = '#1d4e89';
@@ -415,6 +455,37 @@
     }
   };
 
+  // o arco do Gavião Arqueiro, desenhado na mão da frente (o braço do boneco aponta para +y).
+  // Em pé o arco fica direito; com o braço esticado (o.braco = 1) fica de lado, com a corda
+  // puxada para trás e a seta pronta. Quando a corda está toda puxada, a seta brilha.
+  function arcoGaviao(c, o) {
+    const A = o.arco || null, mira = Math.max(0, Math.min(1, o.braco || 0));
+    const puxa = A && A.seta ? 2 + 9 * A.puxa : 0, forte = !!(A && A.seta && A.puxa >= 1);
+    c.save(); c.translate(0, 18.5); c.rotate(-Math.PI / 2 * (1 - mira));
+    const cy = -13, R = 15, tx = R * Math.sin(1.2), ty = cy + R * Math.cos(1.2), my = ty - puxa;
+    c.lineCap = 'round';
+    c.strokeStyle = '#5a189a'; c.lineWidth = 2.8;
+    c.beginPath(); c.arc(0, cy, R, Math.PI / 2 - 1.2, Math.PI / 2 + 1.2); c.stroke();
+    c.strokeStyle = '#1b1b1b'; c.lineWidth = 1.8;
+    c.beginPath(); c.arc(0, cy, R, Math.PI / 2 - 0.25, Math.PI / 2 + 0.25); c.stroke();
+    c.strokeStyle = '#f1f3f5'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(-tx, ty); c.lineTo(0, my); c.lineTo(tx, ty); c.stroke();
+    if (A && A.seta) {
+      const ponta = my + 27;
+      if (forte) {
+        c.fillStyle = 'rgba(255,209,102,' + (0.35 + 0.25 * Math.sin((o.t || 0) * 18)) + ')';
+        c.beginPath(); c.arc(0, ponta - 3, 7, 0, TAU); c.fill();
+      }
+      c.strokeStyle = forte ? '#ffd166' : '#c77dff'; c.lineWidth = forte ? 2.6 : 1.8;
+      c.beginPath(); c.moveTo(0, my); c.lineTo(0, ponta - 4); c.stroke();
+      c.fillStyle = forte ? '#fff3b0' : '#e9ecef';
+      c.beginPath(); c.moveTo(0, ponta); c.lineTo(-2.8, ponta - 5.5); c.lineTo(2.8, ponta - 5.5); c.closePath(); c.fill();
+      c.fillStyle = '#7b2cbf';
+      c.beginPath(); c.moveTo(0, my + 5); c.lineTo(-3.2, my); c.lineTo(0, my + 2); c.lineTo(3.2, my); c.closePath(); c.fill();
+    }
+    c.restore();
+  }
+
   function escudo(c, x, y, r, rot) {
     c.save(); c.translate(x, y); c.rotate(rot || 0);
     const an = ['#c1121f', '#f1f1f1', '#c1121f', '#1d4e89'];
@@ -449,6 +520,7 @@
     if (o.algemas) { aF = 0.42; aT = -0.52; }
     if (o.cima) { aF = -2.75; aT = 2.75; }
     if (noAr && !o.cima && !o.algemas && o.braco <= 0) { aF = -0.9; aT = 0.9; }
+    if (o.bracoT !== undefined && o.bracoT !== null && !o.algemas && !o.cima) aT = o.bracoT;   // o Gavião: a mão de trás vai à aljava e puxa a corda
 
     // capa, por trás de tudo
     if (d.capa) {
@@ -495,7 +567,8 @@
       c.beginPath(); c.arc(0, 18.5, 4.3, 0, TAU); c.fill();
       c.fillStyle = sombra(d.maos || AMARELO_LEGO, -0.3);
       c.beginPath(); c.arc(0, 19.8, 1.6, 0, TAU); c.fill();
-      if ((lado > 0 || det.ambas) && det.mao && !o.algemas) det.mao(c, o);
+      if ((lado > 0 || det.ambas) && det.mao && !o.algemas) det.mao(c, o, d);
+      if (lado < 0 && det.maoT && !o.algemas) det.maoT(c, o, d);
       if (o.algemas) {
         c.strokeStyle = '#adb5bd'; c.lineWidth = 1.5;
         c.beginPath(); c.arc(0, 18, 3.6, 0, TAU); c.stroke();
@@ -503,26 +576,27 @@
       c.restore();
     }
 
+    if (det.costas) peca('tronco', 0, -38, function () { det.costas(c, o, d); });   // às costas, por trás do corpo
     peca('bracoT', -9, -40, function () { braco(-1, aT); });
     peca('tronco', 0, -38, function () {
       c.fillStyle = d.tronco;
       c.beginPath(); c.moveTo(-12, -27); c.lineTo(12, -27); c.lineTo(9, -50.5); c.lineTo(-9, -50.5); c.closePath(); c.fill();
       c.strokeStyle = sombra(d.tronco, -0.3); c.lineWidth = 0.8; c.stroke();
-      if (det.peito) det.peito(c, o);
+      if (det.peito) det.peito(c, o, d);
     });
     if (o.algemas) {                  // correntinha entre as mãos
       c.strokeStyle = '#adb5bd'; c.lineWidth = 1.2;
       c.beginPath(); c.moveTo(-1.5, -30); c.lineTo(3, -30.5); c.stroke();
     }
     peca('cabeca', 0, -60, function () {
-      if (det.atras) det.atras(c, o);
+      if (det.atras) det.atras(c, o, d);
       c.fillStyle = d.pele || AMARELO_LEGO;
       rr(c, -3.2, -52.5, 6.4, 3, 1); c.fill();
       rr(c, -8, -68, 16, 17, 5); c.fill();
       c.fillStyle = sombra(d.pele || AMARELO_LEGO, -0.08);
       rr(c, -4.6, -71.6, 9.2, 4.4, 1.6); c.fill();
       if (!d.semRosto) rosto(c, o.tonto ? 'tonto' : (d.expr || 'feliz'), o.t);
-      if (det.cabeca) det.cabeca(c, o);
+      if (det.cabeca) det.cabeca(c, o, d);
       if (o.tonto && d.semRosto) rosto(c, 'tonto', o.t);
     });
     peca('bracoF', 9, -40, function () { braco(1, aF); });
@@ -542,13 +616,13 @@
     const det = DETALHE[d.id] || {};
     o = o || {};
     o.t = t;
-    if (det.atras) det.atras(c, o);
+    if (det.atras) det.atras(c, o, d);
     c.fillStyle = d.pele || AMARELO_LEGO;
     rr(c, -8, -68, 16, 17, 5); c.fill();
     c.fillStyle = sombra(d.pele || AMARELO_LEGO, -0.08);
     rr(c, -4.6, -71.6, 9.2, 4.4, 1.6); c.fill();
     if (!d.semRosto) rosto(c, d.expr || 'feliz', t);
-    if (det.cabeca) det.cabeca(c, o);
+    if (det.cabeca) det.cabeca(c, o, d);
     c.restore();
   }
 
@@ -569,8 +643,13 @@
       pele: '#16161d', tronco: '#1c1c26', bracos: '#1c1c26', maos: '#1c1c26', pernas: '#1c1c26', ancas: '#2b2b3a', pes: '#2b2b3a' },
     // a Menina Laser: de longe dispara raios laser; ao pé dá com os paus elétricos
     { id: 'laser', nome: 'Menina Laser', poder: 'laser', vel: 370, salto: 880, cd: 0.32,
-      tronco: '#7b2cbf', bracos: '#7b2cbf', pernas: '#3c096c', ancas: '#00b4d8', pes: '#00b4d8' }
+      tronco: '#7b2cbf', bracos: '#7b2cbf', pernas: '#3c096c', ancas: '#00b4d8', pes: '#00b4d8' },
+    // o Gavião Arqueiro (como na Casa assombrada): carregar no ⚡ tira a seta da aljava e
+    // puxa a corda; largar o ⚡ solta a seta. Com a corda toda puxada a seta vale por duas
+    { id: 'gaviao', nome: 'Gavião Arqueiro', poder: 'arco', vel: 355, salto: 880, cd: 0.22,
+      pele: '#f2c6a0', tronco: '#4a1a6b', bracos: '#2b2b2b', maos: '#2b2b2b', pernas: '#2b2b2b', ancas: '#4a1a6b', pes: '#1b1b1b' }
   ];
+  const ARCO_PEGA = 0.12, ARCO_PUXA = 0.3, SETA_V = 1100;   // tirar a seta, puxar a corda (s) e a velocidade da seta
   const VILOES = [
     { id: 'loki', nome: 'Loki', tiro: 'magia', cor: '#52b788', expr: 'mau', capa: '#2e7d32',
       tronco: '#1b5e20', bracos: '#1b5e20', maos: '#111', pernas: '#111', ancas: '#111' },
@@ -785,7 +864,7 @@
       for (const a of equipa) if (a.k === novo) { a.k = hi; a.x = heroi.x; a.y = heroi.y; a.cd = rnd(1, 2); }
     }
     hi = novo;
-    heroi.balanco = null; heroi.impulso = 0;
+    heroi.balanco = null; heroi.impulso = 0; heroi.puxar = null;
     heroi.trocaT = 0.45;
     faisca(heroi.x, heroi.y - 50, '#ffd166', 16, 260);
     sfx('monta');
@@ -893,6 +972,9 @@
         sfx('repulsor');
         h.cd = d.cd;
       }
+    } else if (d.poder === 'arco') {
+      disparaSeta(false);
+      h.cd = d.cd;
     } else if (d.poder === 'garras') {
       // um pulo rápido em frente: as garras apanham quem estiver no caminho
       h.vx = h.dir * 1100; h.impulso = 0.2; h.garraT = 0.3;
@@ -908,6 +990,57 @@
       }
       h.cd = d.cd;
     }
+  }
+
+  /* ---------- o arco do Gavião Arqueiro: carregar puxa, largar atira ---------- */
+  // a seta vai ao vilão (ou ladrão) mais perto à frente, como o raio do Homem de Ferro
+  function disparaSeta(forte) {
+    const h = heroi, d = defHeroi();
+    const mx = h.x + h.dir * 30, my = h.y - altura(d) * 0.62;
+    const alvo = alvoMaisPerto(mx, my, h.dir, 900);
+    let vx = h.dir, vy = 0;
+    if (alvo) {
+      const ax = alvo.x - mx, ay = centroY(alvo) - my, n = Math.hypot(ax, ay) || 1;
+      vx = ax / n; vy = ay / n;
+      if (vx * h.dir < 0.2) { vx = h.dir; vy = 0; }
+    }
+    tiros.push({ tipo: 'seta', x: mx, y: my, vx: vx * SETA_V, vy: vy * SETA_V, vida: 1.0, alvo: alvo, forte: !!forte, t: 0 });
+    h.braco = 1;
+    sfx('arco');
+    if (forte) { sfx('star'); faisca(mx, my, '#ffd166', 6, 160); }
+  }
+  // o ⚡ do Gavião em dois tempos (sem botão novo): ao carregar tira a seta da aljava e
+  // começa a puxar a corda (~0,3 s até ao fim, e aí brilha); ao largar, a seta voa.
+  // Um toque rápido também atira: espera só que a seta esteja na corda.
+  function arcoInput(dt) {
+    const h = heroi, d = defHeroi(), I = G.input;
+    if (!h.puxar) {
+      if (I.justPressed('fire') && h.cd <= 0) { h.puxar = { pega: ARCO_PEGA, puxa: 0, solta: false }; sfx('whoosh'); }
+      return;
+    }
+    const A = h.puxar;
+    if (A.pega > 0) A.pega -= dt;
+    else {
+      const antes = A.puxa;
+      A.puxa = Math.min(1, A.puxa + dt / ARCO_PUXA);
+      if (antes < 1 && A.puxa >= 1) faisca(h.x + h.dir * 34, h.y - altura(d) * 0.62, '#ffd166', 5, 120);
+      h.braco = 1;
+    }
+    if (!I.isHeld('fire')) A.solta = true;
+    if (A.solta && A.pega <= 0) {
+      disparaSeta(A.puxa >= 1);
+      h.puxar = null; h.cd = d.cd;
+    }
+  }
+  // o que o boneco precisa para desenhar o arco, a corda e a seta na mão
+  function arcoDesenho(h) {
+    const A = h.puxar;
+    if (!A) return { o: null, bracoT: undefined };
+    if (A.pega > 0) {                  // a mão de trás vai à aljava buscar a seta
+      const u = 1 - A.pega / ARCO_PEGA;
+      return { o: { pega: Math.max(0.01, u), puxa: 0, seta: false }, bracoT: 2.9 - u * 4.35 };
+    }
+    return { o: { pega: 0, puxa: A.puxa, seta: true }, bracoT: -1.45 };
   }
 
   /* ---------- a teia-fio do Homem-Aranha até ao telhado das casas ---------- */
@@ -1124,7 +1257,7 @@
     largaVilao();
     descanso = { t: 0, cama: true };
     h.desmonta = null; h.vx = 0; h.vy = 0; h.x = CAMA_X; h.y = CAMA_Y; h.noChao = true; h.dir = 1;
-    h.carroApoio = null; h.invul = 3.8; h.balanco = null; h.impulso = 0; h.jato = 0;
+    h.carroApoio = null; h.invul = 3.8; h.balanco = null; h.impulso = 0; h.jato = 0; h.puxar = null;
     if (equipa) equipa.forEach(function (a, j) { a.x = CASA_HEROIS.x - 220 - j * 60; a.y = 0; });
     if (semCoracoes) {
       sfx('poof');
@@ -1169,7 +1302,7 @@
   function entraRestaurante() {
     const h = heroi;
     largaVilao();
-    h.vx = 0; h.vy = 0; h.balanco = null; h.impulso = 0; h.jato = 0; h.carroApoio = null;
+    h.vx = 0; h.vy = 0; h.balanco = null; h.impulso = 0; h.jato = 0; h.carroApoio = null; h.puxar = null;
     // quem está a comer nas outras mesas: gente da cidade e alguns Vingadores
     const outros = HEROIS.filter(function (d, k) { return k !== hi; }).sort(function () { return Math.random() - 0.5; }).slice(0, 3);
     const mesas = [];
@@ -1398,13 +1531,13 @@
 
   // o sinal por cima do herói, no ecrã: SIM (verde) e NÃO (vermelho), para tocar
   function placa() {
-    const sc = escala(), h = heroi, L = hudLayout();
+    const sc = escala(), h = heroi;
     const sx = (h.x - cam.x) * sc;
     const topo = h.conduz ? 80 : altura(defHeroi()) + 40;
     const sy = chaoPx() + (h.y - topo - cam.y) * sc;
     const w = 250, hh = 132;
     const x = clamp(sx, w / 2 + 12, G.W - w / 2 - 12);
-    const y = clamp(sy - hh / 2 - 16, L.caraY + L.r + hh / 2 + 10, G.H - hh / 2 - 130);
+    const y = clamp(sy - hh / 2 - 16, caraRect().baixo + hh / 2 + 10, G.H - hh / 2 - 130);
     return { x: x, y: y, w: w, h: hh, r: 34, sim: { x: x - 58, y: y + 22 }, nao: { x: x + 58, y: y + 22 }, px: sx, py: sy };
   }
 
@@ -1452,7 +1585,10 @@
     a.braco = 1;
     const mx = a.x + a.dir * 26 * (d.grande || 1);
     const ax = alvo.x - mx, ay = centroY(alvo) - my, n = Math.hypot(ax, ay) || 1;
-    if (d.poder === 'raio' || d.poder === 'teia' || d.poder === 'escudo') {
+    if (d.poder === 'arco') {          // o Gavião da equipa atira uma seta normal
+      tiros.push({ tipo: 'seta', x: mx, y: my, vx: ax / n * SETA_V, vy: ay / n * SETA_V, vida: 1.0, alvo: alvo, t: 0 });
+      sfx('arco');
+    } else if (d.poder === 'raio' || d.poder === 'teia' || d.poder === 'escudo') {
       const v = d.poder === 'raio' ? 980 : 780;
       tiros.push({ tipo: d.poder === 'escudo' ? 'escudinho' : d.poder, x: mx, y: my, vx: ax / n * v, vy: ay / n * v, vida: 1.0, alvo: alvo, t: 0 });
       sfx(d.poder === 'raio' ? 'repulsor' : (d.poder === 'teia' ? 'teia' : 'escudo'));
@@ -1943,7 +2079,7 @@
       partes[n] = { dx: 0, dy: 0, r: 0, vx: rnd(-90, 90), vy: rnd(-160, -60) - (n === 'cabeca' ? 60 : 0), vr: rnd(-7, 7) };
     }
     h.desmonta = { t: 0, partes: partes };
-    h.vx = 0; h.carroApoio = null; h.balanco = null; h.impulso = 0;
+    h.vx = 0; h.carroApoio = null; h.balanco = null; h.impulso = 0; h.puxar = null;
     sfx('desmonta');
     const perde = Math.min(contaPinos, 6);
     contaPinos -= perde;
@@ -1995,7 +2131,8 @@
       h.vy -= 2700 * dt; h.jato = 1;
       if (h.vy < -380) h.vy = -380;
     }
-    if (I.justPressed('fire') || (I.isHeld('fire') && h.cd <= 0 && (d.poder === 'raio' || d.poder === 'teia'))) ataca();
+    if (d.poder === 'arco') arcoInput(dt);
+    else if (I.justPressed('fire') || (I.isHeld('fire') && h.cd <= 0 && (d.poder === 'raio' || d.poder === 'teia'))) ataca();
 
     // à boleia em cima de um carro da rua: anda com ele
     if (h.carroApoio) {
@@ -2080,7 +2217,7 @@
       else if (toque ? toque === 'cama' : pertoDaCama()) { I.tap = null; deitaNaCama(false); return; }
       else if (pertoDoCarro()) entraNoCarro();
     }
-    if (h.conduz) conduz(dt);
+    if (h.conduz) { h.puxar = null; conduz(dt); }
     else if (h.balanco) balanca(dt);
     else andaAPe(dt);
 
@@ -2263,7 +2400,7 @@
       }
       const bx0 = t.x;
       t.x += t.vx * dt; t.y += t.vy * dt;
-      if (t.tipo === 'escudinho') t.t += dt;
+      if (t.tipo === 'escudinho' || t.tipo === 'seta') t.t += dt;
       // os tiros dos heróis atravessam o campo de força (só fazem um brilhozinho)
       if (campo && !t.passou && t.y > campoTopo() && passaRisco(bx0, t.x)) { t.passou = true; faisca(campo.x, t.y, '#bde0fe', 5, 140); }
       let bateu = false;
@@ -2272,6 +2409,10 @@
         if (tocaAlvo(v, t.x, t.y, 40)) {
           acerta(v, t.vx > 0 ? 1 : -1);
           if (t.tipo === 'teia') v.teia = 2.2;
+          if (t.tipo === 'seta') {         // a seta do Gavião: bem puxada, vale por duas
+            if (t.forte && atacavel(v)) acerta(v, t.vx > 0 ? 1 : -1);
+            faisca(t.x, t.y, t.forte ? '#ffd166' : '#c77dff', t.forte ? 12 : 6, 200);
+          }
           bateu = true; break;
         }
       }
@@ -2377,7 +2518,7 @@
     if (I.tap) {
       const q = caraRect();
       for (let k = 0; k < HEROIS.length; k++) {
-        if (Math.hypot(I.tap.x - q.x(k), I.tap.y - q.y) < q.r + 6) { trocaHeroi(k); break; }
+        if (Math.hypot(I.tap.x - q.x(k), I.tap.y - q.yk(k)) < q.r + 6) { trocaHeroi(k); break; }
       }
     }
     if (I.justPressed('debug9')) desmonta();
@@ -3147,7 +3288,27 @@
       escudo(c, 0, 0, 17, t.t * 14);
     } else if (t.tipo === 'escudinho') {   // o escudo do Capitão quando ele vem na equipa
       escudo(c, 0, 0, 14, t.t * 14);
+    } else if (t.tipo === 'seta') {        // a seta do Gavião Arqueiro, com penas roxas
+      setaGaviao(c, Math.atan2(t.vy, t.vx), t.forte, t.t || 0);
     }
+    c.restore();
+  }
+
+  // a seta a voar (desenhada à volta de 0,0); a que vale por duas brilha a dourado
+  function setaGaviao(c, ang, forte, tt) {
+    c.save(); c.rotate(ang);
+    if (forte) {
+      c.fillStyle = 'rgba(255,209,102,' + (0.35 + 0.2 * Math.sin(tt * 30)) + ')';
+      rr(c, -36, -9, 62, 18, 9); c.fill();
+    }
+    c.strokeStyle = forte ? '#ffd166' : '#d9d9d9'; c.lineWidth = forte ? 3.4 : 2.6;
+    c.beginPath(); c.moveTo(-26, 0); c.lineTo(10, 0); c.stroke();
+    c.fillStyle = forte ? '#fff3b0' : '#c77dff';
+    c.beginPath(); c.moveTo(18, 0); c.lineTo(8, -6); c.lineTo(8, 6); c.closePath(); c.fill();
+    c.fillStyle = '#7b2cbf';
+    c.beginPath(); c.moveTo(-18, 0); c.lineTo(-30, -7); c.lineTo(-24, 0); c.lineTo(-30, 7); c.closePath(); c.fill();
+    c.fillStyle = '#c77dff';
+    c.beginPath(); c.moveTo(-22, 0); c.lineTo(-33, -5); c.lineTo(-29, 0); c.lineTo(-33, 5); c.closePath(); c.fill();
     c.restore();
   }
 
@@ -3370,8 +3531,10 @@
       }
     }
     const escudoFora = tiros.some(function (x) { return x.tipo === 'escudo'; });
+    const arco = d.poder === 'arco' && !h.desmonta ? arcoDesenho(h) : { o: null, bracoT: undefined };
     boneco(c, d, {
       t: t, dir: h.dir, fase: h.fase, anda: h.noChao && Math.abs(h.vx) > 30, braco: h.braco,
+      arco: arco.o, bracoT: arco.bracoT,
       noAr: !h.noChao, cima: !!h.carrega || (h.balanco && h.balanco.fase === 'pendura'), partes: h.desmonta ? h.desmonta.partes : null,
       jato: h.jato, semEscudo: escudoFora,
       aceno: chamada ? Math.min(1, chamada.t / CHAMA_BRACO) : 0
@@ -3497,9 +3660,22 @@
     };
   }
   // caras dos heróis lá em cima (para trocar com um toque)
+  // com oito heróis as caras encolhem para caberem antes dos pinos (à direita); se ficarem
+  // pequenas demais para um dedo, passam a duas filas
   function caraRect() {
-    const L = hudLayout();
-    return { r: L.r, y: L.caraY, x: function (k) { return 16 + L.r + k * (L.r * 2 + 10); } };
+    const L = hudLayout(), n = HEROIS.length + (ganhouTudo ? 1 : 0), gap = 10;
+    const livre = G.W - 16 - 104;
+    const cabe = function (m) { return (livre - gap * (m - 1)) / (2 * m); };
+    let r = L.r, por = HEROIS.length;
+    if (cabe(n) >= Math.min(L.r, 17)) r = Math.min(L.r, cabe(n));
+    else { por = Math.ceil(HEROIS.length / 2); r = Math.max(13, Math.min(L.r, cabe(por + (ganhouTudo ? 1 : 0)))); }
+    const y0 = L.caraY - L.r + r, passo = r * 2 + 8, filas = Math.ceil(HEROIS.length / por);
+    return {
+      r: r, y: y0, por: por, baixo: y0 + (filas - 1) * passo + r,
+      x: function (k) { return 16 + r + (k % por) * (r * 2 + gap); },
+      yk: function (k) { return y0 + Math.floor(k / por) * passo; },
+      trofeuX: 16 + r + por * (r * 2 + gap) + 6
+    };
   }
 
   function medalha(c, x, y, r) {
@@ -3554,14 +3730,14 @@
     // heróis (com a medalha de quem já ganhou uma ronda)
     const q = caraRect();
     HEROIS.forEach(function (d, k) {
-      const x = q.x(k), sel = k === hi;
+      const x = q.x(k), y = q.yk(k), sel = k === hi;
       c.fillStyle = sel ? '#ffd166' : 'rgba(255,255,255,.6)';
-      c.beginPath(); c.arc(x, q.y, q.r + (sel ? 4 : 0), 0, TAU); c.fill();
+      c.beginPath(); c.arc(x, y, q.r + (sel ? 4 : 0), 0, TAU); c.fill();
       c.strokeStyle = sel ? '#b56b00' : 'rgba(34,34,59,.35)'; c.lineWidth = 2.5; c.stroke();
-      cabecinha(c, d, x, q.y + 3, q.r / 15 / (d.grande || 1) * (d.id === 'hulk' ? 1.2 : 1), t, {});
-      if (medalhas[d.id]) medalha(c, x + q.r * 0.72, q.y + q.r * 0.74, q.r * 0.42);
+      cabecinha(c, d, x, y + 3, q.r / 15 / (d.grande || 1) * (d.id === 'hulk' ? 1.2 : 1), t, {});
+      if (medalhas[d.id]) medalha(c, x + q.r * 0.72, y + q.r * 0.74, q.r * 0.42);
     });
-    if (ganhouTudo) trofeu(c, q.x(HEROIS.length) + 6, q.y, q.r / 15);
+    if (ganhouTudo) trofeu(c, q.trofeuX, q.y, q.r / 15);
     // pinos e estrelas, à direita, na mesma linha das caras
     const px = W - 18;
     G.gfx.label(c, '' + contaPinos, px, q.y - 6, 24, '#495057', 'right');
@@ -3903,7 +4079,8 @@
     corrida: function () { return corrida; },
     placa: placa, equipa: function () { return equipa; }, campo: function () { return campo; },
     troca: trocaHeroi, prisaoX: PRISAO_X,
-    boneco: boneco, herois: HEROIS, viloesDef: VILOES, policia: POLICIA,
+    boneco: boneco, herois: HEROIS, viloesDef: VILOES, policia: POLICIA, setaGaviao: setaGaviao,
+    arco: function () { return heroi.puxar; }, disparaSeta: function (forte) { disparaSeta(!!forte); },
     mundo: function () { return { transito: transito, baloes: baloes, comidas: comidas, coracoes: coracoes,
       casas: casas, ladroes: ladroes, civis: civis }; },
     vidas: function (v) { if (v !== undefined) vidas = v; return vidas; },
