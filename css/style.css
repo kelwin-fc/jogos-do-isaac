@@ -359,6 +359,18 @@ body.scene-cacadores #btnHorn {
   bottom: calc(126px + env(safe-area-inset-bottom));
   background: rgba(106, 153, 78, 0.6);
 }
+/* a mira telescópica 🔭 (btnDoor): à esquerda do ⬆, por cima do 🎯 e do ▶ (ao alto e deitado);
+   acesa enquanto se vê pela mira */
+body.scene-cacadores #btnDoor {
+  display: block;
+  right: calc(116px + env(safe-area-inset-right));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(52, 58, 64, 0.55);
+}
+body.scene-cacadores.cc-mira #btnDoor {
+  background: rgba(255, 209, 102, 0.85);
+  border-color: #ffd166;
+}
 body.scene-cacadores.cc-apito-espera #btnHorn,
 body.scene-cacadores.cc-recarga #btnFire { opacity: 0.4; }
 body.scene-cacadores.cc-descansa .ctl { display: none !important; }

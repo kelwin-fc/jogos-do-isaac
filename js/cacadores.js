@@ -20,7 +20,15 @@
      vêm sozinhas ao fim de um bocadinho) e o animal volta a montar-se na nossa RESERVA, a
      abanar o rabo. Os grandes (javali, leão, urso, alce) precisam de várias rolhas: cada
      uma tira-lhes um pino.
-   - Os javalis, ursos, lobos, alces e leões CARREGAM contra nós (primeiro bufam!). Se nos
+   - A MIRA TELESCÓPICA 🔭 (pedido do Isaac, 2026-11-29: "um botão para vermos pela espingarda,
+     com o olho, e disparamos a ver pelo olhar da espingarda"): o botão 🔭 (btnDoor; no teclado
+     ⬇, M ou Esc) põe o ecrã preto com uma lente redonda que mostra o mundo AMPLIADO, com uma
+     cruz fina no meio que treme um bocadinho (a mão). Mexe-se a mira com ◀ ▶ ⬆ (e ⬇ no
+     teclado), a arrastar o dedo ou a tocar onde se quer olhar; pode ir mais longe do que o
+     ecrã normal. 🎯 dispara uma rolha rápida e a direito para o meio da cruz. O caçador fica
+     parado e agachado. Sai-se com 🔭 outra vez (ou M/Esc, ou ⬇ com a mira já no chão).
+   - Os JAVALIS já não carregam (pedido do Isaac, 2026-11-29): fogem como os veados.
+   - Os ursos, lobos, alces e leões CARREGAM contra nós (primeiro bufam!). Se nos
      apanham, o caçador desmonta-se em peças e volta a montar (perde meio coração). Salta-se
      por cima deles com ⬆. Sem corações o caçador vai descansar à cabana e volta: "Já
      descansei! Vamos!". Nunca há derrota. Os corações passam de uma zona para a outra.
@@ -45,16 +53,19 @@
     MEIOS: 6, INVUL: 1.0, DESMONTA: 1.1, DESCANSO: 4.5, EMPURRAO: 150,     // corações (em meios) e desmontar
     PECAS_T: 5, IMA: 110,                                                 // peças: apanham-se ao passar perto, ou vêm sozinhas
     VIVOS: 6, LONGE: 1700, PERIGO_MAX: 4, PERIGO_PESO: 3,                                 // quantos animais ao mesmo tempo
-    ALERTA: { coelho: 270, veado: 380, raposa: 320, zebra: 360 },         // a esta distância fogem (parado: 65%)
+    ALERTA: { coelho: 270, veado: 380, raposa: 320, zebra: 360, javali: 340 }, // a esta distância fogem (parado: 65%)
     ESCONDE_P: { coelho: 0.6, raposa: 0.7 }, ESCONDE: [6, 11],            // esconder-se nos arbustos
     V: { coelho: 330, pato: 250, veado: 410, raposa: 390, zebra: 430,
-      javali: 600, urso: 470, lobo: 520, alce: 540, leao: 580, elefante: 430 },
+      javali: 430, urso: 470, lobo: 520, alce: 540, leao: 580, elefante: 430 },
     VIDA: { coelho: 1, pato: 1, veado: 1, raposa: 1, zebra: 1, lobo: 1, javali: 2, leao: 2, urso: 3, alce: 3 },
     NOTA: 560, AVISO: 0.65, CARGA_T: 2.2, CANSADO: 1.1, PAUSA: 1.2,       // os que carregam
     LOBO_SALTO: 170, LOBO_VY: 600, PAR: { lobo: 0.6, javali: 0.4, leao: 0.35 }, PAR_DIST: [180, 300],
     BOSS_VIDA: [14, 16, 18, 20], TROFEU_MEIOS: 0, BOSS_ATAQUE: [1.9, 1.8, 1.7, 1.6], BOSS_BOLAS: [2, 3, 4, 4], BOSS_COMBO: [0.4, 0.6, 0.7, 0.8],
     ONDA_V: 440, BOLA_T: 1.15, BOLA_G: 900,
     RONDA_MAIS: 0.1,                                                      // em cada volta nova, os animais ficam 10% mais rápidos
+    // a mira telescópica 🔭: zoom, a velocidade a mexer a mira, até onde vai, o tremer da mão e a rolha rápida
+    LENTE_ZOOM: 2.5, LENTE_VEL: 520, LENTE_ARRASTO: 1.5, LENTE_PERTO: 90, LENTE_LONGE: 1500, LENTE_TOPO: 620,
+    LENTE_TREME: 6, LENTE_TIRO_V: 5200, LENTE_COICE: 16,
     // o piloto automático (para medir): 'bom' = um jogador bom mas humano; 'perfeito' = sem erros
     PILOTO_TOL: 0.02, PILOTO_REACAO: 0.3, PILOTO_SALTO_ERRO: 0.06, PILOTO_MIRA_ERRO: 0.025
   };
@@ -79,14 +90,23 @@
   ];
   const NOMES = { coelho: 'coelho', pato: 'pato', veado: 'veado', raposa: 'raposa', zebra: 'zebra', javali: 'javali',
     urso: 'urso', lobo: 'lobo', alce: 'alce', leao: 'leão', elefante: 'elefante' };
-  const PRESAS = { coelho: 1, veado: 1, raposa: 1, zebra: 1 };
-  const PERIGOSOS = { javali: 1, urso: 1, lobo: 1, alce: 1, leao: 1 };
+  // os javalis já não carregam (pedido do Isaac, 2026-11-29): fogem como os veados
+  const PRESAS = { coelho: 1, veado: 1, raposa: 1, zebra: 1, javali: 1 };
+  const PERIGOSOS = { urso: 1, lobo: 1, alce: 1, leao: 1 };
   const PELE = '#f2c6a0';
   const CACADOR = { id: 'cc-cacador', tronco: '#f77f00', bracos: '#4f772d', maos: PELE, pele: PELE,
     pernas: '#6b4f2a', ancas: '#3a5a40', pes: '#2b1d12' };
 
   let cac, animais, balas, pecas, grupos, parts, textos, ondas, bolas, camX, tempo, zona, ronda, fase, faseT;
   let nid, gid, piloto, spawnT, falaT, popT, apanhou, reserva, stats, tZona, tempos, classes, fogoAntes;
+  // no teclado: M ou Esc entram/saem da mira telescópica (o ⬇ entra; lá dentro o ⬇ baixa a mira)
+  let teclaLente = false;
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('keydown', function (e) {
+      if (e.repeat) return;
+      if (e.key === 'm' || e.key === 'M' || e.key === 'Escape') teclaLente = true;
+    });
+  }
 
   /* ---------- ajudas ---------- */
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -116,7 +136,7 @@
   }
   function limpaClasses() {
     classes = {};
-    if (typeof document !== 'undefined' && document.body) document.body.classList.remove('cc-recarga', 'cc-apito-espera', 'cc-descansa');
+    if (typeof document !== 'undefined' && document.body) document.body.classList.remove('cc-recarga', 'cc-apito-espera', 'cc-descansa', 'cc-mira');
   }
 
   /* ---------- os animais de Lego: cada um é uma lista de tijolos (virado para a direita, pés em y=0) ----------
@@ -272,7 +292,10 @@
   /* ---------- começar ---------- */
   S.enter = function () {
     limpaClasses();
-    ronda = 1; tempo = 0; nid = 0; gid = 0; falaT = -10; popT = 0; fogoAntes = false;
+    ronda = 1; tempo = 0; nid = 0; gid = 0; falaT = -10; popT = 0; fogoAntes = false; teclaLente = false;
+    // o botão da mira telescópica (o main.js põe 🚪 no btnDoor antes de entrarmos)
+    const bd = typeof document !== 'undefined' && document.getElementById && document.getElementById('btnDoor');
+    if (bd) bd.textContent = '🔭';
     stats = { tiros: 0, acertos: 0, toques: 0, descansos: 0, apitos: 0, apanhados: 0, bossAcertos: 0, porZona: [], quem: {} };
     tempos = [];
     comecaZona(0);
@@ -288,7 +311,8 @@
     stats.porZona[z] = { toques: 0, descansos: 0, tiros: 0, acertos: 0 };
     cac = { x: 0, y: 0, vx: 0, vy: 0, dir: 1, noChao: true, passo: 0, anda: false, meios: meios || DIF.MEIOS, invul: 1.5,
       desmonta: 0, partes: null, empurra: 0, mira: 0.05, aMira: false, miraFase: 0, rolhas: DIF.BALAS, recarga: 0, cd: 0,
-      apitoCd: 0, descansa: 0, cabanaX: 0, coice: 0, semRolhasT: 0 };
+      apitoCd: 0, descansa: 0, cabanaX: 0, coice: 0, semRolhasT: 0,
+      lente: false, mx: 0, my: 0, lenteT: 0, lenteCoice: 0, alvoM: null, arrasto: null, agacha: 0 };
     camX = cac.x + vw() * 0.15;
     spawnT = 0.5;
     for (let i = 0; i < 3; i++) nasce(true);
@@ -335,7 +359,7 @@
     const z = Z();
     let vivos = 0, perigo = 0;
     const porTipo = {};
-    for (const an of animais) { if (an.boss) continue; vivos++; if (an.perigo) perigo++; porTipo[an.tipo] = (porTipo[an.tipo] || 0) + 1; }
+    for (const an of animais) { if (an.boss) continue; vivos++; if (an.perigo || z.perigo.indexOf(an.tipo) >= 0) perigo++; porTipo[an.tipo] = (porTipo[an.tipo] || 0) + 1; }
     if (vivos >= DIF.VIVOS) return;
     const opc = [];
     for (const it of z.lista) {
@@ -368,10 +392,24 @@
     return { x: camX + px / vs - vw() / 2, y: py / vs - chaoY() };
   }
   function leInput() {
+    const tecla = teclaLente; teclaLente = false;
     if (piloto) return autopiloto();
     const I = G.input;
-    return { ax: I.axis().x, salta: I.justPressed('jump'), fogo: I.isHeld('fire'),
-      apito: I.justPressed('horn'), tap: I.tap ? paraMundo(I.tap.x, I.tap.y) : null, olha: 0 };
+    // ⬇ entra na mira; lá dentro o ⬇ baixa a mira (e com a mira já no chão, sai)
+    const baixo = I.justPressed('down');
+    const sai = baixo && cac.lente && cac.my >= limitesLente().y1 - 1;
+    const inp = { ax: I.axis().x, salta: I.justPressed('jump'), fogo: I.isHeld('fire'),
+      apito: I.justPressed('horn'), tap: I.tap ? paraMundo(I.tap.x, I.tap.y) : null, olha: 0,
+      mira: I.justPressed('door') || tecla || (baixo && !cac.lente) || sai };
+    if (cac.lente) {
+      // na mira: as setas mexem a mira (sem o arrasto do joystick, que vai à parte), o toque aponta
+      const ex = (I.isHeld('right') ? 1 : 0) - (I.isHeld('left') ? 1 : 0);
+      const ey = (I.isHeld('down') ? 1 : 0) - (I.isHeld('up') || I.isHeld('jump') ? 1 : 0);
+      inp.lx = ex; inp.ly = ey; inp.salta = false;
+      inp.toque = I.tap ? { x: I.tap.x, y: I.tap.y } : null; inp.tap = null;
+      inp.drag = I.drag && I.drag.on ? { id: I.drag.id, dx: I.drag.dx, dy: I.drag.dy } : null;
+    }
+    return inp;
   }
 
   /* ---------- update ---------- */
@@ -401,8 +439,12 @@
     for (const tx of textos) { tx.age += dt; tx.y -= 40 * dt; }
     textos = textos.filter(function (tx) { return tx.age < tx.life; });
     // a câmara segue o caçador e olha um bocadinho para a frente
-    const alvo = cac.x + cac.dir * vw() * 0.15;
-    camX += (alvo - camX) * Math.min(1, dt * 3.2);
+    // (na mira telescópica a câmara fica onde a mira está, para a lente ver o mundo ali)
+    if (cac.lente) camX = cac.mx;
+    else {
+      const alvo = cac.x + cac.dir * vw() * 0.15;
+      camX += (alvo - camX) * Math.min(1, dt * 3.2);
+    }
     classe('cc-recarga', cac.rolhas <= 0);
     classe('cc-apito-espera', cac.apitoCd > 0);
     classe('cc-descansa', cac.descansa > 0 || fase === 'festa' || fase === 'fim');
@@ -422,9 +464,12 @@
       if (h.recarga >= DIF.RECARGA) { h.recarga = 0; h.rolhas++; sfx('clic'); }
     } else h.recarga = 0;
 
+    h.lenteCoice = Math.max(0, h.lenteCoice - dt * 5);
+    h.agacha += ((h.lente ? 1 : 0) - h.agacha) * Math.min(1, dt * (h.lente ? 10 : 4));
+    if (h.lente) h.lenteT = Math.min(1, h.lenteT + dt * 5);
     if (h.descansa > 0) {
       h.descansa -= dt;
-      h.vx = 0; h.aMira = false;
+      h.vx = 0; h.aMira = false; saiLente();
       if (h.descansa <= 0) {
         h.descansa = 0; h.meios = DIF.MEIOS; h.invul = 3; h.rolhas = DIF.BALAS;
         sfx('heart'); texto('Já descansei!', h.x, -130, '#ffe066');
@@ -434,7 +479,7 @@
     }
     if (h.desmonta > 0) {
       h.desmonta -= dt;
-      h.aMira = false;
+      h.aMira = false; saiLente();
       h.x += h.empurra * dt; h.empurra *= Math.pow(0.08, dt);
       gravidade(h, dt);
       if (h.desmonta <= 0) {
@@ -444,6 +489,10 @@
       }
       return;
     }
+
+    // a mira telescópica 🔭: entra / sai
+    if (inp.mira) { if (h.lente) saiLente(); else entraLente(); }
+    if (h.lente) { atualizaLente(dt, inp); fogoAntes = !!inp.fogo; return; }
 
     // andar (com a mira na mão anda-se devagar)
     const ax = clamp(inp.ax || 0, -1, 1);
@@ -487,6 +536,105 @@
       else sfx('beep');
     }
   }
+  /* ---------- a mira telescópica: vê-se pela espingarda, ampliado ---------- */
+  // até onde a mira pode ir (no mundo): à frente do caçador, do chão até ao céu
+  function limitesLente() {
+    return { r0: DIF.LENTE_PERTO, r1: DIF.LENTE_LONGE, y0: -Math.min(DIF.LENTE_TOPO, chaoY() - 50), y1: 12 };
+  }
+  function prendeLente() {
+    const h = cac, L = limitesLente();
+    const r = clamp((h.mx - h.x) * h.dir, L.r0, L.r1);
+    h.mx = h.x + h.dir * r;
+    h.my = clamp(h.my, L.y0, L.y1);
+  }
+  function entraLente() {
+    const h = cac;
+    if (h.lente || h.desmonta > 0 || h.descansa > 0 || (fase !== 'jogo' && fase !== 'boss')) return;
+    h.lente = true; h.lenteT = 0; h.aMira = false; h.vx = 0; h.alvoM = null; h.arrasto = null;
+    h.mx = h.x + h.dir * 430; h.my = -60;
+    prendeLente();
+    camX = h.mx;
+    classe('cc-mira', true);
+    sfx('clic');
+  }
+  function saiLente() {
+    const h = cac;
+    if (!h || !h.lente) return;
+    h.lente = false; h.alvoM = null; h.arrasto = null;
+    classe('cc-mira', false);
+  }
+  // o tremer da mão (no mundo): duas ondas misturadas, para não ser fácil; o coice sobe a mira
+  function tremeLente() {
+    const a = DIF.LENTE_TREME, t = tempo;
+    return { x: (Math.sin(t * 1.3) * 0.6 + Math.sin(t * 3.1 + 1.7) * 0.4) * a,
+      y: (Math.cos(t * 1.1 + 0.4) * 0.6 + Math.sin(t * 2.7 + 0.9) * 0.4) * a - cac.lenteCoice * DIF.LENTE_COICE };
+  }
+  // a lente no ecrã (em píxeis): ao alto fica por cima das duas filas de botões
+  function geoLente() {
+    const W = G.W, H = G.H;
+    if (H > W) {
+      const livre = H - 236;
+      const r = Math.max(60, Math.min(W * 0.46, livre * 0.46));
+      return { x: W / 2, y: Math.max(r + 8, livre / 2 + 20), r: r };
+    }
+    return { x: W / 2, y: H / 2, r: Math.max(60, Math.min(H * 0.45, W * 0.3)) };
+  }
+  function escalaLente() { return vscale() * DIF.LENTE_ZOOM; }
+  function atualizaLente(dt, inp) {
+    const h = cac;
+    h.vx = 0; h.anda = false;
+    gravidade(h, dt);
+    // mexer a mira: setas / ⬆
+    const ex = inp.lx || 0, ey = inp.ly || 0;
+    if (ex || ey) { h.mx += ex * DIF.LENTE_VEL * dt; h.my += ey * DIF.LENTE_VEL * dt; h.alvoM = null; }
+    // arrastar o dedo: a mira vai para onde o dedo vai
+    if (inp.drag) {
+      const k = DIF.LENTE_ARRASTO / escalaLente();
+      if (h.arrasto && h.arrasto.id === inp.drag.id) {
+        const ddx = inp.drag.dx - h.arrasto.dx, ddy = inp.drag.dy - h.arrasto.dy;
+        if (ddx || ddy) { h.mx += ddx * k; h.my += ddy * k; h.alvoM = null; }
+      }
+      h.arrasto = { id: inp.drag.id, dx: inp.drag.dx, dy: inp.drag.dy };
+    } else h.arrasto = null;
+    // tocar no ecrã: a mira desliza para lá
+    if (inp.toque) {
+      const g = geoLente(), k = escalaLente(), tr = tremeLente();
+      h.alvoM = { x: h.mx + tr.x + (inp.toque.x - g.x) / k, y: h.my + tr.y + (inp.toque.y - g.y) / k };
+    }
+    if (h.alvoM) {
+      const f = Math.min(1, dt * 9);
+      h.mx += (h.alvoM.x - h.mx) * f; h.my += (h.alvoM.y - h.my) * f;
+      if (Math.abs(h.alvoM.x - h.mx) < 1 && Math.abs(h.alvoM.y - h.my) < 1) h.alvoM = null;
+    }
+    prendeLente();
+    // a espingarda aponta para a mira
+    const p0 = ponta(h.mira);
+    h.mira = clamp(Math.atan2(p0.y - h.my, Math.max(1, (h.mx - p0.x) * h.dir)), -0.4, 1.45);
+    // 🎯 dispara logo para o meio da cruz
+    if (inp.fogo && !fogoAntes) {
+      if (h.rolhas <= 0) semRolhas();
+      else if (h.cd <= 0) {
+        const tr = tremeLente();
+        disparaLente(h.mx + tr.x, h.my + tr.y);
+      }
+    }
+    if (inp.apito) {
+      if (h.apitoCd <= 0) apita();
+      else sfx('beep');
+    }
+  }
+  function disparaLente(tx, ty) {
+    const h = cac;
+    const p = ponta(h.mira);
+    const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1;
+    balas.push({ x: p.x, y: p.y, vx: dx / d * DIF.LENTE_TIRO_V, vy: dy / d * DIF.LENTE_TIRO_V, t: 0, reta: true, resta: d,
+      cor: escolhe(['#e3242b', '#1e6fd9', '#ffcf1a', '#1fae4b']) });
+    h.rolhas--; h.cd = DIF.CD; h.coice = 0.15; h.lenteCoice = 1; h.recarga = Math.min(h.recarga, 0);
+    stats.tiros++; stats.porZona[zona].tiros++; stats.lente = (stats.lente || 0) + 1;
+    sfx('canhao');
+    for (let i = 0; i < 5; i++) parts.push({ x: p.x, y: p.y, vx: h.dir * rnd(40, 160), vy: rnd(-60, 20), t: 0, life: 0.4, cor: '#f1f3f5', r: rnd(3, 6), tipo: 'fumo' });
+  }
+
   function gravidade(h, dt) {
     if (!h.noChao || h.y < 0) {
       h.vy += DIF.GRAV * dt; h.y += h.vy * dt;
@@ -503,8 +651,9 @@
   function ponta(a) {
     const h = cac, K = DIF.ESC;
     const hx = 9.2 + Math.cos(a) * 18.5, hy = -47 - Math.sin(a) * 18.5;
-    return { x: h.x + h.dir * K * (hx + Math.cos(a) * 44), y: h.y + K * (hy - Math.sin(a) * 44) };
+    return { x: h.x + h.dir * K * (hx + Math.cos(a) * 44), y: h.y + K * agachaK() * (hy - Math.sin(a) * 44) };
   }
+  function agachaK() { return 1 - 0.18 * (cac.agacha || 0); }
   // o ângulo para a rolha chegar a (tx, ty); com 'cai' conta com a rolha a cair
   function anguloPara(tx, ty, cai) {
     let a = 0.1;
@@ -550,7 +699,7 @@
     const h = cac;
     if (h.invul > 0 || h.desmonta > 0 || h.descansa > 0 || fase !== 'jogo' && fase !== 'boss') return false;
     h.meios = Math.max(0, h.meios - 1);
-    h.desmonta = DIF.DESMONTA; h.invul = DIF.DESMONTA + DIF.INVUL; h.aMira = false;
+    h.desmonta = DIF.DESMONTA; h.invul = DIF.DESMONTA + DIF.INVUL; h.aMira = false; saiLente();
     h.empurra = (h.x >= origemX ? 1 : -1) * DIF.EMPURRAO * 2.2;
     h.partes = {};
     for (const n of ['cabeca', 'tronco', 'bracoF', 'bracoT', 'pernas']) {
@@ -566,7 +715,7 @@
   }
   function vaiDescansar() {
     const h = cac;
-    h.descansa = DIF.DESCANSO; h.cabanaX = h.x; h.y = 0; h.vy = 0; h.noChao = true;
+    h.descansa = DIF.DESCANSO; h.cabanaX = h.x; h.y = 0; h.vy = 0; h.noChao = true; saiLente();
     stats.descansos++; stats.porZona[zona].descansos++;
     ondas = []; bolas = [];
     // os animais que carregam acalmam-se e vão-se embora
@@ -581,16 +730,26 @@
   /* ---------- as rolhas a voar ---------- */
   function atualizaBalas(dt) {
     for (const b of balas) {
-      const n = 3;
+      // a rolha da mira telescópica vai a direito e muito depressa: passos pequenos para não saltar por cima de ninguém
+      const n = b.reta ? Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * dt / 12)) : 3;
       for (let s = 0; s < n && !b.fim; s++) {
         const d = dt / n;
-        b.vy += DIF.TIRO_G * d; b.x += b.vx * d; b.y += b.vy * d;
+        if (b.reta) {
+          const v = Math.hypot(b.vx, b.vy) || 1, passo = Math.min(b.resta, v * d);
+          b.x += b.vx / v * passo; b.y += b.vy / v * passo; b.resta -= passo;
+        } else { b.vy += DIF.TIRO_G * d; b.x += b.vx * d; b.y += b.vy * d; }
         for (const an of animais) {
           if (an.estado === 'esconde' || an.morto) continue;
           const cx = caixa(an);
           if (b.x > cx.x0 - 4 && b.x < cx.x1 + 4 && b.y > cx.y0 - 4 && b.y < cx.y1 + 4) { acerta(an, b); b.fim = true; break; }
         }
-        if (!b.fim && b.y >= 0) {
+        if (!b.fim && b.reta && b.resta <= 0.5 && b.y < -4) {
+          // chegou ao meio da cruz sem acertar em ninguém: um "puf" no ar e assusta quem está perto
+          b.fim = true;
+          assustaPerto(b.x, 140);
+          for (let i = 0; i < 5; i++) parts.push({ x: b.x, y: b.y, vx: rnd(-90, 90), vy: rnd(-90, 30), t: 0, life: 0.45, cor: '#f1f3f5', r: rnd(3, 5), tipo: 'fumo' });
+        }
+        if (!b.fim && (b.y >= 0 || (b.reta && b.resta <= 0.5))) {
           b.fim = true;
           assustaPerto(b.x, 170);
           for (let i = 0; i < 4; i++) parts.push({ x: b.x, y: -2, vx: rnd(-80, 80), vy: rnd(-160, -60), g: 600, t: 0, life: 0.5, cor: '#8d6e63', r: 3, tipo: 'quadrado' });
@@ -621,6 +780,7 @@
     if (an.boss) {
       if (an.vida === Math.ceil(an.vidaMax / 2)) diz('Boa! Já está a meio!');
     } else if (an.perigo && an.estado !== 'carga' && an.estado !== 'salta') { an.estado = 'tonto'; an.t = 0.6; an.vx = 0; }   // a carregar não param!
+    else if (PRESAS[an.tipo] && an.estado === 'pasta') foge(an, an.x >= cac.x ? 1 : -1);    // o javali leva uma e foge
   }
 
   /* ---------- desmontar um animal: as peças saltam ---------- */
@@ -921,7 +1081,8 @@
 
   /* ---------- a festa: troféu e a reserva com os animais montados ---------- */
   function atualizaFesta(dt) {
-    cac.vx = 0; cac.aMira = false;
+    cac.vx = 0; cac.aMira = false; saiLente();
+    cac.agacha += (0 - cac.agacha) * Math.min(1, dt * 4);
     for (const an of animais) { an.cauda += dt * 8; }
     const dur = fase === 'fim' ? 9 : 7;
     if (faseT > dur) {
@@ -952,7 +1113,9 @@
   /* ---------- o piloto automático: joga "bem" para se medir a dificuldade ---------- */
   function autopiloto() {
     const h = cac;
-    const inp = { ax: 0, salta: false, fogo: false, apito: false, tap: null, olha: 0 };
+    const inp = { ax: 0, salta: false, fogo: false, apito: false, tap: null, olha: 0, mira: false };
+    // o piloto não usa a mira telescópica: se alguém a ligou (S.api.mira), sai dela para não encravar
+    if (h.lente) { inp.mira = true; return inp; }
     if (h.descansa > 0 || h.desmonta > 0) return inp;
     const bom = piloto !== 'perfeito';
     const reacao = bom ? DIF.PILOTO_REACAO : 0;
@@ -1059,8 +1222,85 @@
   /* ---------- desenhar ---------- */
   S.draw = function (c, t) {
     const vs = vscale(), W = vw(), H = vh(), cy = chaoY(), z = Z();
+    if (cac.lente) { desenhaLente(c, t, W, H, cy, z); hud(c, t); return; }
     c.save();
     c.scale(vs, vs);
+    desenhaMundo(c, t, W, H, cy, z);
+    if (z.neve) neve(c, t, W, H);
+    c.restore();
+    if (fase === 'festa' || fase === 'fim') festa(c, t);
+    hud(c, t);
+  };
+
+  /* ---------- a vista pela mira telescópica: tudo preto à volta de uma lente redonda ---------- */
+  function desenhaLente(c, t, W, H, cy, z) {
+    const g = geoLente(), vs = vscale(), k = escalaLente();
+    const ab = 1 - Math.pow(1 - cac.lenteT, 3);              // a lente abre-se depressa
+    const R = g.r * (0.35 + 0.65 * ab);
+    const tr = tremeLente();
+    const ax = cac.mx + tr.x, ay = cac.my + tr.y;              // o ponto do mundo no meio da cruz
+    c.fillStyle = '#000'; c.fillRect(0, 0, G.W, G.H);
+    c.save();
+    c.beginPath(); c.arc(g.x, g.y, R, 0, TAU); c.clip();
+    // o mundo ampliado: o ponto da mira fica no meio da lente
+    c.save();
+    c.translate(g.x, g.y); c.scale(k, k); c.translate(-sx(ax), -(cy + ay));
+    c.fillStyle = z.ceu[0]; c.fillRect(-2000, -3000, W + 4000, 3000 + cy);   // céu e chão para lá do ecrã normal
+    c.fillStyle = z.chao; c.fillRect(-2000, cy, W + 4000, 3000);
+    desenhaMundo(c, t, W, H, cy, z);
+    c.restore();
+    // a vinheta na borda da lente
+    const vg = c.createRadialGradient(g.x, g.y, R * 0.62, g.x, g.y, R);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.75, 'rgba(0,0,0,.35)'); vg.addColorStop(1, 'rgba(0,0,0,.92)');
+    c.fillStyle = vg; c.fillRect(g.x - R, g.y - R, R * 2, R * 2);
+    // um reflexo no vidro
+    c.fillStyle = 'rgba(255,255,255,.07)';
+    c.beginPath(); c.ellipse(g.x - R * 0.35, g.y - R * 0.42, R * 0.32, R * 0.14, -0.6, 0, TAU); c.fill();
+    // a retícula: cruz fina com um buraquinho no meio, risquinhos e um ponto vermelho
+    const L = R * 0.95, buraco = Math.max(8, R * 0.05);
+    c.strokeStyle = 'rgba(10,10,10,.9)'; c.lineWidth = Math.max(1.5, R / 160);
+    c.beginPath();
+    c.moveTo(g.x - L, g.y); c.lineTo(g.x - buraco, g.y); c.moveTo(g.x + buraco, g.y); c.lineTo(g.x + L, g.y);
+    c.moveTo(g.x, g.y - L); c.lineTo(g.x, g.y - buraco); c.moveTo(g.x, g.y + buraco); c.lineTo(g.x, g.y + L);
+    for (let i = 1; i <= 4; i++) {
+      const d = buraco + i * R * 0.1, m = i % 2 ? R * 0.025 : R * 0.04;
+      c.moveTo(g.x - d, g.y - m); c.lineTo(g.x - d, g.y + m); c.moveTo(g.x + d, g.y - m); c.lineTo(g.x + d, g.y + m);
+      c.moveTo(g.x - m, g.y + d); c.lineTo(g.x + m, g.y + d);
+    }
+    c.stroke();
+    // as barras grossas de fora (como nas miras a sério)
+    c.lineWidth = Math.max(3, R / 45);
+    c.beginPath();
+    c.moveTo(g.x - R, g.y); c.lineTo(g.x - R * 0.6, g.y); c.moveTo(g.x + R * 0.6, g.y); c.lineTo(g.x + R, g.y);
+    c.moveTo(g.x, g.y + R); c.lineTo(g.x, g.y + R * 0.6);
+    c.stroke();
+    c.fillStyle = cac.rolhas > 0 ? '#ff2d2d' : 'rgba(255,45,45,.35)';
+    c.beginPath(); c.arc(g.x, g.y, Math.max(2.2, R / 90), 0, TAU); c.fill();
+    c.restore();
+    // o aro da lente
+    c.strokeStyle = '#1b1b1b'; c.lineWidth = Math.max(8, R * 0.06);
+    c.beginPath(); c.arc(g.x, g.y, R, 0, TAU); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 2;
+    c.beginPath(); c.arc(g.x, g.y, R + Math.max(4, R * 0.03), 0, TAU); c.stroke();
+    // cuidado! um animal vem a correr contra o caçador: o aro pisca a vermelho desse lado
+    let perigo = 0;
+    for (const an of animais) {
+      if (!(an.perigo || an.boss)) continue;
+      if (an.estado !== 'aviso' && an.estado !== 'carga' && an.estado !== 'salta' && an.estado !== 'prepara') continue;
+      if (Math.abs(an.x - cac.x) > 900) continue;
+      perigo = an.x >= cac.x ? 1 : -1; break;
+    }
+    if (perigo && Math.sin(t * 14) > -0.2) {
+      const a0 = perigo > 0 ? -0.7 : Math.PI - 0.7;
+      c.strokeStyle = '#ff3b3b'; c.lineWidth = Math.max(8, R * 0.06);
+      c.beginPath(); c.arc(g.x, g.y, R, a0, a0 + 1.4); c.stroke();
+      G.gfx.label(c, 'Cuidado!', g.x + perigo * R * 0.55, g.y - R * 0.8, Math.round(clamp(R / 7, 18, 30)), '#ff6b6b', 'center', 'rgba(0,0,0,.7)');
+    }
+    // como se sai
+    G.gfx.label(c, '🔭 para sair', g.x, Math.min(G.H - 14, g.y + R + Math.max(18, R * 0.12)), Math.round(clamp(R / 9, 14, 22)), 'rgba(255,255,255,.75)', 'center');
+  }
+
+  function desenhaMundo(c, t, W, H, cy, z) {
     fundo(c, t, W, H, cy, z);
     c.save(); c.translate(0, cy);
     // arbustos
@@ -1092,11 +1332,7 @@
     }
     c.globalAlpha = 1;
     c.restore();
-    if (z.neve) neve(c, t, W, H);
-    c.restore();
-    if (fase === 'festa' || fase === 'fim') festa(c, t);
-    hud(c, t);
-  };
+  }
 
   function fundo(c, t, W, H, cy, z) {
     const g = c.createLinearGradient(0, 0, 0, cy);
@@ -1308,7 +1544,8 @@
     }
     const x = sx(h.x), K = DIF.ESC;
     c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(x, 1, 20, 5, 0, 0, TAU); c.fill();
-    c.save(); c.translate(x, h.y); c.scale(K, K);
+    // agachado na mira telescópica (e um bocadinho depois de sair, a levantar-se)
+    c.save(); c.translate(x, h.y); c.scale(K, K * agachaK());
     const a = h.mira;
     const braco = (Math.PI / 2 + a - 0.2) / 1.35;
     const B = G.scenes && G.scenes.marvel && G.scenes.marvel.api && G.scenes.marvel.api.boneco;
@@ -1476,7 +1713,9 @@
     return { zona: zona, nomeZona: Z().nome, ronda: ronda, fase: fase, lista: lista,
       boss: boss ? { tipo: boss.tipo, vida: boss.vida, vidaMax: boss.vidaMax, estado: boss.estado } : null,
       meios: cac.meios, desmontado: cac.desmonta > 0, aDescansar: cac.descansa > 0, rolhas: cac.rolhas, aMira: cac.aMira,
-      mira: +cac.mira.toFixed(2), apitoCd: +cac.apitoCd.toFixed(1), x: Math.round(cac.x), y: Math.round(cac.y),
+      anguloMira: +cac.mira.toFixed(2),
+      mira: { on: !!cac.lente, x: Math.round(cac.mx), y: Math.round(cac.my), dist: Math.round((cac.mx - cac.x) * cac.dir),
+        zoom: DIF.LENTE_ZOOM, agachado: +cac.agacha.toFixed(2), tiros: stats.lente || 0 }, apitoCd: +cac.apitoCd.toFixed(1), x: Math.round(cac.x), y: Math.round(cac.y),
       animais: animais.length, escondidos: animais.filter(function (a) { return a.estado === 'esconde'; }).length,
       pecas: pecas.length, reserva: reserva.length, ondas: ondas.length, bolas: bolas.length,
       tempo: +tempo.toFixed(1), tempoZona: +tZona.toFixed(1), temposZonas: tempos.slice(), piloto: piloto === 'perfeito' ? 'perfeito' : !!piloto,
@@ -1494,6 +1733,18 @@
     boss: function () { if (fase === 'jogo') { for (const it of Z().lista) apanhou[it[0]] = it[1]; chamaBoss(); } return animais.find(function (a) { return a.boss; }); },
     poe: function (tipo, dist) { return novoAnimal(tipo, cac.x + cac.dir * (dist || 400), tipo === 'pato' ? -220 : 0, -cac.dir); },
     coracoes: function (m) { if (m !== undefined) cac.meios = m; return cac.meios; },
+    // a mira telescópica: mira(true) entra, mira(false) sai, mira() troca; mira(true, x, y) aponta para (x, y) no mundo
+    mira: function (on, x, y) {
+      if (on === undefined) on = !cac.lente;
+      if (on) entraLente(); else saiLente();
+      if (cac.lente && x !== undefined) { cac.mx = x; cac.my = y === undefined ? cac.my : y; cac.alvoM = null; prendeLente(); camX = cac.mx; }
+      return { on: !!cac.lente, x: Math.round(cac.mx), y: Math.round(cac.my) };
+    },
+    // dispara já pela mira (para testar); devolve false se não deu (sem rolhas ou a arrefecer)
+    disparaMira: function () {
+      if (!cac.lente || cac.rolhas <= 0 || cac.cd > 0) return false;
+      const tr = tremeLente(); disparaLente(cac.mx + tr.x, cac.my + tr.y); return true;
+    },
     zonas: ZONAS,
     dif: DIF
   };
