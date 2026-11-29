@@ -335,6 +335,20 @@ body.scene-marvel.marvel-porta #btnDoor {
     bottom: calc(232px + env(safe-area-inset-bottom));
   }
 }
+/* O VENOM: ◀ ▶ ⬆ (segurar trepa), 🖤 gosma (btnFire) e 🌊 onda de gosma (btnHorn, por cima do ◀) */
+body.scene-venom #btnLeft,
+body.scene-venom #btnRight,
+body.scene-venom #btnJump,
+body.scene-venom #btnFire { display: block; }
+body.scene-venom #btnHorn {
+  display: block;
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(40, 40, 60, 0.6);
+}
+body.scene-venom.vn-super-espera #btnHorn { opacity: 0.4; }
+body.scene-venom.vn-esconde .ctl,
+body.scene-venom.vn-festa .ctl { display: none !important; }
+#btnPlayVenom { background: linear-gradient(#3a3a4a, #0b0b12); }
 /* O NINJA VERMELHO: ◀ ▶ ⬆, ⚔️ espada (btnFire), 🌪️ giro/buzina (btnHorn, por cima do ◀) e o 🚪 das carrinhas (btnDoor) */
 body.scene-ninjavermelho #btnLeft,
 body.scene-ninjavermelho #btnRight,
