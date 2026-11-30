@@ -916,3 +916,38 @@ body.scene-marvel #btnDesliza { bottom: calc(232px + env(safe-area-inset-bottom)
 body.scene-marvel.marvel-dentro #btnDesliza,
 body.scene-corridamarvel.cm-dentro #btnDesliza,
 body.scene-corridamarvel.cm-carro #btnDesliza { display: none; }
+
+/* O DRONE: ◀ ▶ (e arrastar no ecrã), ⬆ subir, 📸 foto (btnFire), 🎥 gravar (btnHorn, por cima do ◀)
+   e 🖼️ o álbum (btnDoor, à esquerda do ⬆); com o álbum aberto só fica o 🖼️ para fechar */
+body.scene-drone #btnLeft,
+body.scene-drone #btnRight,
+body.scene-drone #btnJump,
+body.scene-drone #btnFire { display: block; }
+body.scene-drone #btnHorn {
+  display: block;
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.45);
+}
+body.scene-drone.dn-rec #btnHorn { background: rgba(230, 57, 70, 0.85); border-color: #ffb3b8; }
+body.scene-drone #btnDoor {
+  display: block;
+  right: calc(116px + env(safe-area-inset-right));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(255, 209, 102, 0.6);
+}
+body.scene-drone.dn-album .ctl:not(#btnDoor) { display: none !important; }
+body.scene-drone.dn-album #btnDoor { background: rgba(255, 209, 102, 0.9); }
+/* o botão de ação do drone (btnChama, por cima do ▶; ao alto por cima do 🎥): 🌊 entrar na água,
+   🚁 voltar a voar, 🦊 entrar na toca das raposas, ⬆️ sair da toca */
+body.scene-drone.dn-acao #btnChama {
+  display: block;
+  left: calc(122px + env(safe-area-inset-left));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(76, 201, 240, 0.7);
+}
+@media (max-width: 560px) {
+  body.scene-drone.dn-acao #btnChama {
+    left: calc(18px + env(safe-area-inset-left));
+    bottom: calc(232px + env(safe-area-inset-bottom));
+  }
+}

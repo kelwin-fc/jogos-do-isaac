@@ -1,0 +1,2454 @@
+/* Cena — O DRONE, pedido do Isaac (2026-11-30).
+
+   "Um jogo novo de um drone. Temos de conduzir o drone e gravar com o drone, e temos
+   de ver as fotos. E podemos voar com o drone até ao bosque."
+
+   Como ficou:
+   - Vê-se de cima. O drone é um quadricóptero fofinho (com olhinhos), hélices a girar,
+     uma luz a piscar e a sombra no chão (quanto mais alto, mais longe e mais pequena).
+     Voa-se para todos os lados com as setas ◀ ▶ / WASD ou a arrastar o dedo no ecrã
+     (joystick). Tem inércia: acelera e trava devagarinho e inclina-se para onde vai.
+   - ⬆ (segurar) sobe: vê-se mais longe. Largar desce: as fotos ficam mais perto.
+     (No teclado a seta ↑ é andar para cima; para subir usa-se Shift ou C.)
+   - O mundo: a CASA do Isaac (jardim, heliporto H com carregador, o cão), a quinta com
+     vacas, a ALDEIA (casas, carros na estrada, pessoas que acenam, jogo de futebol,
+     parque infantil), o LAGO (barcos, patinhos) e o BOSQUE gigante: veados, coelhos,
+     raposas com raposinhos na toca, javalis na lama, esquilos, a coruja do bosque
+     escuro, a CASCATA, a ponte e a casa da árvore.
+   - 📸 tira uma foto A SÉRIO do que está dentro do visor (fica no álbum, no telemóvel),
+     e diz o que lá está ("Um veado!", "A cascata!"). Missões de 3 fotos dão estrelas.
+   - 🎥 grava um vídeo (até 20 s) e 🖼️ abre o álbum para ver as fotos e os vídeos.
+   - REGRA DA PAZ: ninguém se magoa e nunca se perde. Se o drone voar muito depressa
+     perto dos animais, eles fogem ou escondem-se debaixo das árvores (voar devagar e
+     baixinho por cima da árvore deixa espreitar). Os pássaros às vezes dão um encontrão
+     ao drone (abana e ri-se), o vento empurra. Se a bateria acabar, o drone volta
+     sozinho a casa, carrega e diz "Já carreguei! Vamos!". */
+(function () {
+  window.G = window.G || {};
+  const TAU = Math.PI * 2;
+  const S = {};
+
+  /* ---------- afinação: está tudo aqui ---------- */
+  const DIF = {
+    VMAX: 300, VMAX_ALTO: 380, ACEL: 2.6, TRAVA: 1.7,      // voo (px/s e "agilidade")
+    GASTO_PARADO: 1 / 420, GASTO_VOO: 1 / 220, GASTO_VENTO: 1.6,   // bateria (fração por segundo) ≈ 2,5-3 min de voo
+    CARREGA: 0.34, FRACA: 0.22,                              // carregar (≈3 s) e o aviso
+    VENTO_ESPERA: [14, 26], VENTO_DUR: [3.5, 5.2], VENTO_F: [100, 160],
+    PASSARO_ESPERA: [11, 20], SUSTO_V: 150,                  // os animais só se assustam se o drone vier depressa
+    FOTO_CD: 0.55, REC_DT: 0.5, REC_MAX: 20,
+    FOTO_W: 240, FOTO_H: 160, VID_W: 150, VID_H: 100
+  };
+  const KF = 'isaac-drone-fotos', KV = 'isaac-drone-videos';
+  // as fotos ficam guardadas no telemóvel (até 30). Os vídeos ficam na memória durante a
+  // sessão (até 6) e só os 3 mais recentes se tentam guardar no telemóvel: se não couber
+  // (o localStorage é pequeno e é partilhado pelos jogos todos) ficam só até fechar o jogo.
+  const MAXF = 30, MAXV_MEM = 6, MAXV_LS = 3;
+
+  /* ---------- o mapa ---------- */
+  const WW = 4400, WH = 3200;
+  const PAD = { x: 820, y: 1700 };
+  const JARDIM = { x: 380, y: 1330, w: 640, h: 560 };
+  const CASA = { x: 450, y: 1390, w: 230, h: 170 };
+  const ALDEIA = { x: 1440, y: 290, w: 1020, h: 1370 };
+  const PASTO = { x: 200, y: 640, w: 560, h: 520 };
+  const CELEIRO = { x: 820, y: 760, w: 140, h: 110 };
+  const CAMPOS = [
+    { x: 180, y: 200, w: 440, h: 360, cor: '#ecc94b', risca: '#d6ae32' },
+    { x: 660, y: 200, w: 520, h: 360, cor: '#8cc63f', risca: '#74ab2c' },
+    { x: 1000, y: 640, w: 300, h: 420, cor: '#c8955c', risca: '#ad7a45' }
+  ];
+  const LAGO = { x: 1950, y: 2520, rx: 520, ry: 320 };
+  const CAMPO = { x: 1580, y: 1020, w: 360, h: 240 };
+  const PARQUE = { x: 2030, y: 1030, w: 310, h: 230 };
+  const CASCATA = { x: 3760, y: 540 };
+  const POCO = { x: 3760, y: 640, rx: 95, ry: 55 };
+  const PONTE = { x: 3420, y: 1700 };
+  const TOCA = { x: 3250, y: 1350 };
+  const LAMA = { x: 4000, y: 900, rx: 90, ry: 60 };
+  const CORUJA_ARV = { x: 4080, y: 2750 };
+  const ESCURO = { x: 4080, y: 2750, r: 430 };
+  const CASA_ARV = { x: 3500, y: 2350 };
+  const CLAREIRAS = [
+    { x: 3150, y: 900, r: 170 }, { x: 3950, y: 1550, r: 170 }, { x: 3500, y: 2350, r: 160 },
+    { x: 3250, y: 1350, r: 125 }, { x: 4000, y: 900, r: 160 }, { x: 4080, y: 2750, r: 115 },
+    { x: 3050, y: 2650, r: 150 }
+  ];
+  const RIO = [[3760, 650], [3640, 900], [3700, 1150], [3560, 1420], [3420, 1700], [3250, 1980], [3000, 2250], [2750, 2420], [2440, 2510]];
+  const RIO_CIMA = [[3760, -40], [3740, 200], [3760, 470]];
+  const TRILHO = [[2860, 1600], [3150, 1640], [3420, 1700], [3700, 1640], [3950, 1550]];
+  const CAMINHO = [[1500, 1630], [1500, 1990], [1700, 2140], [1950, 2195]];
+  const ESTRADAS = [[1000, 1600, 2880, 1600], [1500, 350, 2400, 350], [2400, 350, 2400, 1600], [1500, 350, 1500, 1600], [1500, 950, 2400, 950]];
+  const PASSEIOS = [[1550, 395, 2350, 395], [1560, 640, 2340, 640], [1550, 902, 2350, 902], [1550, 1535, 2350, 1535], [1545, 420, 1545, 1520]];
+  const TELHADOS = ['#e76f51', '#f4a261', '#c8553d', '#8e7dbe', '#5e9fd6', '#d1495b', '#90be6d', '#e9c46a'];
+  const CAMISOLAS = ['#e63946', '#457b9d', '#2a9d8f', '#f4a261', '#9b5de5', '#ffb703', '#06d6a0', '#ff6b9a'];
+  const CABELOS = ['#3b2a1a', '#6b4423', '#e0b050', '#1b1b1b', '#a0522d'];
+  const PELES = ['#f2c6a0', '#d9a07a', '#8d5a3b', '#f7d7b5'];
+
+  // o que pode aparecer numa foto: ícone, nome (singular/plural), feminino, prioridade
+  const SUJ = {
+    familia: { ic: '🦊', lugar: 'A família das raposas na toca!', pri: 11 },
+    coruja: { ic: '🦉', s: 'coruja', p: 'corujas', f: true, pri: 10 },
+    toca: { ic: '🕳️', lugar: 'Dentro da toca das raposas!', pri: 9 },
+    peixe: { ic: '🐟', s: 'peixe', p: 'peixes', pri: 6 },
+    raposinho: { ic: '🦊', s: 'raposinho', p: 'raposinhos', pri: 9 },
+    raposa: { ic: '🦊', s: 'raposa', p: 'raposas', f: true, pri: 8 },
+    cascata: { ic: '🌊', lugar: 'A cascata!', pri: 8 },
+    casaarvore: { ic: '🛖', lugar: 'A casa da árvore!', pri: 8 },
+    javali: { ic: '🐗', s: 'javali', p: 'javalis', pri: 7 },
+    veado: { ic: '🦌', s: 'veado', p: 'veados', pri: 7 },
+    esquilo: { ic: '🐿️', s: 'esquilo', p: 'esquilos', pri: 6 },
+    coelho: { ic: '🐰', s: 'coelho', p: 'coelhos', pri: 6 },
+    cao: { ic: '🐶', lugar: 'O meu cão!', pri: 6 },
+    casa: { ic: '🏠', lugar: 'A minha casa!', pri: 6 },
+    futebol: { ic: '⚽', lugar: 'O jogo de futebol!', pri: 6 },
+    vaca: { ic: '🐄', s: 'vaca', p: 'vacas', f: true, pri: 5 },
+    pato: { ic: '🦆', s: 'pato', p: 'patos', pri: 5 },
+    passaro: { ic: '🐦', s: 'pássaro', p: 'pássaros', pri: 5 },
+    parque: { ic: '🛝', lugar: 'O parque infantil!', pri: 5 },
+    barco: { ic: '⛵', s: 'barco', p: 'barcos', pri: 5 },
+    ponte: { ic: '🌉', lugar: 'A ponte do bosque!', pri: 5 },
+    pessoa: { ic: '👋', s: 'pessoa a dizer olá', p: 'pessoas a dizer olá', f: true, pri: 4 },
+    carro: { ic: '🚗', s: 'carro', p: 'carros', pri: 4 },
+    lago: { ic: '💧', lugar: 'O lago!', pri: 2 },
+    bosque: { ic: '🌲', lugar: 'O bosque!', pri: 1 },
+    aldeia: { ic: '🏘️', lugar: 'A aldeia!', pri: 1 },
+    quinta: { ic: '🌾', lugar: 'A quinta!', pri: 1 },
+    relva: { ic: '🌼', lugar: 'A relva!', pri: 0 }
+  };
+  const NUM_M = ['', 'Um', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito'];
+  const NUM_F = ['', 'Uma', 'Duas', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito'];
+  const TAG = { veado: 'veado', coelho: 'coelho', raposa: 'raposa', raposinho: 'raposinho', javali: 'javali', javalinho: 'javali',
+    esquilo: 'esquilo', pato: 'pato', patinho: 'pato', cao: 'cao', vaca: 'vaca' };
+
+  // as missões de fotografia (as raras valem mais)
+  const MISS = [
+    { id: 'veado', ic: '🦌', nome: 'veado', pts: 1, bosque: true },
+    { id: 'coelho', ic: '🐰', nome: 'coelho', pts: 1, bosque: true },
+    { id: 'esquilo', ic: '🐿️', nome: 'esquilo', pts: 1, bosque: true },
+    { id: 'raposa', ic: '🦊', nome: 'raposa', pts: 2, bosque: true },
+    { id: 'raposinho', ic: '🦊', nome: 'raposinhos', pts: 3, bosque: true, raro: true },
+    { id: 'javali', ic: '🐗', nome: 'javalis', pts: 2, bosque: true },
+    { id: 'coruja', ic: '🦉', nome: 'coruja', pts: 3, bosque: true, raro: true },
+    { id: 'cascata', ic: '🌊', nome: 'cascata', pts: 2, bosque: true },
+    { id: 'casaarvore', ic: '🛖', nome: 'casa da árvore', pts: 2, bosque: true },
+    { id: 'ponte', ic: '🌉', nome: 'ponte', pts: 1, bosque: true },
+    { id: 'pato', ic: '🦆', nome: 'patinhos', pts: 1 },
+    { id: 'barco', ic: '⛵', nome: 'barco', pts: 1 },
+    { id: 'futebol', ic: '⚽', nome: 'futebol', pts: 1 },
+    { id: 'parque', ic: '🛝', nome: 'baloiços', pts: 1 },
+    { id: 'casa', ic: '🏠', nome: 'a minha casa', pts: 1 },
+    { id: 'cao', ic: '🐶', nome: 'o cão', pts: 1 },
+    { id: 'vaca', ic: '🐄', nome: 'vaca', pts: 1 },
+    { id: 'carro', ic: '🚗', nome: 'carro', pts: 1 },
+    { id: 'pessoa', ic: '👋', nome: 'pessoas', pts: 1 },
+    { id: 'passaro', ic: '🐦', nome: 'pássaro', pts: 2 }
+  ];
+
+  // os animais: velocidade a andar / a fugir, raio do susto e tamanho
+  const BICHO = {
+    veado: { v: 46, c: 230, s: 150 }, coelho: { v: 40, c: 210, s: 115 }, raposa: { v: 52, c: 200, s: 130 },
+    raposinho: { v: 52, c: 210, s: 0 }, javali: { v: 38, c: 150, s: 100 }, javalinho: { v: 40, c: 165, s: 0 },
+    esquilo: { v: 70, c: 230, s: 105 }, pato: { v: 34, c: 34, s: 0 }, patinho: { v: 36, c: 40, s: 0 },
+    cao: { v: 80, c: 150, s: 0 }, vaca: { v: 16, c: 16, s: 0 }
+  };
+  const PONTOS_PILOTO = [
+    { x: 3150, y: 900 }, { x: 3760, y: 610 }, { x: 4000, y: 900 }, { x: 3950, y: 1550 }, { x: 3420, y: 1700 },
+    { x: 3250, y: 1350 }, { x: 3500, y: 2350 }, { x: 4080, y: 2750 }, { x: 3050, y: 2650 }
+  ];
+
+  /* ---------- estado ---------- */
+  let mundoFeito = false, arvores = [], arvGrid = new Map(), casas = [], linhas = {}, mini = null;
+  let drone = null, camX = PAD.x, camY = PAD.y, tempo = 0, falaT = -10, uid = 0;
+  let animais = [], passaros = [], carros = [], barcos = [], pessoas = [], criancas = [], bola = null, parqueK = [], coruja = null;
+  let textos = [], rachas = [], vento = null, ventoT = 0, ventoX = 0, ventoY = 0, bandoT = 0, bumpCd = 0, quackT = 0, muuT = 0, olaT = 0, aoT = 0;
+  let missao = null, album = [], carregado = false, rec = null, fotoCd = 0, flash = 0, visor = 0, voaFoto = null, popup = null;
+  let piloto = false, pil = null, stats = null;
+  let peixes = [], ondinhas = [], ondaT = 0, acaoIc = null;   // 2.ª ronda: a água, a toca e a cascata
+  const TW = 900, TH = 560, SAIDA = { x: 450, y: 70 };       // a toca por dentro (coordenadas próprias)
+  const al = { on: false, ver: -1, scroll: 0, play: 0 };
+  let dPrev = false, dNova = false, dMax = 0, dSX = 0, dSY = 0, dLX = 0, dLY = 0, dScroll0 = 0, joyOK = false, cliquePend = null;
+  let canvFoto = null, canvVid = null;
+  let VX0 = 0, VY0 = 0, VX1 = 0, VY1 = 0;   // o retângulo do mundo que se está a desenhar
+
+  /* ---------- ajudas ---------- */
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
+  function escolhe(l) { return l[Math.floor(Math.random() * l.length)]; }
+  function baralha(l) { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const x = l[i]; l[i] = l[j]; l[j] = x; } return l; }
+  function difAng(a, b) { return ((b - a + Math.PI) % TAU + TAU) % TAU - Math.PI; }
+  function sfx(n) { if (G.audio && G.audio.sfx) G.audio.sfx(n); }
+  function fala(t) { if (G.audio && G.audio.fala) G.audio.fala(t); }
+  function diz(t, forte) { if (forte || tempo - falaT > 3) { fala(t); falaT = tempo; } }
+  function texto(t, x, y, cor) { textos.push({ t: t, x: x, y: y, age: 0, life: 1.6, cor: cor || '#ffffff' }); }
+  function hum(k) { if (G.audio && G.audio.engineSet) G.audio.engineSet(k); }
+  function hash(a, b, s) {
+    let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(s | 0, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+  function gerador(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function distSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const k = l2 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
+    return Math.hypot(px - ax - dx * k, py - ay - dy * k);
+  }
+  function distLinha(px, py, L) {
+    let m = 1e9;
+    for (let i = 0; i < L.length - 1; i++) m = Math.min(m, distSeg(px, py, L[i][0], L[i][1], L[i + 1][0], L[i + 1][1]));
+    return m;
+  }
+  function bordaX(y) { return 2800 + 90 * Math.sin(y / 260) + 45 * Math.sin(y / 97 + 1); }
+  function noBosque(x, y) { return x > bordaX(y); }
+  function noLago(x, y, m) { m = m || 0; const dx = (x - LAGO.x) / (LAGO.rx + m), dy = (y - LAGO.y) / (LAGO.ry + m); return dx * dx + dy * dy < 1; }
+  function noRect(x, y, R, m) { m = m || 0; return x > R.x - m && x < R.x + R.w + m && y > R.y - m && y < R.y + R.h + m; }
+  function vis(x, y, m) { return x > VX0 - m && x < VX1 + m && y > VY0 - m && y < VY1 + m; }
+  function uHud() { return clamp(Math.min(G.W, G.H) / 620, 0.68, 1.15); }
+  function rr(c, x, y, w, h, r) {
+    if (G.gfx && G.gfx.rr) { G.gfx.rr(c, x, y, w, h, r); return; }
+    c.beginPath(); c.rect(x, y, w, h);
+  }
+  function label(c, t, x, y, size, cor, align, contorno) {
+    if (G.gfx && G.gfx.label) { G.gfx.label(c, t, x, y, size, cor, align, contorno); return; }
+    c.font = 'bold ' + size + 'px sans-serif'; c.textAlign = align || 'left'; c.textBaseline = 'middle';
+    c.fillStyle = cor || '#000'; c.fillText(t, x, y);
+  }
+  function emoji(c, t, x, y, size) {
+    c.font = size + 'px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#000';
+    c.fillText(t, x, y);
+  }
+  function elipse(c, x, y, rx, ry, rot) { c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot || 0, 0, TAU); }
+  function circ(c, x, y, r) { c.beginPath(); c.arc(x, y, Math.max(0.1, r), 0, TAU); }
+
+  /* ---------- as linhas (estradas para os carros) ---------- */
+  function prepLinha(pts) {
+    const segs = []; let total = 0;
+    for (let i = 0; i < pts.length - 1; i++) { const l = dist(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]); segs.push(l); total += l; }
+    return { pts: pts, segs: segs, total: total };
+  }
+  function posLinha(L, s) {
+    s = clamp(s, 0, L.total);
+    for (let i = 0; i < L.segs.length; i++) {
+      if (s <= L.segs[i] || i === L.segs.length - 1) {
+        const k = L.segs[i] ? s / L.segs[i] : 0, a = L.pts[i], b = L.pts[i + 1];
+        return { x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, ang: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+      }
+      s -= L.segs[i];
+    }
+    return { x: L.pts[0][0], y: L.pts[0][1], ang: 0 };
+  }
+
+  /* ---------- as árvores (numa grelha, para se acharem depressa) ---------- */
+  const GR = 200;
+  function poeGrid(a) {
+    const k = Math.floor(a.x / GR) + ',' + Math.floor(a.y / GR);
+    let l = arvGrid.get(k);
+    if (!l) { l = []; arvGrid.set(k, l); }
+    l.push(a);
+  }
+  function cadaArvore(x0, y0, x1, y1, fn) {
+    const i0 = Math.floor((x0 - 90) / GR), i1 = Math.floor((x1 + 90) / GR);
+    const j0 = Math.floor((y0 - 90) / GR), j1 = Math.floor((y1 + 90) / GR);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const l = arvGrid.get(i + ',' + j);
+      if (l) for (let n = 0; n < l.length; n++) fn(l[n]);
+    }
+  }
+  function sobCopa(x, y) {
+    const i0 = Math.floor((x - 90) / GR), i1 = Math.floor((x + 90) / GR), j0 = Math.floor((y - 90) / GR), j1 = Math.floor((y + 90) / GR);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const l = arvGrid.get(i + ',' + j);
+      if (!l) continue;
+      for (let n = 0; n < l.length; n++) { const a = l[n]; if (dist(x, y, a.x, a.y) < a.r * 0.78) return a; }
+    }
+    return null;
+  }
+  function arvorePerto(x, y, R) {
+    let m = null, md = R;
+    cadaArvore(x - R, y - R, x + R, y + R, function (a) {
+      if (a.especial) return;
+      const d = dist(x, y, a.x, a.y);
+      if (d < md) { md = d; m = a; }
+    });
+    return m;
+  }
+
+  /* ---------- criar o mundo (uma vez; é sempre igual) ---------- */
+  function geraMundo() {
+    const r = gerador(20261130);
+    arvores = []; arvGrid = new Map(); casas = [];
+    function arv(x, y, R, tipo) {
+      const esc = dist(x, y, ESCURO.x, ESCURO.y) < ESCURO.r;
+      const pinho = tipo === 'pinho' || (tipo !== 'redonda' && r() < 0.28);
+      const cores = esc ? ['#2c5e3b', '#25502f', '#305f45'] : (pinho ? ['#2f6e4c', '#2a6444', '#357a52'] : ['#3f8f46', '#4b9e4f', '#2f7d3e', '#58aa55', '#46934a']);
+      const a = { x: x, y: y, r: R, pinho: pinho, cor: cores[Math.floor(r() * cores.length)], rot: r() * TAU, b: [], esc: esc, especial: null };
+      for (let k = 0; k < 4; k++) { const an = r() * TAU, d = R * (0.35 + r() * 0.3); a.b.push([Math.cos(an) * d, Math.sin(an) * d, R * (0.45 + r() * 0.2)]); }
+      arvores.push(a); poeGrid(a);
+      return a;
+    }
+    function livre(x, y, m) {
+      if (x < 30 || y < 30 || x > WW - 30 || y > WH - 30) return false;
+      for (const cl of CLAREIRAS) if (dist(x, y, cl.x, cl.y) < cl.r + m) return false;
+      if (distLinha(x, y, RIO) < 64) return false;
+      if (distLinha(x, y, RIO_CIMA) < 50) return false;
+      if (distLinha(x, y, TRILHO) < 40) return false;
+      if (x > 3480 && x < 4060 && y > 420 && y < 720) return false;
+      if (noLago(x, y, 70)) return false;
+      return true;
+    }
+    // o bosque
+    for (let y = 30; y < WH; y += 74) for (let x = 2560; x < WW; x += 74) {
+      const px = x + (r() - 0.5) * 48, py = y + (r() - 0.5) * 48;
+      if (r() < 0.07) continue;
+      if (!noBosque(px, py) || !livre(px, py, 12)) continue;
+      arv(px, py, 32 + r() * 20);
+    }
+    arv(CASA_ARV.x, CASA_ARV.y, 80, 'redonda').especial = 'casa';
+    arv(CORUJA_ARV.x, CORUJA_ARV.y, 72, 'redonda').especial = 'coruja';
+    // na aldeia, em casa e na quinta
+    [[1580, 640], [1700, 652], [1830, 628], [2090, 646], [2230, 634], [2350, 652], [1960, 1320], [2380, 1300], [1990, 1150]]
+      .forEach(function (p) { arv(p[0], p[1], 28 + r() * 8, 'redonda'); });
+    [[410, 1362], [990, 1362], [412, 1860], [992, 1858], [610, 1838], [1080, 760], [1120, 1220], [150, 640]]
+      .forEach(function (p) { arv(p[0], p[1], 30 + r() * 10, 'redonda'); });
+    // à volta do lago
+    for (let k = 0; k < 24; k++) {
+      const an = r() * TAU, f = 1.18 + r() * 0.25;
+      const x = LAGO.x + Math.cos(an) * LAGO.rx * f, y = LAGO.y + Math.sin(an) * LAGO.ry * f;
+      if (distLinha(x, y, CAMINHO) < 60 || distLinha(x, y, RIO) < 70 || noBosque(x, y)) continue;
+      arv(x, y, 28 + r() * 14);
+    }
+    // as bordas do mundo
+    for (let x = 40; x < 2700; x += 80) {
+      arv(x + (r() - 0.5) * 30, 50 + r() * 60, 30 + r() * 14);
+      arv(x + (r() - 0.5) * 30, WH - 50 - r() * 60, 30 + r() * 14);
+    }
+    for (let y = 140; y < WH - 140; y += 80) { const x = 50 + r() * 60; arv(x, y, 30 + r() * 14); }
+    // o prado lá em baixo
+    for (let k = 0; k < 34; k++) {
+      const x = 200 + r() * 1200, y = 2000 + r() * 1050;
+      if (distLinha(x, y, CAMINHO) < 60 || noLago(x, y, 90)) continue;
+      arv(x, y, 28 + r() * 16);
+    }
+    for (let k = 0; k < 12; k++) {
+      const x = 2480 + r() * 320, y = 2700 + r() * 400;
+      if (noBosque(x, y) || noLago(x, y, 90) || distLinha(x, y, RIO) < 70) continue;
+      arv(x, y, 28 + r() * 14);
+    }
+    // as casas da aldeia
+    [480, 800].forEach(function (y) {
+      for (let i = 0; i < 5; i++) casas.push({ x: 1600 + i * 150, y: y - 45, w: 110, h: 90, cor: TELHADOS[Math.floor(r() * TELHADOS.length)], vert: r() < 0.5 });
+    });
+    for (let i = 0; i < 4; i++) casas.push({ x: 1600 + i * 180, y: 1380, w: 120, h: 95, cor: TELHADOS[Math.floor(r() * TELHADOS.length)], vert: r() < 0.5 });
+    // as estradas dos carros
+    linhas = {
+      volta: prepLinha([[1500, 350], [2400, 350], [2400, 1600], [1500, 1600], [1500, 350]]),
+      meio: prepLinha([[1500, 950], [2400, 950]]),
+      grande: prepLinha([[1030, 1600], [2860, 1600]])
+    };
+    geraMini();
+    mundoFeito = true;
+  }
+
+  /* ---------- o mapinha (desenhado uma vez) ---------- */
+  function geraMini() {
+    if (typeof document === 'undefined' || !document.createElement) return;
+    try {
+      const w = 220, h = 160, s = w / WW;
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const c = cv.getContext('2d');
+      c.fillStyle = '#a5d982'; c.fillRect(0, 0, w, h);
+      for (const f of CAMPOS) { c.fillStyle = f.cor; c.fillRect(f.x * s, f.y * s, f.w * s, f.h * s); }
+      c.fillStyle = '#c3e59f'; c.fillRect(PASTO.x * s, PASTO.y * s, PASTO.w * s, PASTO.h * s);
+      c.fillStyle = '#3f8f46';
+      c.beginPath(); c.moveTo(w, 0);
+      for (let y = 0; y <= WH; y += 50) c.lineTo(bordaX(y) * s, y * s);
+      c.lineTo(w, h); c.closePath(); c.fill();
+      c.fillStyle = '#2c5e3b'; circ(c, ESCURO.x * s, ESCURO.y * s, ESCURO.r * s * 0.8); c.fill();
+      c.fillStyle = '#f1dca7'; elipse(c, LAGO.x * s, LAGO.y * s, LAGO.rx * s + 2, LAGO.ry * s + 2); c.fill();
+      c.fillStyle = '#4ea8de'; elipse(c, LAGO.x * s, LAGO.y * s, LAGO.rx * s, LAGO.ry * s); c.fill();
+      c.strokeStyle = '#4ea8de'; c.lineWidth = 2.4; c.lineJoin = 'round';
+      c.beginPath(); RIO.forEach(function (p, i) { if (i) c.lineTo(p[0] * s, p[1] * s); else c.moveTo(p[0] * s, p[1] * s); }); c.stroke();
+      c.beginPath(); RIO_CIMA.forEach(function (p, i) { if (i) c.lineTo(p[0] * s, p[1] * s); else c.moveTo(p[0] * s, p[1] * s); }); c.stroke();
+      c.fillStyle = '#e8dcc8'; c.fillRect(ALDEIA.x * s, ALDEIA.y * s, ALDEIA.w * s, ALDEIA.h * s);
+      c.strokeStyle = '#6c757d'; c.lineWidth = 2.2;
+      for (const e of ESTRADAS) { c.beginPath(); c.moveTo(e[0] * s, e[1] * s); c.lineTo(e[2] * s, e[3] * s); c.stroke(); }
+      c.strokeStyle = '#c9a66b'; c.lineWidth = 1.6;
+      [CAMINHO, TRILHO].forEach(function (L) { c.beginPath(); L.forEach(function (p, i) { if (i) c.lineTo(p[0] * s, p[1] * s); else c.moveTo(p[0] * s, p[1] * s); }); c.stroke(); });
+      for (const k of casas) { c.fillStyle = k.cor; c.fillRect(k.x * s, k.y * s, Math.max(2, k.w * s), Math.max(2, k.h * s)); }
+      c.fillStyle = '#5cb85c'; c.fillRect(CAMPO.x * s, CAMPO.y * s, CAMPO.w * s, CAMPO.h * s);
+      c.fillStyle = '#c2f0a8'; c.fillRect(JARDIM.x * s, JARDIM.y * s, JARDIM.w * s, JARDIM.h * s);
+      c.fillStyle = '#e76f51'; c.fillRect(CASA.x * s, CASA.y * s, CASA.w * s, CASA.h * s);
+      mini = cv;
+    } catch (e) { mini = null; }
+  }
+
+  /* ---------- os bichos, as pessoas e as coisas que mexem ---------- */
+  function novoBicho(tipo, x, y, zona, extra) {
+    const a = { tipo: tipo, x: x, y: y, vx: 0, vy: 0, ang: rnd(0, TAU), zona: zona, estado: 'para', timer: rnd(0.5, 3), tx: x, ty: y,
+      passo: rnd(0, 20), lider: null, idx: 0, escondido: false, naToca: false, arv: null, salto: 0, aviso: 0, tocaT: rnd(14, 22), th: 0 };
+    if (extra) for (const k in extra) a[k] = extra[k];
+    animais.push(a);
+    return a;
+  }
+  function criaVida() {
+    animais = []; passaros = []; carros = []; barcos = []; pessoas = []; criancas = []; parqueK = [];
+    const zV = { x: 3150, y: 900, r: 160 }, zV2 = { x: 3050, y: 2650, r: 140 };
+    novoBicho('veado', 3120, 880, zV, { macho: true });
+    novoBicho('veado', 3190, 930, zV, { pintas: true });
+    novoBicho('veado', 3090, 950, zV, { pintas: true, peq: true });
+    novoBicho('veado', 3030, 2630, zV2, { macho: true });
+    novoBicho('veado', 3080, 2680, zV2, { pintas: true });
+    const zC = { x: 3950, y: 1550, r: 160 }, zC2 = { x: 2660, y: 2020, r: 150 };
+    for (let i = 0; i < 4; i++) novoBicho('coelho', 3950 + rnd(-80, 80), 1550 + rnd(-80, 80), zC, { cinza: i % 2 === 0 });
+    for (let i = 0; i < 2; i++) novoBicho('coelho', 2660 + rnd(-60, 60), 2020 + rnd(-60, 60), zC2, { cinza: i === 1 });
+    const zF = { x: TOCA.x, y: TOCA.y, r: 170 };
+    const mae = novoBicho('raposa', TOCA.x + 40, TOCA.y + 30, zF);
+    for (let i = 1; i <= 2; i++) novoBicho('raposinho', TOCA.x + 40 - i * 18, TOCA.y + 30, zF, { lider: mae, idx: i });
+    const zJ = { x: LAMA.x, y: LAMA.y, r: 190 };
+    const jm = novoBicho('javali', LAMA.x + 80, LAMA.y + 40, zJ);
+    for (let i = 1; i <= 3; i++) novoBicho('javalinho', LAMA.x + 80 - i * 16, LAMA.y + 40, zJ, { lider: jm, idx: i });
+    [[3000, 500], [3400, 1050], [3800, 2000], [3300, 2900], [4200, 1250], [2950, 1900]].forEach(function (p) {
+      novoBicho('esquilo', p[0], p[1], { x: p[0], y: p[1], r: 220 });
+    });
+    const pm = novoBicho('pato', LAGO.x + LAGO.rx * 0.6, LAGO.y, null, { th: 0 });
+    for (let i = 1; i <= 4; i++) novoBicho('patinho', pm.x - i * 12, pm.y, null, { lider: pm, idx: i });
+    novoBicho('cao', 700, 1680, { rect: { x: JARDIM.x + 30, y: JARDIM.y + 30, w: JARDIM.w - 60, h: JARDIM.h - 60 } });
+    for (let i = 0; i < 3; i++) novoBicho('vaca', PASTO.x + 120 + i * 140, PASTO.y + 160 + i * 90, { rect: { x: PASTO.x + 40, y: PASTO.y + 40, w: PASTO.w - 80, h: PASTO.h - 80 } });
+    coruja = { acordada: true, t: 9, olha: 0 };
+    // carros
+    const CC = ['#e63946', '#3a86ff', '#ffbe0b', '#8338ec', '#06d6a0'];
+    carros.push({ L: linhas.volta, s: 0, v: 120, dir: 1, loop: true, cor: CC[0] });
+    carros.push({ L: linhas.volta, s: linhas.volta.total * 0.5, v: 105, dir: 1, loop: true, cor: CC[1] });
+    carros.push({ L: linhas.meio, s: 200, v: 90, dir: 1, loop: false, cor: CC[2] });
+    carros.push({ L: linhas.grande, s: 600, v: 135, dir: 1, loop: false, cor: CC[3] });
+    // barcos no lago
+    barcos.push({ th: 0, sp: 0.07, rx: LAGO.rx * 0.55, ry: LAGO.ry * 0.5, tipo: 'vela', cor: '#e63946' });
+    barcos.push({ th: 2.6, sp: -0.05, rx: LAGO.rx * 0.38, ry: LAGO.ry * 0.32, tipo: 'vela', cor: '#3a86ff' });
+    barcos.push({ th: 4.4, sp: 0.035, rx: LAGO.rx * 0.7, ry: LAGO.ry * 0.62, tipo: 'remos', cor: '#b5835a' });
+    // pessoas nos passeios
+    for (let i = 0; i < 7; i++) {
+      const seg = PASSEIOS[i % PASSEIOS.length];
+      pessoas.push({ seg: seg, k: Math.random(), v: rnd(0.018, 0.03), dir: Math.random() < 0.5 ? 1 : -1, x: seg[0], y: seg[1], ang: 0,
+        cor: escolhe(CAMISOLAS), cab: escolhe(CABELOS), pele: escolhe(PELES), acena: 0, passo: 0 });
+    }
+    pessoas.push({ fixa: true, x: 720, y: 1560, ang: Math.PI / 2, cor: '#ff6b9a', cab: '#6b4423', pele: '#f2c6a0', acena: 0, passo: 0 });   // a mãe no jardim
+    // o jogo de futebol
+    bola = { x: CAMPO.x + CAMPO.w / 2, y: CAMPO.y + CAMPO.h / 2, vx: 0, vy: 0 };
+    for (let i = 0; i < 6; i++) {
+      const eq = i % 2, hx = CAMPO.x + CAMPO.w * (eq ? 0.62 + (i % 3) * 0.1 : 0.38 - (i % 3) * 0.1), hy = CAMPO.y + CAMPO.h * (0.25 + (i % 3) * 0.25);
+      criancas.push({ x: hx, y: hy, hx: hx, hy: hy, eq: eq, ang: 0, cd: 0, passo: 0, pele: escolhe(PELES), cab: escolhe(CABELOS), acena: 0 });
+    }
+    // o parque infantil
+    parqueK.push({ tipo: 'baloico', pele: escolhe(PELES), cab: escolhe(CABELOS), cor: escolhe(CAMISOLAS) });
+    parqueK.push({ tipo: 'roda', pele: escolhe(PELES), cab: escolhe(CABELOS), cor: escolhe(CAMISOLAS) });
+    parqueK.push({ tipo: 'escorrega', pele: escolhe(PELES), cab: escolhe(CABELOS), cor: escolhe(CAMISOLAS) });
+  }
+
+  /* ---------- começar ---------- */
+  S.enter = function () {
+    if (!mundoFeito) geraMundo();
+    if (!carregado) carregaAlbum();
+    tempo = 0; falaT = -10;
+    drone = { x: PAD.x, y: PAD.y, vx: 0, vy: 0, ang: -Math.PI / 2, alt: 0, hgt: 0, wob: 0, estado: 'carrega', auto: false,
+      bat: 1, avisou: false, padT: 0, prop: 0, cheio: true, inicio: true, modo: 'ar', caiT: 0, cascCd: 0, tx: SAIDA.x, ty: SAIDA.y + 120 };
+    peixes = []; ondinhas = [];
+    camX = drone.x; camY = drone.y;
+    criaVida();
+    textos = []; rachas = []; vento = null; ventoT = rnd(DIF.VENTO_ESPERA[0], DIF.VENTO_ESPERA[1]); ventoX = 0; ventoY = 0;
+    for (let i = 0; i < 28; i++) rachas.push({ x: Math.random(), y: Math.random(), l: rnd(30, 80) });
+    bandoT = rnd(6, 10); bumpCd = 0; quackT = 0; muuT = 0; olaT = 0; aoT = 0;
+    rec = null; fotoCd = 0; flash = 0; visor = 0; voaFoto = null; popup = null;
+    piloto = false; pil = { i: 0, espera: 0 };
+    stats = { fotos: 0, videos: 0, sustos: 0, encontroes: 0, voltasCasa: 0, missoes: 0 };
+    al.on = false; al.ver = -1; al.scroll = 0;
+    dPrev = !!(G.input && G.input.drag && G.input.drag.on); dNova = false; joyOK = false; cliquePend = null;
+    missao = null;
+    missao = { itens: ['veado', 'cascata', 'casa'].map(function (id) { const m = MISS.filter(function (q) { return q.id === id; })[0]; return { id: m.id, ic: m.ic, nome: m.nome, pts: m.pts, feito: false }; }), feita: false, t: 0, n: 1 };
+    if (typeof document !== 'undefined' && document.getElementById) {
+      const bF = document.getElementById('btnFire'), bH = document.getElementById('btnHorn'), bD = document.getElementById('btnDoor');
+      if (bF) bF.textContent = '📸';
+      if (bH) bH.textContent = '🎥';
+      if (bD) bD.textContent = '🖼️';
+    }
+    tiraClasses();
+    if (G.banner) G.banner('🚁 O drone do Isaac', 2600);
+    diz('Vamos voar com o drone! Tira fotos aos animais do bosque!', true);
+  };
+
+  S.exit = function () {
+    if (rec) paraGravar();
+    al.on = false; piloto = false;
+    hum(0);
+    tiraClasses();
+  };
+  function tiraClasses() {
+    if (typeof document === 'undefined' || !document.body) return;
+    document.body.classList.remove('dn-album', 'dn-rec', 'dn-carrega', 'dn-volta', 'dn-acao');
+  }
+  function classes() {
+    if (typeof document === 'undefined' || !document.body) return;
+    const b = document.body.classList;
+    b.toggle('dn-album', !!al.on);
+    b.toggle('dn-rec', !!rec);
+    b.toggle('dn-carrega', !!drone && drone.estado === 'carrega' && drone.bat < 0.995);
+    b.toggle('dn-volta', !!drone && drone.estado === 'volta');
+    const ic = !al.on ? acaoDisponivel() : null;
+    b.toggle('dn-acao', !!ic);
+    if (ic && ic !== acaoIc) { const bc = document.getElementById('btnChama'); if (bc) bc.textContent = ic; }
+    acaoIc = ic;
+  }
+
+  /* ---------- o álbum: guardar e ler do telemóvel ---------- */
+  function carregaAlbum() {
+    carregado = true;
+    const lista = [];
+    try {
+      const f = JSON.parse(localStorage.getItem(KF) || '[]');
+      if (Array.isArray(f)) f.forEach(function (it) { if (it && it.img) lista.push({ id: ++uid, tipo: 'foto', t: it.t || 0, label: it.label || 'Uma foto!', ic: it.ic || '📷', tags: it.tags || [], img: it.img }); });
+    } catch (e) { /* sem fotos guardadas */ }
+    try {
+      const v = JSON.parse(localStorage.getItem(KV) || '[]');
+      if (Array.isArray(v)) v.forEach(function (it) { if (it && it.frames && it.frames.length) lista.push({ id: ++uid, tipo: 'video', t: it.t || 0, label: it.label || 'Um vídeo!', ic: '🎥', tags: it.tags || [], frames: it.frames, dur: it.dur || it.frames.length * DIF.REC_DT }); });
+    } catch (e) { /* sem vídeos guardados */ }
+    lista.sort(function (a, b) { return a.t - b.t; });
+    album = lista.concat(album);
+    limitaAlbum();
+  }
+  function limitaAlbum() {
+    const f = album.filter(function (a) { return a.tipo === 'foto'; });
+    while (f.length > MAXF) { const o = f.shift(); album.splice(album.indexOf(o), 1); }
+    const v = album.filter(function (a) { return a.tipo === 'video'; });
+    while (v.length > MAXV_MEM) { const o = v.shift(); album.splice(album.indexOf(o), 1); }
+  }
+  function guarda() {
+    const fotos = album.filter(function (a) { return a.tipo === 'foto' && a.img; }).slice(-MAXF)
+      .map(function (a) { return { t: a.t, label: a.label, ic: a.ic, tags: a.tags, img: a.img }; });
+    const vids = album.filter(function (a) { return a.tipo === 'video' && a.frames && a.frames.length; }).slice(-MAXV_LS)
+      .map(function (a) { return { t: a.t, label: a.label, tags: a.tags, frames: a.frames, dur: a.dur }; });
+    let ok = false;
+    for (let n = fotos.length; n >= 0 && !ok; n = n > 10 ? n - 5 : n - 1) {
+      try { localStorage.setItem(KF, JSON.stringify(fotos.slice(fotos.length - n))); ok = true; } catch (e) { /* não coube: tenta com menos */ }
+    }
+    ok = false;
+    for (let n = vids.length; n >= 0 && !ok; n--) {
+      try { localStorage.setItem(KV, JSON.stringify(vids.slice(vids.length - n))); ok = true; } catch (e) { /* não coube */ }
+    }
+  }
+  function listaAlbum() { return album.slice().reverse(); }   // as mais novas primeiro
+  function imgDe(it, i) {
+    if (typeof Image === 'undefined') return null;
+    if (it.tipo === 'foto') {
+      if (!it._im && it.img) { it._im = new Image(); it._im.src = it.img; }
+      return it._im || null;
+    }
+    if (!it._ims) it._ims = [];
+    i = i || 0;
+    if (!it._ims[i] && it.frames && it.frames[i]) { const im = new Image(); im.src = it.frames[i]; it._ims[i] = im; }
+    return it._ims[i] || null;
+  }
+  function pronta(im) { return !!(im && im.complete && im.naturalWidth > 0); }
+
+  /* ---------- fotografar ---------- */
+  function regiaoFoto() {
+    if (drone.modo === 'toca') { const tw = 420, th = 280; return { x0: drone.tx - tw / 2, y0: drone.ty - th / 2, x1: drone.tx + tw / 2, y1: drone.ty + th / 2, w: tw, h: th }; }
+    const fw = 360 + 200 * drone.alt, fh = fw * 2 / 3;
+    return { x0: drone.x - fw / 2, y0: drone.y - fh / 2, x1: drone.x + fw / 2, y1: drone.y + fh / 2, w: fw, h: fh };
+  }
+  function renderiza(r, w, h, q) {
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    try {
+      let cv;
+      if (w === DIF.FOTO_W) { if (!canvFoto) { canvFoto = document.createElement('canvas'); canvFoto.width = w; canvFoto.height = h; } cv = canvFoto; }
+      else { if (!canvVid) { canvVid = document.createElement('canvas'); canvVid.width = w; canvVid.height = h; } cv = canvVid; }
+      const c = cv.getContext('2d');
+      const s = w / (r.x1 - r.x0);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.fillStyle = '#a5d982'; c.fillRect(0, 0, w, h);
+      c.setTransform(s, 0, 0, s, -r.x0 * s, -r.y0 * s);
+      if (drone && drone.modo === 'toca') desenhaInterior(c, false); else desenhaMundo(c, r.x0, r.y0, r.x1, r.y1);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      return cv.toDataURL('image/jpeg', q);
+    } catch (e) { return null; }
+  }
+  function droneBaixo() { return drone && drone.alt < 0.4 && drone.estado !== 'carrega'; }
+
+  // o que se vê dentro de um retângulo do mundo
+  function veNaFoto(x0, y0, x1, y1) {
+    if (drone && drone.modo === 'toca') return veNaToca(x0, y0, x1, y1);
+    const cont = {};
+    function add(id, n) { cont[id] = (cont[id] || 0) + (n || 1); }
+    function dentro(x, y, m) { m = m || 0; return x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m; }
+    for (const a of animais) {
+      if (!dentro(a.x, a.y, -4)) continue;
+      if (a.estado === 'toca' || a.naToca) continue;
+      if (a.escondido && !(droneBaixo() && dist(a.x, a.y, drone.x, drone.y) < 95)) continue;
+      add(TAG[a.tipo]);
+    }
+    if (coruja && coruja.acordada && dentro(CORUJA_ARV.x + 50, CORUJA_ARV.y - 30, 6)) add('coruja');
+    for (const p of passaros) if (dentro(p.x, p.y, 0)) add('passaro');
+    if (drone && drone.modo === 'agua') for (const f of peixes) if (dentro(f.x, f.y, -2)) add('peixe');
+    for (const b of barcos) if (dentro(b.x, b.y, 8)) add('barco');
+    for (const k of carros) if (dentro(k.x, k.y, 8)) add('carro');
+    for (const p of pessoas) if (dentro(p.x, p.y, 0)) add('pessoa');
+    for (const p of criancas) if (dentro(p.x, p.y, 0)) add('pessoa');
+    if (dentro(CASA.x + CASA.w / 2, CASA.y + CASA.h / 2, 50)) add('casa');
+    if (dentro(CASCATA.x, CASCATA.y + 40, 40)) add('cascata');
+    if (dentro(CASA_ARV.x, CASA_ARV.y, 30)) add('casaarvore');
+    if (dentro(CAMPO.x + CAMPO.w / 2, CAMPO.y + CAMPO.h / 2, 60)) add('futebol');
+    if (dentro(PARQUE.x + PARQUE.w / 2, PARQUE.y + PARQUE.h / 2, 50)) add('parque');
+    if (dentro(PONTE.x, PONTE.y, 30)) add('ponte');
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    if (noLago(cx, cy, 0) || dentro(LAGO.x, LAGO.y, 0)) add('lago');
+    if (noBosque(cx, cy)) add('bosque');
+    else if (noRect(cx, cy, ALDEIA, 0)) add('aldeia');
+    else if (cx < 1320 && cy < 1200) add('quinta');
+    else if (noRect(cx, cy, JARDIM, 0)) add('casa');
+    add('relva', 0);
+    const ids = Object.keys(cont).filter(function (k) { return cont[k] > 0 || k === 'relva'; });
+    ids.sort(function (a, b) { return SUJ[b].pri - SUJ[a].pri; });
+    const a = ids[0];
+    let lab = nomeDe(a, cont[a]);
+    const b = ids[1];
+    if (b && SUJ[a].pri >= 4 && SUJ[b].pri >= 4) lab = lab.slice(0, -1) + ' e ' + minusc(nomeDe(b, cont[b]));
+    return { tags: ids.filter(function (k) { return k !== 'relva'; }), label: lab, ic: SUJ[a].ic, pri: SUJ[a].pri, cont: cont };
+  }
+  function nomeDe(id, n) {
+    const s = SUJ[id];
+    if (s.lugar) return s.lugar;
+    if (id === 'pato' && n >= 2) return 'Os patinhos!';
+    if (n <= 1) return (s.f ? 'Uma ' : 'Um ') + s.s + '!';
+    const w = n <= 8 ? (s.f ? NUM_F : NUM_M)[n] : (s.f ? 'Muitas' : 'Muitos');
+    return w + ' ' + s.p + '!';
+  }
+  function minusc(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+
+  function tirarFoto(forca) {
+    if (!drone || (fotoCd > 0 && !forca)) return null;
+    fotoCd = DIF.FOTO_CD;
+    const r = regiaoFoto();
+    const img = renderiza(r, DIF.FOTO_W, DIF.FOTO_H, 0.72);
+    const ve = veNaFoto(r.x0, r.y0, r.x1, r.y1);
+    const it = { id: ++uid, tipo: 'foto', t: Date.now(), label: ve.label, ic: ve.ic, tags: ve.tags, img: img };
+    album.push(it); limitaAlbum(); guarda();
+    flash = 1; visor = 0.7; voaFoto = { it: it, t: 0 };
+    popup = { txt: ve.ic + ' ' + ve.label, t: 2.4 };
+    sfx('clic');
+    diz(ve.label);
+    stats.fotos++;
+    verMissao(ve.tags);
+    return { label: ve.label, tags: ve.tags, img: !!img };
+  }
+
+  /* ---------- gravar vídeos ---------- */
+  function alternaGravar() {
+    if (!drone) return false;
+    if (rec) { paraGravar(); return false; }
+    rec = { t: 0, prox: 0, frames: [], path: [], pathT: 0, tags: {}, melhor: null };
+    sfx('beep');
+    texto('🎥 A gravar!', drone.x, drone.y - 50, '#ff4d6d');
+    diz('A gravar!');
+    return true;
+  }
+  function amostraVideo() {
+    const r = regiaoFoto();
+    const fr = renderiza(r, DIF.VID_W, DIF.VID_H, 0.5);
+    if (fr) rec.frames.push(fr);
+    const ve = veNaFoto(r.x0, r.y0, r.x1, r.y1);
+    ve.tags.forEach(function (k) { rec.tags[k] = true; });
+    if (!rec.melhor || ve.pri > rec.melhor.pri) rec.melhor = ve;
+  }
+  function paraGravar() {
+    if (!rec) return null;
+    const g = rec;
+    if (!g.frames.length && drone) amostraVideo();   // gravação curtinha: pelo menos uma imagem
+    rec = null;
+    const tags = Object.keys(g.tags);
+    const lab = g.melhor ? g.melhor.label : 'O meu vídeo!';
+    const it = { id: ++uid, tipo: 'video', t: Date.now(), label: lab, ic: '🎥', tags: tags, frames: g.frames, dur: Math.max(g.t, DIF.REC_DT), path: g.path };
+    if (it.frames.length) { album.push(it); limitaAlbum(); guarda(); }
+    sfx('tada');
+    popup = { txt: '🎥 Vídeo guardado! ' + lab, t: 2.6 };
+    if (stats) stats.videos++;
+    if (drone) diz('Vídeo guardado!');
+    verMissao(tags);
+    return it;
+  }
+
+  /* ---------- missões ---------- */
+  function verMissao(tags) {
+    if (!missao || missao.feita) return;
+    let novo = false;
+    for (const m of missao.itens) if (!m.feito && tags.indexOf(m.id) >= 0) {
+      m.feito = true; novo = true;
+      if (G.addStars) G.addStars(m.pts);
+      sfx('star');
+      if (drone) texto('⭐ +' + m.pts + ' ' + m.ic, drone.x, drone.y - 70, '#ffd60a');
+    }
+    if (novo && missao.itens.every(function (m) { return m.feito; })) {
+      missao.feita = true; missao.t = 3;
+      if (G.addStars) G.addStars(2);
+      sfx('tada');
+      if (G.banner) G.banner('🎉 Missão cumprida! +2 ⭐', 2600);
+      diz('Boa! Missão cumprida!', true);
+      if (stats) stats.missoes++;
+    }
+  }
+  function novaMissao() {
+    const ant = missao ? missao.itens.map(function (m) { return m.id; }) : [];
+    const bos = baralha(MISS.filter(function (m) { return m.bosque && ant.indexOf(m.id) < 0; }));
+    const fora = baralha(MISS.filter(function (m) { return !m.bosque && ant.indexOf(m.id) < 0; }));
+    const it = []; let raros = 0;
+    for (const m of bos) { if (it.length >= 2) break; if (m.raro) { if (raros) continue; raros++; } it.push(m); }
+    if (fora.length) it.push(fora[0]);
+    missao = { itens: it.map(function (m) { return { id: m.id, ic: m.ic, nome: m.nome, pts: m.pts, feito: false }; }), feita: false, t: 0, n: (missao ? missao.n : 0) + 1 };
+    if (G.banner) G.banner('📸 Nova missão!', 2200);
+    sfx('suit');
+    diz('Nova missão! ' + it.map(function (m) { return m.nome; }).join(', '));
+  }
+
+  /* ---------- o dedo / rato: joystick no jogo, toques e deslizar no álbum ---------- */
+  function ponteiro() {
+    const I = G.input, d = I && I.drag;
+    const r = { clique: null, swipe: 0 };
+    if (d) {
+      if (d.on && !dPrev) { dSX = d.sx; dSY = d.sy; dMax = 0; dNova = al.on; joyOK = !al.on; dScroll0 = al.scroll; }
+      if (d.on) { dMax = Math.max(dMax, Math.hypot(d.dx, d.dy)); dLX = d.dx; dLY = d.dy; }
+      if (!d.on && dPrev) {
+        if (dNova && al.on) {
+          if (dMax < 16) r.clique = { x: dSX, y: dSY };
+          else if (Math.abs(dLX) > 60 && Math.abs(dLX) > Math.abs(dLY) * 1.3) r.swipe = dLX;
+        }
+        dNova = false; joyOK = false;
+      }
+      dPrev = d.on;
+    }
+    if (cliquePend) { r.clique = cliquePend; cliquePend = null; }
+    return r;
+  }
+  function leInput() {
+    const I = G.input;
+    let ax = 0, ay = 0;
+    if (I) {
+      if (I.isHeld('left')) ax -= 1;
+      if (I.isHeld('right')) ax += 1;
+      if (I.isHeld('up')) ay -= 1;
+      if (I.isHeld('down')) ay += 1;
+      const d = I.drag;
+      if (d && d.on && joyOK) {
+        let jx = d.dx / 70, jy = d.dy / 70;
+        const m = Math.hypot(jx, jy);
+        if (m > 0.2) { if (m > 1) { jx /= m; jy /= m; } ax += jx; ay += jy; }
+      }
+    }
+    const m = Math.hypot(ax, ay);
+    if (m > 1) { ax /= m; ay /= m; }
+    const subir = !!I && ((I.isHeld('jump') && !I.isHeld('up')) || I.isHeld('desliza'));
+    const inp = { ax: ax, ay: ay, subir: subir, foto: !!I && I.justPressed('fire'), grava: !!I && I.justPressed('horn') };
+    if (piloto) autopiloto(inp);
+    return inp;
+  }
+
+  /* ---------- o piloto automático (para testar): voa pelo bosque a tirar fotos ---------- */
+  function autopiloto(inp) {
+    inp.subir = false;
+    if (drone.estado !== 'voa' && !(drone.estado === 'carrega' && drone.bat >= 0.99)) { inp.ax = 0; inp.ay = 0; return; }
+    const p = PONTOS_PILOTO[pil.i % PONTOS_PILOTO.length];
+    const dx = p.x - drone.x, dy = p.y - drone.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 40) {
+      inp.ax = 0; inp.ay = 0;
+      pil.espera += 1 / 60;
+      if (pil.espera > 1.0 && fotoCd <= 0) { inp.foto = true; pil.espera = 0; pil.i++; }
+      return;
+    }
+    const f = d > 320 ? 1 : 0.38;   // devagarinho perto dos animais para não os assustar
+    inp.ax = dx / d * f; inp.ay = dy / d * f;
+  }
+
+  /* ---------- update ---------- */
+  S.update = function (dt) {
+    if (!drone) return;
+    dt = Math.min(dt || 0.016, 1 / 30);
+    const I = G.input;
+    const pt = ponteiro();
+    if (I && (I.justPressed('door') || I.justPressed('campo'))) alternaAlbum();
+    if (al.on) { atualizaAlbum(dt, pt); hum(0); classes(); return; }
+    tempo += dt;
+    const inp = leInput();
+    if (I && I.justPressed('chama')) fazAcao();
+    if (inp.foto) tirarFoto();
+    if (inp.grava) alternaGravar();
+    atualizaDrone(dt, inp);
+    atualizaVento(dt);
+    atualizaPassaros(dt);
+    atualizaAnimais(dt);
+    atualizaCidade(dt);
+    // o vídeo: uma imagem a cada meio segundo e o caminho do drone
+    if (rec) {
+      rec.t += dt;
+      if (rec.t >= rec.prox) { amostraVideo(); rec.prox += DIF.REC_DT; }
+      rec.pathT -= dt;
+      if (rec.pathT <= 0) { rec.pathT = 0.25; rec.path.push([Math.round(drone.x), Math.round(drone.y)]); }
+      if (rec.t >= DIF.REC_MAX) paraGravar();
+    }
+    fotoCd = Math.max(0, fotoCd - dt);
+    flash = Math.max(0, flash - dt * 3);
+    visor = Math.max(0, visor - dt);
+    if (voaFoto) { voaFoto.t += dt; if (voaFoto.t > 1.1) voaFoto = null; }
+    if (popup) { popup.t -= dt; if (popup.t <= 0) popup = null; }
+    if (missao && missao.feita) { missao.t -= dt; if (missao.t <= 0) novaMissao(); }
+    for (const tx of textos) { tx.age += dt; tx.y -= 34 * dt; }
+    textos = textos.filter(function (tx) { return tx.age < tx.life; });
+    // a câmara segue o drone (e olha um bocadinho para a frente)
+    atualizaAgua(dt);
+    const fx = drone.x + drone.vx * 0.22, fy = drone.y + drone.vy * 0.22;
+    camX += (fx - camX) * Math.min(1, dt * 4);
+    camY += (fy - camY) * Math.min(1, dt * 4);
+    const spd = Math.hypot(drone.vx, drone.vy);
+    hum(drone.estado === 'carrega' ? 0 : 0.06 + 0.22 * clamp(spd / DIF.VMAX_ALTO, 0, 1) + 0.08 * drone.alt);
+    classes();
+  };
+
+  function atualizaDrone(dt, inp) {
+    const d = drone;
+    d.cascCd = Math.max(0, d.cascCd - dt);
+    if (d.modo === 'toca') { atualizaToca(dt, inp); return; }
+    if (d.modo === 'cai') { atualizaCai(dt); return; }
+    if (d.modo === 'agua' && inp.subir) saiAgua();
+    d.alt = clamp(d.alt + (inp.subir && d.estado !== 'carrega' ? 1 : -1) * dt * 1.1, 0, 1);
+    if (d.modo === 'agua') d.alt = 0;
+    const vmax = (DIF.VMAX + (DIF.VMAX_ALTO - DIF.VMAX) * d.alt) * (d.modo === 'agua' ? 0.55 : 1);
+    const mag = Math.hypot(inp.ax, inp.ay);
+    if (d.estado === 'carrega') {
+      d.vx = 0; d.vy = 0;
+      d.x += (PAD.x - d.x) * Math.min(1, dt * 4);
+      d.y += (PAD.y - d.y) * Math.min(1, dt * 4);
+      d.bat = Math.min(1, d.bat + DIF.CARREGA * dt);
+      if (d.bat > DIF.FRACA + 0.05) d.avisou = false;
+      if (d.auto) {
+        if (d.bat >= 1) {
+          d.auto = false; d.estado = 'voa'; d.cheio = true;
+          if (G.banner) G.banner('🔋 Já carreguei! Vamos!', 2400);
+          diz('Já carreguei! Vamos!', true);
+          sfx('suit');
+        }
+      } else {
+        if (d.bat >= 1 && !d.cheio) { d.cheio = true; texto('🔋 Bateria cheia!', d.x, d.y - 60, '#b9fbc0'); sfx('heart'); }
+        if (mag > 0.3) { d.estado = 'voa'; d.inicio = false; sfx('whoosh'); if (d.bat < 1) texto('Vamos!', d.x, d.y - 50); }
+      }
+    } else if (d.estado === 'volta') {
+      const dx = PAD.x - d.x, dy = PAD.y - d.y, dd = Math.hypot(dx, dy) || 1;
+      const v = Math.min(260, dd * 1.4);
+      const k = Math.min(1, dt * 2.2);
+      d.vx += (dx / dd * v - d.vx) * k; d.vy += (dy / dd * v - d.vy) * k;
+      if (dd < 14) {
+        d.estado = 'carrega'; d.auto = true; d.cheio = false;
+        sfx('pop'); texto('🔌 A carregar...', d.x, d.y - 60, '#b9fbc0');
+        diz('A carregar a bateria!');
+      }
+    } else {
+      const k = Math.min(1, dt * (mag > 0.05 ? DIF.ACEL : DIF.TRAVA));
+      d.vx += (inp.ax * vmax - d.vx) * k; d.vy += (inp.ay * vmax - d.vy) * k;
+      // pousar no H carrega a bateria
+      const spd0 = Math.hypot(d.vx, d.vy);
+      if (dist(d.x, d.y, PAD.x, PAD.y) < 42 && spd0 < 45 && mag < 0.1 && d.bat < 0.97) {
+        d.padT += dt;
+        if (d.padT > 0.6) { d.estado = 'carrega'; d.auto = false; d.cheio = false; d.padT = 0; sfx('pop'); texto('🔌 A carregar!', d.x, d.y - 60, '#b9fbc0'); }
+      } else d.padT = 0;
+    }
+    if (d.estado !== 'carrega' && d.modo !== 'agua') {
+      const kv = d.estado === 'volta' ? 0.35 : 1;
+      d.vx += ventoX * dt * kv; d.vy += ventoY * dt * kv;
+    }
+    d.x += d.vx * dt; d.y += d.vy * dt;
+    if (d.modo === 'agua' && !naAgua(d.x, d.y)) { d.x -= d.vx * dt; d.y -= d.vy * dt; d.vx *= -0.3; d.vy *= -0.3; }
+    else if (d.modo === 'ar' && d.estado === 'voa' && d.alt < 0.5 && d.cascCd <= 0 && d.x > 3712 && d.x < 3808 && d.y > 470 && d.y < 598) { comecaCai(); return; }
+    if (d.x < 100) { d.x = 100; d.vx = Math.max(0, d.vx); }
+    if (d.x > WW - 100) { d.x = WW - 100; d.vx = Math.min(0, d.vx); }
+    if (d.y < 100) { d.y = 100; d.vy = Math.max(0, d.vy); }
+    if (d.y > WH - 100) { d.y = WH - 100; d.vy = Math.min(0, d.vy); }
+    const spd = Math.hypot(d.vx, d.vy);
+    if (spd > 25) d.ang += difAng(d.ang, Math.atan2(d.vy, d.vx)) * Math.min(1, dt * 5);
+    d.wob = Math.max(0, d.wob - dt * 0.8);
+    const alvoH = d.estado === 'carrega' || d.modo === 'agua' ? 0 : 0.35 + 0.65 * d.alt;
+    d.hgt += (alvoH - d.hgt) * Math.min(1, dt * 2.5);
+    d.prop += dt * (d.estado === 'carrega' ? (d.bat >= 1 && !d.auto ? 4 : 2) : 40);
+    // a bateria
+    if (d.estado === 'voa') {
+      let g = DIF.GASTO_PARADO + DIF.GASTO_VOO * clamp(spd / vmax, 0, 1);
+      if (vento) g *= DIF.GASTO_VENTO;
+      if (d.modo === 'agua') g = DIF.GASTO_PARADO * 0.5;   // a boiar quase não gasta
+      d.bat = Math.max(0, d.bat - g * dt);
+      if (d.bat < DIF.FRACA && !d.avisou) {
+        d.avisou = true;
+        if (G.banner) G.banner('🔋 Bateria fraca! Volta a casa!', 2600);
+        diz('Bateria fraca! Volta a casa!', true);
+        sfx('beep');
+      }
+      if (d.bat <= 0) {
+        d.modo = 'ar';
+        d.estado = 'volta';
+        if (stats) stats.voltasCasa++;
+        if (G.banner) G.banner('🔋 Acabou a bateria! O drone vai sozinho a casa.', 2800);
+        diz('Acabou a bateria! O drone vai a casa carregar.', true);
+        sfx('whee');
+      }
+    }
+  }
+
+  /* =====================================================================
+     2.ª RONDA (Isaac, 2026-11-30): "podemos entrar na água e ficamos um drone de água, podemos
+     entrar na casa das raposas e podemos cair na cascata"
+     ===================================================================== */
+  function naAgua(x, y) {
+    if (noLago(x, y, -18)) return true;
+    const dp = (x - POCO.x) / POCO.rx, dq = (y - POCO.y) / POCO.ry;
+    if (dp * dp + dq * dq < 1) return true;
+    return distLinha(x, y, RIO) < 22 || distLinha(x, y, RIO_CIMA) < 14;
+  }
+  function pertoToca() { return dist(drone.x, drone.y, TOCA.x, TOCA.y) < 75 && drone.alt < 0.5; }
+  // o botão de ação (btnChama): 🌊 entrar/sair da água, 🦊 entrar/sair da toca
+  function acaoDisponivel() {
+    const d = drone;
+    if (!d || d.estado !== 'voa') return null;
+    if (d.modo === 'agua') return '🚁';
+    if (d.modo === 'toca') return '⬆️';
+    if (d.modo !== 'ar') return null;
+    if (pertoToca()) return '🦊';
+    if (naAgua(d.x, d.y)) return '🌊';
+    return null;
+  }
+  function fazAcao() {
+    const d = drone;
+    if (!d || d.estado !== 'voa') return;
+    if (d.modo === 'agua') saiAgua();
+    else if (d.modo === 'toca') saiToca();
+    else if (d.modo === 'ar') { if (pertoToca()) entraToca(); else if (naAgua(d.x, d.y)) entraAgua(); }
+  }
+  function salpicos(x, y, n) {
+    for (let i = 0; i < n; i++) ondinhas.push({ x: x + rnd(-30, 30), y: y + rnd(-20, 20), t: rnd(-0.2, 0), gota: true, vx: rnd(-90, 90), vy: rnd(-90, 90) });
+    ondinhas.push({ x: x, y: y, t: 0 });
+  }
+  function entraAgua(caiu) {
+    const d = drone;
+    d.modo = 'agua'; d.alt = 0; d.vx *= 0.3; d.vy *= 0.3;
+    salpicos(d.x, d.y, 16);
+    sfx('splash');
+    if (stats) stats.agua = (stats.agua || 0) + 1;
+    if (G.banner) G.banner(caiu ? '💦 Caímos na cascata! Drone de água!' : '🌊 Drone de água!', 2600);
+    diz(caiu ? 'Splash! Caímos na cascata! Agora somos um drone de água!' : 'Agora somos um drone de água! Vamos ver os peixes!', true);
+  }
+  function saiAgua() {
+    const d = drone;
+    if (d.modo !== 'agua') return;
+    d.modo = 'ar'; d.alt = 0.55; d.cascCd = 1.5;
+    salpicos(d.x, d.y, 8);
+    sfx('whoosh');
+    texto('A voar outra vez!', d.x, d.y - 50);
+  }
+  function entraToca() {
+    const d = drone;
+    d.modo = 'toca'; d.tx = SAIDA.x; d.ty = SAIDA.y + 110; d.vx = 0; d.vy = 0; d.tvx = 0; d.tvy = 0;
+    sfx('pop');
+    if (stats) stats.toca = (stats.toca || 0) + 1;
+    if (G.banner) G.banner('🦊 A toca das raposas!', 2400);
+    diz('Entrámos na toca das raposas! Shhh, a mãe raposa está a dormir!', true);
+  }
+  function saiToca() {
+    const d = drone;
+    d.modo = 'ar'; d.x = TOCA.x; d.y = TOCA.y - 70; d.alt = 0.6; d.vx = 0; d.vy = -60;
+    camX = d.x; camY = d.y;
+    sfx('whoosh');
+    texto('Saímos da toca!', d.x, d.y - 50);
+  }
+  function atualizaToca(dt, inp) {
+    const d = drone, v = 230;
+    const k = Math.min(1, dt * (Math.hypot(inp.ax, inp.ay) > 0.05 ? DIF.ACEL : DIF.TRAVA));
+    d.tvx += (inp.ax * v - d.tvx) * k; d.tvy += (inp.ay * v - d.tvy) * k;
+    d.tx = clamp(d.tx + d.tvx * dt, 70, TW - 70); d.ty = clamp(d.ty + d.tvy * dt, 70, TH - 60);
+    if (Math.hypot(d.tvx, d.tvy) > 25) d.ang += difAng(d.ang, Math.atan2(d.tvy, d.tvx)) * Math.min(1, dt * 5);
+    d.prop += dt * 30; d.hgt = 0.25;
+    d.bat = Math.max(0.05, d.bat - DIF.GASTO_PARADO * dt);
+    if (inp.subir || (dist(d.tx, d.ty, SAIDA.x, SAIDA.y) < 40 && d.tvy < -20)) saiToca();
+  }
+  function comecaCai() {
+    const d = drone;
+    d.modo = 'cai'; d.caiT = 0; d.cx0 = d.x; d.cy0 = d.y; d.vx = 0; d.vy = 0;
+    sfx('whee');
+    texto('Aaaah!', d.x, d.y - 50, '#ffffff');
+  }
+  function atualizaCai(dt) {
+    const d = drone;
+    d.caiT += dt;
+    const f = Math.min(1, d.caiT / 1.3);
+    d.x = d.cx0 + (CASCATA.x - d.cx0) * f;
+    d.y = d.cy0 + (POCO.y - d.cy0) * f * f;
+    d.ang += dt * 10; d.hgt = 0.45 * (1 - f); d.prop += dt * 12; d.wob = 0.6;
+    if (Math.random() < dt * 20) ondinhas.push({ x: d.x + rnd(-25, 25), y: d.y + rnd(-10, 10), t: 0, gota: true, vx: rnd(-40, 40), vy: rnd(40, 160) });
+    if (f >= 1) { d.y = POCO.y; d.cascCd = 2.5; entraAgua(true); }
+  }
+  function atualizaAgua(dt) {
+    // os peixes (só se veem quando o drone está na água) e as ondinhas
+    if (!peixes.length) {
+      for (let i = 0; i < 14; i++) { const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * 0.75; peixes.push({ x: LAGO.x + Math.cos(a) * LAGO.rx * r, y: LAGO.y + Math.sin(a) * LAGO.ry * r, a: rnd(0, TAU), v: rnd(25, 55), cor: escolhe(['#ff9f1c', '#ffd166', '#ef476f', '#4cc9f0', '#c0c0c0']), k: rnd(0.8, 1.3) }); }
+      for (let i = 0; i < 4; i++) peixes.push({ x: POCO.x + rnd(-50, 50), y: POCO.y + rnd(-20, 20), a: rnd(0, TAU), v: rnd(20, 40), cor: '#ffd166', k: 0.8 });
+      for (let i = 0; i < 6; i++) { const q = RIO[1 + i]; peixes.push({ x: q[0], y: q[1], a: rnd(0, TAU), v: rnd(20, 40), cor: '#c0c0c0', k: 0.8 }); }
+    }
+    for (const f of peixes) {
+      f.a += rnd(-1.5, 1.5) * dt;
+      const nx = f.x + Math.cos(f.a) * f.v * dt, ny = f.y + Math.sin(f.a) * f.v * dt;
+      if (naAgua(nx, ny)) { f.x = nx; f.y = ny; } else f.a += Math.PI * 0.7;
+      if (drone.modo === 'agua' && dist(f.x, f.y, drone.x, drone.y) < 60) f.a = Math.atan2(f.y - drone.y, f.x - drone.x);   // fogem um bocadinho
+    }
+    if (drone.modo === 'agua') {
+      ondaT -= dt;
+      if (ondaT <= 0) { ondaT = Math.hypot(drone.vx, drone.vy) > 30 ? 0.12 : 0.6; ondinhas.push({ x: drone.x, y: drone.y, t: 0 }); }
+    }
+    for (const o of ondinhas) { o.t += dt; if (o.gota && o.t > 0) { o.x += o.vx * dt; o.y += o.vy * dt; } }
+    ondinhas = ondinhas.filter(function (o) { return o.t < 1.1; });
+  }
+  function desenhaPeixes(c) {
+    for (const f of peixes) {
+      if (!vis(f.x, f.y, 30)) continue;
+      c.save(); c.translate(f.x, f.y); c.rotate(f.a); c.scale(f.k, f.k);
+      c.globalAlpha = 0.85;
+      c.fillStyle = f.cor; elipse(c, 0, 0, 13, 6); c.fill();
+      c.beginPath(); c.moveTo(-10, 0); c.lineTo(-20, -7); c.lineTo(-20, 7); c.closePath(); c.fill();
+      c.fillStyle = '#1d3557'; circ(c, 7, -2, 1.6); c.fill();
+      c.restore();
+    }
+    c.globalAlpha = 1;
+  }
+  function desenhaOndinhas(c) {
+    for (const o of ondinhas) {
+      if (o.t < 0) continue;
+      const f = o.t / 1.1;
+      if (o.gota) { c.fillStyle = 'rgba(255,255,255,' + (1 - f) + ')'; circ(c, o.x, o.y, 4 * (1 - f) + 1.5); c.fill(); }
+      else { c.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - f)) + ')'; c.lineWidth = 3; elipse(c, o.x, o.y, 18 + f * 46, 10 + f * 26); c.stroke(); }
+    }
+  }
+
+  // a toca das raposas por dentro, vista de cima: a mãe a dormir e três raposinhos a brincar
+  function raposaCima(c, x, y, ang, k, dorme, t) {
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(k, k);
+    if (dorme) {   // enrolada, com a cauda à volta
+      c.fillStyle = '#e07a2f'; circ(c, 0, 0, 34); c.fill();
+      c.strokeStyle = '#e07a2f'; c.lineWidth = 18; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, 36, 0.3, 2.6); c.stroke();
+      c.fillStyle = '#fff'; circ(c, Math.cos(2.6) * 36, Math.sin(2.6) * 36, 9); c.fill();
+      c.fillStyle = '#e07a2f'; circ(c, 18, -10, 15); c.fill();
+      c.fillStyle = '#c75f1c'; c.beginPath(); c.moveTo(14, -22); c.lineTo(10, -36); c.lineTo(22, -26); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(26, -18); c.lineTo(34, -30); c.lineTo(32, -14); c.closePath(); c.fill();
+      c.strokeStyle = '#2b1d12'; c.lineWidth = 2; c.beginPath(); c.arc(16, -10, 3, 0, Math.PI); c.stroke(); c.beginPath(); c.arc(25, -7, 3, 0, Math.PI); c.stroke();
+      c.restore();
+      return;
+    }
+    const cauda = Math.sin(t * 8) * 0.5;
+    c.save(); c.rotate(cauda); c.fillStyle = '#e07a2f'; elipse(c, -26, 0, 16, 7); c.fill(); c.fillStyle = '#fff'; circ(c, -39, 0, 5); c.fill(); c.restore();
+    c.fillStyle = '#e07a2f'; elipse(c, 0, 0, 20, 12); c.fill();
+    c.fillStyle = '#f4a261'; circ(c, 19, 0, 11); c.fill();
+    c.fillStyle = '#c75f1c'; c.beginPath(); c.moveTo(16, -8); c.lineTo(22, -19); c.lineTo(26, -6); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(16, 8); c.lineTo(22, 19); c.lineTo(26, 6); c.closePath(); c.fill();
+    c.fillStyle = '#2b1d12'; circ(c, 30, 0, 2.5); c.fill(); circ(c, 22, -4, 1.8); c.fill(); circ(c, 22, 4, 1.8); c.fill();
+    c.restore();
+  }
+  function cachorrosToca(t) {
+    // posições dos raposinhos (a correr à volta, a rebolar com a pinha e a perseguir a cauda)
+    const a = t * 1.2;
+    return [
+      { x: 560 + Math.cos(a) * 120, y: 330 + Math.sin(a) * 70, ang: a + Math.PI / 2 },
+      { x: 300 + Math.sin(t * 2) * 40, y: 360, ang: t * 2.2 },
+      { x: 690, y: 210 + Math.sin(t * 1.5) * 30, ang: t * 5 }
+    ];
+  }
+  function desenhaInterior(c, comDrone) {
+    const t = tempo;
+    // a terra com o chão mais claro no meio
+    c.fillStyle = '#4a3020'; c.fillRect(-200, -200, TW + 400, TH + 400);
+    const g = c.createRadialGradient(TW / 2, TH / 2, 60, TW / 2, TH / 2, TW * 0.55);
+    g.addColorStop(0, '#a5784c'); g.addColorStop(1, '#6b4a2f');
+    c.fillStyle = g; elipse(c, TW / 2, TH / 2, TW * 0.47, TH * 0.44); c.fill();
+    // as raízes que entram pelas paredes
+    c.strokeStyle = '#3a2416'; c.lineWidth = 6; c.lineCap = 'round';
+    for (let k = 0; k < 9; k++) {
+      const an = k / 9 * TAU, x0 = TW / 2 + Math.cos(an) * TW * 0.47, y0 = TH / 2 + Math.sin(an) * TH * 0.44;
+      c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 + Math.cos(an + 2) * 30, y0 + Math.sin(an + 2) * 30, x0 - Math.cos(an) * 60, y0 - Math.sin(an) * 50); c.stroke();
+    }
+    // a saída lá em cima, com luz
+    c.fillStyle = 'rgba(255,240,180,.25)'; circ(c, SAIDA.x, SAIDA.y, 70); c.fill();
+    c.fillStyle = '#ffe8a3'; elipse(c, SAIDA.x, SAIDA.y, 36, 24); c.fill();
+    label(c, '⬆ SAÍDA', SAIDA.x, SAIDA.y + 48, 20, '#ffe8a3', 'center', 'rgba(0,0,0,.5)');
+    // a cama de folhas e a mãe a dormir
+    c.fillStyle = '#c9a227'; elipse(c, 220, 200, 95, 62); c.fill();
+    c.fillStyle = '#e9c46a'; for (let k = 0; k < 14; k++) { elipse(c, 220 + Math.cos(k * 2.1) * 70, 200 + Math.sin(k * 1.7) * 44, 10, 5, k); c.fill(); }
+    raposaCima(c, 220, 200, 0.2, 1.1, true, t);
+    label(c, 'Zzz', 260 + Math.sin(t * 2) * 4, 130 - (t * 12 % 30), 22, '#ffffff', 'center', 'rgba(0,0,0,.4)');
+    // a despensa: bagas e pinhas
+    for (let k = 0; k < 7; k++) { c.fillStyle = k % 2 ? '#d62828' : '#7b2cbf'; circ(c, 700 + (k % 4) * 14, 430 + Math.floor(k / 4) * 14, 6); c.fill(); }
+    c.fillStyle = '#8d5524'; elipse(c, 760, 450, 12, 18); c.fill();
+    // os pirilampos
+    for (let k = 0; k < 6; k++) { const x = 150 + k * 120 + Math.sin(t * 1.3 + k) * 30, y = 120 + Math.cos(t * 1.1 + k * 2) * 60 + (k % 2) * 260; c.fillStyle = 'rgba(255,240,120,' + (0.4 + 0.4 * Math.sin(t * 5 + k)) + ')'; circ(c, x, y, 5); c.fill(); }
+    // a pinha com que os raposinhos brincam
+    const cs = cachorrosToca(t);
+    c.fillStyle = '#8d5524'; elipse(c, cs[1].x + 30, cs[1].y - 10, 9, 13, t * 3); c.fill();
+    for (const q of cs) raposaCima(c, q.x, q.y, q.ang, 0.9, false, t);
+    if (comDrone) {
+      const d = drone, ox = d.x, oy = d.y;
+      d.x = d.tx; d.y = d.ty;
+      c.fillStyle = 'rgba(0,0,0,.25)'; elipse(c, d.x + 12, d.y + 16, 32, 26); c.fill();
+      desenhaDrone(c, t);
+      d.x = ox; d.y = oy;
+    }
+  }
+  function veNaToca(x0, y0, x1, y1) {
+    function dentro(x, y) { return x > x0 && x < x1 && y > y0 && y < y1; }
+    let n = 0; for (const q of cachorrosToca(tempo)) if (dentro(q.x, q.y)) n++;
+    const mae = dentro(220, 200);
+    const tags = ['toca'];
+    if (n) tags.push('raposinho');
+    if (mae) tags.push('raposa');
+    let label, ic = '🦊', pri = 9;
+    if (mae && n) { label = 'A família das raposas na toca!'; pri = 11; tags.push('familia'); }
+    else if (mae) label = 'A mãe raposa a dormir!';
+    else if (n) label = (n === 1 ? 'Um raposinho' : NUM_M[n] + ' raposinhos') + ' a brincar na toca!';
+    else { label = 'Dentro da toca das raposas!'; ic = '🕳️'; }
+    return { tags: tags, label: label, ic: ic, pri: pri, cont: {} };
+  }
+
+  /* ---------- o vento ---------- */
+  function atualizaVento(dt) {
+    if (!vento) {
+      ventoT -= dt; ventoX *= 0.9; ventoY *= 0.9;
+      if (ventoT <= 0 && drone.estado === 'voa') {
+        vento = { an: rnd(0, TAU), f: rnd(DIF.VENTO_F[0], DIF.VENTO_F[1]), dur: rnd(DIF.VENTO_DUR[0], DIF.VENTO_DUR[1]), t: 0, k: 0 };
+        texto('🌬️ Vento!', drone.x, drone.y - 60, '#e0fbfc');
+        sfx('whoosh');
+        diz('Uuuh, vento!');
+      }
+    } else {
+      vento.t += dt;
+      vento.k = Math.sin(Math.PI * clamp(vento.t / vento.dur, 0, 1));
+      ventoX = Math.cos(vento.an) * vento.f * vento.k;
+      ventoY = Math.sin(vento.an) * vento.f * vento.k;
+      if (vento.t >= vento.dur) { vento = null; ventoT = rnd(DIF.VENTO_ESPERA[0], DIF.VENTO_ESPERA[1]); }
+    }
+    if (vento) {
+      const sp = 0.9 * vento.k;
+      for (const r of rachas) {
+        r.x += Math.cos(vento.an) * sp * dt; r.y += Math.sin(vento.an) * sp * dt;
+        if (r.x < -0.1) r.x += 1.2; if (r.x > 1.1) r.x -= 1.2;
+        if (r.y < -0.1) r.y += 1.2; if (r.y > 1.1) r.y -= 1.2;
+      }
+    }
+  }
+
+  /* ---------- os pássaros (às vezes dão um encontrão ao drone) ---------- */
+  function vista() { const vs = escala(); return { w: (G.W || 800) / vs, h: (G.H || 600) / vs }; }
+  function novoBando(direto) {
+    const v = vista();
+    const an = rnd(0, TAU), d = Math.hypot(v.w, v.h) / 2 + 150;
+    const sx = drone.x + Math.cos(an) * d, sy = drone.y + Math.sin(an) * d;
+    const ax = drone.x + (direto ? 0 : rnd(-170, 170)), ay = drone.y + (direto ? 0 : rnd(-170, 170));
+    const dir = Math.atan2(ay - sy, ax - sx);
+    const n = 3 + Math.floor(Math.random() * 3);
+    const cor = escolhe(['#4361ee', '#577590', '#f3722c', '#6d597a']);
+    for (let i = 0; i < n; i++) {
+      const k = Math.ceil(i / 2), lado = i % 2 ? 1 : -1;
+      passaros.push({ x: sx - Math.cos(dir) * k * 26 + Math.cos(dir + Math.PI / 2) * lado * k * 22,
+        y: sy - Math.sin(dir) * k * 26 + Math.sin(dir + Math.PI / 2) * lado * k * 22,
+        dir: dir, v: 150, fase: rnd(0, TAU), cor: cor, vida: 24, susto: 0 });
+    }
+  }
+  function atualizaPassaros(dt) {
+    bandoT -= dt;
+    if (bandoT <= 0) { bandoT = rnd(DIF.PASSARO_ESPERA[0], DIF.PASSARO_ESPERA[1]); if (drone.estado !== 'carrega') novoBando(false); }
+    bumpCd = Math.max(0, bumpCd - dt);
+    for (const p of passaros) {
+      p.x += Math.cos(p.dir) * p.v * dt; p.y += Math.sin(p.dir) * p.v * dt;
+      p.vida -= dt; p.fase += dt * (p.susto > 0 ? 26 : 13); p.susto = Math.max(0, p.susto - dt);
+      if (bumpCd <= 0 && drone.estado !== 'carrega' && dist(p.x, p.y, drone.x, drone.y) < 30) {
+        bumpCd = 3;
+        drone.vx += Math.cos(p.dir) * 220; drone.vy += Math.sin(p.dir) * 220;
+        drone.wob = 1;
+        p.dir += (Math.random() < 0.5 ? 1 : -1) * 0.9; p.susto = 1; p.v = 210;
+        sfx('boing');
+        texto('Ups! Um pássaro!', drone.x, drone.y - 55, '#ffe066');
+        diz('Ups! Um pássaro!');
+        if (stats) stats.encontroes++;
+      }
+    }
+    passaros = passaros.filter(function (p) { return p.vida > 0; });
+  }
+
+  /* ---------- os animais ---------- */
+  function velDrone() { return Math.hypot(drone.vx, drone.vy); }
+  function pontoCasa(a) {
+    const z = a.zona;
+    if (z && z.rect) {
+      for (let k = 0; k < 10; k++) {
+        const x = z.rect.x + Math.random() * z.rect.w, y = z.rect.y + Math.random() * z.rect.h;
+        if (!noRect(x, y, CASA, 20) && dist(x, y, PAD.x, PAD.y) > 50) return { x: x, y: y };
+      }
+      return { x: z.rect.x + z.rect.w / 2, y: z.rect.y + z.rect.h * 0.8 };
+    }
+    if (a.tipo === 'esquilo') {
+      const an = rnd(0, TAU), rr0 = Math.random() * z.r;
+      const t = arvorePerto(z.x + Math.cos(an) * rr0, z.y + Math.sin(an) * rr0, 200);
+      if (t) { const b = rnd(0, TAU); a.arv = t; return { x: t.x + Math.cos(b) * (t.r + 6), y: t.y + Math.sin(b) * (t.r + 6) }; }
+    }
+    for (let k = 0; k < 10; k++) {
+      const an = rnd(0, TAU), rr0 = Math.sqrt(Math.random()) * z.r;
+      const x = z.x + Math.cos(an) * rr0, y = z.y + Math.sin(an) * rr0;
+      if (noLago(x, y, 20) || distLinha(x, y, RIO) < 40) continue;
+      if (sobCopa(x, y)) continue;
+      return { x: x, y: y };
+    }
+    return { x: z.x, y: z.y };
+  }
+  function moveA(a, tx, ty, v, dt) {
+    const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
+    if (d < 4) { a.vx *= 0.8; a.vy *= 0.8; return true; }
+    const s = Math.min(v, d * 4);
+    a.vx += (dx / d * s - a.vx) * Math.min(1, dt * 6);
+    a.vy += (dy / d * s - a.vy) * Math.min(1, dt * 6);
+    return false;
+  }
+  function assusta(a) {
+    a.aviso = 1.2;
+    if (stats) stats.sustos++;
+    const t = a.tipo !== 'javali' ? arvorePerto(a.x, a.y, 280) : null;
+    if (t && Math.random() < 0.7) { a.estado = 'esconde'; a.arv = t; a.tx = t.x + rnd(-8, 8); a.ty = t.y + rnd(-8, 8); a.timer = rnd(4.5, 7.5); a.chegou = false; }
+    else { a.estado = 'foge'; a.timer = 1.4; }
+    if (a.tipo === 'veado') sfx('hop');
+  }
+  function atualizaAnimais(dt) {
+    const vd = velDrone(), voa = drone.estado !== 'carrega';
+    quackT -= dt; muuT -= dt; aoT -= dt;
+    let tocaGente = false;
+    for (const a of animais) {
+      const B = BICHO[a.tipo];
+      a.aviso = Math.max(0, a.aviso - dt);
+      a.salto = Math.max(0, a.salto - dt);
+      const dd = dist(a.x, a.y, drone.x, drone.y);
+      if (a.lider) {
+        // os bebés seguem a mãe (e entram na toca com ela)
+        const L = a.lider;
+        if (L.estado === 'toca') {
+          moveA(a, TOCA.x, TOCA.y, B.c, dt);
+          a.naToca = dist(a.x, a.y, TOCA.x, TOCA.y) < 16;
+        } else {
+          a.naToca = false;
+          const atras = L.ang + Math.PI, esp = a.tipo === 'patinho' ? 13 : 17;
+          const tx = L.x + Math.cos(atras) * esp * a.idx + Math.cos(atras + Math.PI / 2) * (a.idx % 2 ? 6 : -6);
+          const ty = L.y + Math.sin(atras) * esp * a.idx + Math.sin(atras + Math.PI / 2) * (a.idx % 2 ? 6 : -6);
+          const lv = Math.hypot(L.vx, L.vy);
+          moveA(a, tx, ty, Math.max(B.v, lv * 1.3), dt);
+        }
+      } else if (a.tipo === 'pato') {
+        a.th += dt * 0.045;
+        const tx = LAGO.x + Math.cos(a.th) * LAGO.rx * (0.62 + 0.08 * Math.sin(a.th * 3)), ty = LAGO.y + Math.sin(a.th) * LAGO.ry * (0.55 + 0.08 * Math.cos(a.th * 2));
+        moveA(a, tx, ty, B.v, dt);
+        if (voa && dd < 140 && quackT <= 0) { quackT = 5; sfx('quack'); texto('Quá quá!', a.x, a.y - 24); }
+      } else {
+        if (B.s && voa && dd < B.s && vd > DIF.SUSTO_V && a.estado !== 'esconde' && a.estado !== 'foge' && a.estado !== 'toca' && a.estado !== 'vaitoca') assusta(a);
+        if (a.tipo === 'raposa') {
+          a.tocaT -= dt;
+          if (a.tocaT <= 0 && (a.estado === 'para' || a.estado === 'anda')) { a.estado = 'vaitoca'; a.tx = TOCA.x; a.ty = TOCA.y; }
+        }
+        if (a.tipo === 'cao' && voa && dd < 170 && drone.hgt < 0.7 && a.estado !== 'brinca') { a.estado = 'brinca'; a.timer = 3; }
+        if (a.tipo === 'vaca' && voa && dd < 120 && muuT <= 0) { muuT = 7; sfx('camelo'); texto('Muuu!', a.x, a.y - 30); }
+        switch (a.estado) {
+          case 'para':
+            a.vx *= 0.85; a.vy *= 0.85;
+            a.timer -= dt;
+            if (a.timer <= 0) { const p = pontoCasa(a); a.tx = p.x; a.ty = p.y; a.estado = 'anda'; }
+            break;
+          case 'anda':
+            if (moveA(a, a.tx, a.ty, B.v, dt)) { a.estado = 'para'; a.timer = rnd(1.5, 4.5); }
+            break;
+          case 'foge': {
+            const fx = a.x + (a.x - drone.x) / (dd || 1) * 120, fy = a.y + (a.y - drone.y) / (dd || 1) * 120;
+            moveA(a, fx, fy, B.c, dt);
+            a.timer -= dt;
+            if (a.timer <= 0) { a.estado = 'para'; a.timer = rnd(0.8, 2); }
+            break;
+          }
+          case 'esconde':
+            if (moveA(a, a.tx, a.ty, B.c, dt)) a.chegou = true;
+            if (a.chegou) { a.timer -= dt; if (a.timer <= 0) { a.estado = 'para'; a.timer = 0.5; } }
+            break;
+          case 'vaitoca':
+            if (moveA(a, a.tx, a.ty, B.v * 1.4, dt) || dist(a.x, a.y, TOCA.x, TOCA.y) < 8) { a.estado = 'toca'; a.timer = rnd(6, 9); }
+            break;
+          case 'toca':
+            a.vx = 0; a.vy = 0; a.x = TOCA.x; a.y = TOCA.y;
+            a.timer -= dt;
+            if (a.timer <= 0) { a.estado = 'para'; a.timer = rnd(1, 2); a.tocaT = rnd(16, 26); a.ang = rnd(0, TAU); }
+            break;
+          case 'brinca': {
+            // o cão corre para baixo do drone e salta de contente
+            const R = a.zona.rect;
+            moveA(a, clamp(drone.x, R.x, R.x + R.w), clamp(drone.y, R.y, R.y + R.h), B.c, dt);
+            if (a.salto <= 0 && dd < 70) a.salto = 0.45;
+            if (aoT <= 0) { aoT = 4; texto('Ão ão!', a.x, a.y - 26); sfx('hop'); }
+            a.timer -= dt;
+            if (a.timer <= 0 || dd > 260) { a.estado = 'para'; a.timer = 1; }
+            break;
+          }
+        }
+      }
+      a.x += a.vx * dt; a.y += a.vy * dt;
+      const sp = Math.hypot(a.vx, a.vy);
+      if (sp > 5) a.ang += difAng(a.ang, Math.atan2(a.vy, a.vx)) * Math.min(1, dt * 8);
+      a.passo += sp * dt;
+      a.x = clamp(a.x, 40, WW - 40); a.y = clamp(a.y, 40, WH - 40);
+      if (a.tipo !== 'pato' && a.tipo !== 'patinho' && noLago(a.x, a.y, -6)) {
+        const an = Math.atan2((a.y - LAGO.y) / LAGO.ry, (a.x - LAGO.x) / LAGO.rx);
+        a.x = LAGO.x + Math.cos(an) * LAGO.rx * 1.02; a.y = LAGO.y + Math.sin(an) * LAGO.ry * 1.02;
+      }
+      if (a.zona && a.zona.rect && a.estado !== 'foge') { const R = a.zona.rect; a.x = clamp(a.x, R.x, R.x + R.w); a.y = clamp(a.y, R.y, R.y + R.h); }
+      const semCopa = a.tipo === 'pato' || a.tipo === 'patinho' || a.tipo === 'vaca' || a.tipo === 'cao';
+      a.escondido = a.estado === 'toca' || a.naToca || (!semCopa && !!sobCopa(a.x, a.y));
+      if (a.estado === 'toca' || a.naToca) tocaGente = true;
+    }
+    S._toca = tocaGente;
+    // a coruja: acorda e dorme; se o drone vier a correr esconde-se
+    coruja.t -= dt; coruja.olha += dt;
+    if (coruja.t <= 0) {
+      coruja.acordada = !coruja.acordada; coruja.t = coruja.acordada ? rnd(8, 11) : rnd(5, 7);
+      if (coruja.acordada && dist(drone.x, drone.y, CORUJA_ARV.x, CORUJA_ARV.y) < 500) { sfx('uuu'); texto('Uuh uuh!', CORUJA_ARV.x + 50, CORUJA_ARV.y - 60); }
+    }
+    if (coruja.acordada && voa && vd > DIF.SUSTO_V && dist(drone.x, drone.y, CORUJA_ARV.x + 50, CORUJA_ARV.y - 30) < 130) {
+      coruja.acordada = false; coruja.t = 6; texto('Uuh!', CORUJA_ARV.x + 50, CORUJA_ARV.y - 60);
+    }
+  }
+
+  /* ---------- carros, barcos, pessoas e o futebol ---------- */
+  function atualizaCidade(dt) {
+    for (const k of carros) {
+      k.s += k.v * k.dir * dt;
+      if (k.loop) { k.s = ((k.s % k.L.total) + k.L.total) % k.L.total; }
+      else { if (k.s > k.L.total) { k.s = k.L.total; k.dir = -1; } if (k.s < 0) { k.s = 0; k.dir = 1; } }
+      const p = posLinha(k.L, k.s);
+      const ang = k.dir > 0 ? p.ang : p.ang + Math.PI;
+      k.ang = ang;
+      k.x = p.x + Math.cos(ang + Math.PI / 2) * 15; k.y = p.y + Math.sin(ang + Math.PI / 2) * 15;
+    }
+    for (const b of barcos) {
+      b.th += b.sp * dt;
+      b.x = LAGO.x + Math.cos(b.th) * b.rx; b.y = LAGO.y + Math.sin(b.th) * b.ry;
+      b.ang = Math.atan2(Math.cos(b.th) * b.ry * Math.sign(b.sp), -Math.sin(b.th) * b.rx * Math.sign(b.sp));
+    }
+    olaT -= dt;
+    const voa = drone.estado !== 'carrega';
+    for (const p of pessoas) {
+      if (!p.fixa) {
+        p.k += p.v * p.dir * dt * (p.acena > 0 ? 0.2 : 1);
+        if (p.k > 1) { p.k = 1; p.dir = -1; } if (p.k < 0) { p.k = 0; p.dir = 1; }
+        const s = p.seg;
+        p.x = s[0] + (s[2] - s[0]) * p.k; p.y = s[1] + (s[3] - s[1]) * p.k;
+        p.ang = Math.atan2((s[3] - s[1]) * p.dir, (s[2] - s[0]) * p.dir);
+        p.passo += dt * (p.acena > 0 ? 1 : 6);
+      }
+      const perto = voa && dist(p.x, p.y, drone.x, drone.y) < 160;
+      p.acena = perto ? 1 : Math.max(0, p.acena - dt);
+      if (perto && olaT <= 0) { olaT = 4; texto(escolhe(['Olá drone!', 'Olá!', 'Que giro!']), p.x, p.y - 22); }
+    }
+    // futebol: quem está mais perto corre para a bola e chuta para a baliza do outro lado
+    const b = bola;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    const atr = Math.exp(-1.3 * dt); b.vx *= atr; b.vy *= atr;
+    if (b.y < CAMPO.y + 8) { b.y = CAMPO.y + 8; b.vy = Math.abs(b.vy); }
+    if (b.y > CAMPO.y + CAMPO.h - 8) { b.y = CAMPO.y + CAMPO.h - 8; b.vy = -Math.abs(b.vy); }
+    const golo = (b.x < CAMPO.x + 4 || b.x > CAMPO.x + CAMPO.w - 4) && Math.abs(b.y - (CAMPO.y + CAMPO.h / 2)) < 30;
+    if (golo) { texto('Golo!', b.x, b.y - 20, '#ffe066'); b.x = CAMPO.x + CAMPO.w / 2; b.y = CAMPO.y + CAMPO.h / 2; b.vx = 0; b.vy = 0; }
+    if (b.x < CAMPO.x + 6) { b.x = CAMPO.x + 6; b.vx = Math.abs(b.vx); }
+    if (b.x > CAMPO.x + CAMPO.w - 6) { b.x = CAMPO.x + CAMPO.w - 6; b.vx = -Math.abs(b.vx); }
+    for (let eq = 0; eq < 2; eq++) {
+      let mel = null, md = 1e9;
+      for (const k of criancas) if (k.eq === eq) { const d = dist(k.x, k.y, b.x, b.y); if (d < md) { md = d; mel = k; } }
+      for (const k of criancas) {
+        if (k.eq !== eq) continue;
+        k.cd = Math.max(0, k.cd - dt);
+        let tx, ty, v;
+        if (k === mel) { tx = b.x; ty = b.y; v = 75; }
+        else { tx = k.hx + (b.x - CAMPO.x - CAMPO.w / 2) * 0.4; ty = k.hy + (b.y - CAMPO.y - CAMPO.h / 2) * 0.3; v = 40; }
+        const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy);
+        if (d > 3) { k.x += dx / d * Math.min(v * dt, d); k.y += dy / d * Math.min(v * dt, d); k.ang = Math.atan2(dy, dx); k.passo += dt * 8; }
+        if (k === mel && md < 12 && k.cd <= 0) {
+          const gx = eq ? CAMPO.x : CAMPO.x + CAMPO.w, gy = CAMPO.y + CAMPO.h / 2 + rnd(-50, 50);
+          const a = Math.atan2(gy - b.y, gx - b.x), f = rnd(130, 210);
+          b.vx = Math.cos(a) * f; b.vy = Math.sin(a) * f; k.cd = 0.8;
+        }
+        k.acena = voa && dist(k.x, k.y, drone.x, drone.y) < 140 ? 1 : 0;
+      }
+    }
+  }
+
+  /* ---------- o álbum (por cima do jogo; o mundo fica parado) ---------- */
+  function alternaAlbum(on) {
+    const novo = on === undefined ? !al.on : !!on;
+    if (novo === al.on) return al.on;
+    al.on = novo; al.ver = -1; al.scroll = 0; al.play = 0; dNova = false;
+    sfx(novo ? 'pop' : 'door');
+    hum(0);
+    if (novo && !album.length) diz('Ainda não há fotos. Carrega na máquina para tirar uma!', true);
+    classes();
+    return al.on;
+  }
+  function layoutAlbum() {
+    const u = uHud(), pad = 16 * u, top = 88 * u;
+    const cols = clamp(Math.floor((G.W - pad * 2) / (210 * u)), 2, 6);
+    const gap = 14 * u;
+    const tw = (G.W - pad * 2 - gap * (cols - 1)) / cols;
+    const ih = (tw - 12 * u) * 2 / 3, th = ih + 50 * u;
+    const n = album.length, rows = Math.ceil(n / cols);
+    const total = rows * (th + gap);
+    return { u: u, pad: pad, top: top, cols: cols, gap: gap, tw: tw, ih: ih, th: th, n: n, max: Math.max(0, total - (G.H - top - 12)) };
+  }
+  function rectMiniatura(L, i) {
+    const col = i % L.cols, row = Math.floor(i / L.cols);
+    return { x: L.pad + col * (L.tw + L.gap), y: L.top + row * (L.th + L.gap) - al.scroll, w: L.tw, h: L.th };
+  }
+  function layoutVer() {
+    const u = uHud();
+    let w = G.W * 0.74, h = w * 2 / 3;
+    const maxH = G.H * 0.62;
+    if (h > maxH) { h = maxH; w = h * 1.5; }
+    const x = (G.W - w) / 2, y = (G.H - h) / 2 - 22 * u;
+    return { u: u, x: x, y: y, w: w, h: h, lx: Math.max(44 * u, x - 54 * u), rx: Math.min(G.W - 44 * u, x + w + 54 * u), ay: y + h / 2, ar: 34 * u };
+  }
+  function atualizaAlbum(dt, pt) {
+    const I = G.input;
+    al.play += dt;
+    const lista = listaAlbum();
+    const fecharU = uHud();
+    if (pt.clique && dist(pt.clique.x, pt.clique.y, 44 * fecharU, 44 * fecharU) < 34 * fecharU) {
+      if (al.ver >= 0) { al.ver = -1; sfx('pop'); } else alternaAlbum(false);
+      return;
+    }
+    if (al.ver >= 0) {
+      if (!lista.length) { al.ver = -1; return; }
+      const V = layoutVer();
+      let muda = 0;
+      if (I && I.justPressed('left')) muda = -1;
+      if (I && I.justPressed('right')) muda = 1;
+      if (pt.swipe) muda = pt.swipe < 0 ? 1 : -1;
+      if (pt.clique) {
+        const c = pt.clique;
+        if (dist(c.x, c.y, V.lx, V.ay) < V.ar + 10) muda = -1;
+        else if (dist(c.x, c.y, V.rx, V.ay) < V.ar + 10) muda = 1;
+        else if (c.x > V.x && c.x < V.x + V.w && c.y > V.y && c.y < V.y + V.h) { al.play = 0; }   // tocar no vídeo recomeça-o
+        else { al.ver = -1; sfx('pop'); return; }
+      }
+      if (muda) { al.ver = (al.ver + muda + lista.length) % lista.length; al.play = 0; sfx('pop'); }
+    } else {
+      const L = layoutAlbum();
+      const d = I && I.drag;
+      if (d && d.on && dNova) al.scroll = dScroll0 - d.dy;
+      if (I && I.isHeld('down')) al.scroll += 600 * dt;
+      if (I && I.isHeld('up')) al.scroll -= 600 * dt;
+      al.scroll = clamp(al.scroll, 0, L.max);
+      if (pt.clique) {
+        for (let i = 0; i < lista.length; i++) {
+          const R = rectMiniatura(L, i);
+          if (pt.clique.x > R.x && pt.clique.x < R.x + R.w && pt.clique.y > R.y && pt.clique.y < R.y + R.h && pt.clique.y > L.top - 6) {
+            al.ver = i; al.play = 0; sfx('pop');
+            const it = lista[i];
+            if (it) diz(it.label);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  /* =====================================================================
+     DESENHAR
+     ===================================================================== */
+  function escala() {
+    const base = clamp(Math.min((G.W || 800) / 760, (G.H || 600) / 560), 0.55, 1.2);
+    return base * (1 - 0.3 * (drone ? drone.alt : 0));
+  }
+
+  function desenhaTocaEcra(c, W, H, t) {
+    const vs = Math.min(W / TW, H / TH) * 1.08;
+    c.fillStyle = '#2b1a10'; c.fillRect(0, 0, W, H);
+    c.save();
+    c.translate(W / 2, H / 2); c.scale(vs, vs); c.translate(-TW / 2, -TH / 2);
+    desenhaInterior(c, true);
+    for (const tx of textos) { c.globalAlpha = Math.max(0, Math.min(1, (1 - tx.age / tx.life) * 2)); label(c, tx.t, tx.x, tx.y, 22, tx.cor, 'center', 'rgba(0,0,0,.55)'); }
+    c.globalAlpha = 1;
+    c.restore();
+    const u = uHud();
+    hud(c, u, t);
+    if (popup) {
+      c.globalAlpha = Math.min(1, popup.t * 2);
+      const fs = 26 * u;
+      c.font = 'bold ' + fs + 'px "Comic Sans MS", sans-serif';
+      const tw = Math.min(W - 40, c.measureText(popup.txt).width + 40 * u);
+      c.fillStyle = 'rgba(255,255,255,0.92)'; rr(c, W / 2 - tw / 2, H - 78 * u, tw, 48 * u, 24 * u); c.fill();
+      label(c, popup.txt, W / 2, H - 54 * u, fs, '#1d3557', 'center', 'none');
+      c.globalAlpha = 1;
+    }
+    if (flash > 0) { c.fillStyle = 'rgba(255,255,255,' + Math.min(0.85, flash) + ')'; c.fillRect(0, 0, W, H); }
+    if (al.on) desenhaAlbum(c, t);
+  }
+
+  S.draw = function (c, t) {
+    const W = G.W, H = G.H;
+    if (!drone || !mundoFeito) { c.fillStyle = '#a5d982'; c.fillRect(0, 0, W, H); return; }
+    if (drone.modo === 'toca') { desenhaTocaEcra(c, W, H, t); return; }
+    const vs = escala();
+    const vw = W / vs, vh = H / vs;
+    const x0 = camX - vw / 2, y0 = camY - vh / 2;
+    c.save();
+    c.translate(W / 2, H / 2); c.scale(vs, vs); c.translate(-camX, -camY);
+    desenhaMundo(c, x0, y0, x0 + vw, y0 + vh);
+    // o caminho do vídeo a gravar
+    if (rec && rec.path.length > 1) {
+      c.strokeStyle = 'rgba(255,77,109,0.55)'; c.lineWidth = 4; c.setLineDash([10, 10]); c.lineCap = 'round';
+      c.beginPath(); rec.path.forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.lineTo(drone.x, drone.y); c.stroke();
+      c.setLineDash([]);
+    }
+    // o H a piscar quando a bateria está fraca
+    if ((drone.bat < DIF.FRACA && drone.estado === 'voa') || drone.estado === 'volta') {
+      c.strokeStyle = 'rgba(255,214,10,' + (0.5 + 0.5 * Math.sin(tempo * 8)) + ')'; c.lineWidth = 8;
+      circ(c, PAD.x, PAD.y, 70 + 8 * Math.sin(tempo * 4)); c.stroke();
+    }
+    desenhaOndinhas(c);
+    if (drone.modo !== 'agua') sombraDrone(c);
+    desenhaDrone(c, tempo);
+    for (const tx of textos) {
+      const a = 1 - tx.age / tx.life;
+      c.globalAlpha = Math.max(0, Math.min(1, a * 2));
+      label(c, tx.t, tx.x, tx.y, 22, tx.cor, 'center', 'rgba(0,0,0,.55)');
+    }
+    c.globalAlpha = 1;
+    c.restore();
+
+    const u = uHud();
+    // o drone no ecrã
+    const sx = W / 2 + (drone.x - camX) * vs, sy = H / 2 + (drone.y - camY) * vs;
+    if (vento) desenhaVento(c, W, H);
+    desenhaVisor(c, sx, sy, vs, t);
+    if (rec) {   // moldura vermelha à volta do ecrã quando está a gravar
+      c.strokeStyle = 'rgba(230,57,70,' + (0.55 + 0.25 * Math.sin(t * 5)) + ')'; c.lineWidth = 6;
+      rr(c, 5, 5, W - 10, H - 10, 18); c.stroke();
+    }
+    setaCasa(c, sx, sy, u, t);
+    if (drone.estado === 'carrega' && drone.bat < 0.995) {
+      label(c, '🔌 A carregar ' + Math.floor(drone.bat * 100) + '%', sx, sy - 70 * Math.max(0.8, vs), 22 * u, '#ffffff', 'center', 'rgba(0,0,0,.6)');
+    }
+    joystick(c, u);
+    hud(c, u, t);
+    miniMapa(c, u, t);
+    if (voaFoto) fotoAVoar(c, u, sx, sy, vs);
+    if (popup) {
+      const a = Math.min(1, popup.t * 2);
+      c.globalAlpha = a;
+      const fs = 26 * u;
+      c.font = 'bold ' + fs + 'px "Comic Sans MS", sans-serif';
+      const tw = Math.min(W - 40, c.measureText(popup.txt).width + 40 * u);
+      c.fillStyle = 'rgba(255,255,255,0.92)'; rr(c, W / 2 - tw / 2, H - 78 * u, tw, 48 * u, 24 * u); c.fill();
+      label(c, popup.txt, W / 2, H - 54 * u, fs, '#1d3557', 'center', 'none');
+      c.globalAlpha = 1;
+    }
+    if (drone.inicio && drone.estado === 'carrega' && tempo < 12) {
+      const a = 0.65 + 0.35 * Math.sin(t * 4);
+      c.globalAlpha = a;
+      label(c, 'Arrasta no ecrã ou usa ◀ ▶ para voar!', W / 2, H * 0.3, 24 * u, '#ffffff', 'center', 'rgba(0,0,0,.55)');
+      label(c, '📸 tira fotos   🎥 grava   🖼️ álbum', W / 2, H * 0.3 + 34 * u, 20 * u, '#ffffff', 'center', 'rgba(0,0,0,.55)');
+      c.globalAlpha = 1;
+    }
+    if (flash > 0) { c.fillStyle = 'rgba(255,255,255,' + Math.min(0.85, flash) + ')'; c.fillRect(0, 0, W, H); }
+    if (al.on) desenhaAlbum(c, t);
+  };
+
+  /* ---------- o mundo (também serve para as fotos e os vídeos) ---------- */
+  function desenhaMundo(c, x0, y0, x1, y1) {
+    VX0 = x0; VY0 = y0; VX1 = x1; VY1 = y1;
+    chao(c, x0, y0, x1, y1);
+    quinta(c);
+    estradas(c);
+    agua(c);
+    if (drone && drone.modo === 'agua') desenhaPeixes(c);
+    if (vis(CASCATA.x, CASCATA.y, 300)) cascata(c);
+    if (vis(PONTE.x, PONTE.y, 120)) ponte(c);
+    if (vis(CAMPO.x + 180, CAMPO.y + 120, 260)) campoFutebol(c);
+    if (vis(PARQUE.x + 150, PARQUE.y + 110, 240)) parque(c);
+    if (vis(LAMA.x, LAMA.y, 160)) lama(c);
+    if (vis(TOCA.x, TOCA.y, 120)) toca(c);
+    if (vis(JARDIM.x + 320, JARDIM.y + 280, 460)) jardim(c);
+    for (const k of casas) if (vis(k.x + k.w / 2, k.y + k.h / 2, 120)) telhado(c, k.x, k.y, k.w, k.h, k.cor, k.vert);
+    // sombras das árvores
+    c.fillStyle = 'rgba(20,50,20,0.22)';
+    cadaArvore(x0, y0, x1, y1, function (a) { if (vis(a.x, a.y, a.r + 20)) { elipse(c, a.x + a.r * 0.25, a.y + a.r * 0.32, a.r * 1.02, a.r * 0.92); c.fill(); } });
+    // coisas no chão e na água
+    for (const b of barcos) if (vis(b.x, b.y, 60)) barco(c, b);
+    for (const a of animais) if ((a.tipo === 'pato' || a.tipo === 'patinho') && vis(a.x, a.y, 40)) bicho(c, a);
+    for (const k of carros) if (vis(k.x, k.y, 50)) carro(c, k);
+    for (const a of animais) if (a.tipo !== 'pato' && a.tipo !== 'patinho' && a.estado !== 'toca' && !a.naToca && vis(a.x, a.y, 50)) bicho(c, a);
+    for (const p of pessoas) if (vis(p.x, p.y, 40)) pessoa(c, p.x, p.y, p.ang, p.cor, p.cab, p.pele, p.acena, p.passo, 1);
+    if (vis(CAMPO.x + 180, CAMPO.y + 120, 260)) {
+      for (const k of criancas) pessoa(c, k.x, k.y, k.ang, k.eq ? '#e63946' : '#3a86ff', k.cab, k.pele, k.acena, k.passo, 0.8);
+      c.fillStyle = '#fff'; circ(c, bola.x, bola.y, 4); c.fill();
+      c.fillStyle = '#222'; circ(c, bola.x, bola.y, 1.6); c.fill();
+    }
+    if (vis(PARQUE.x + 150, PARQUE.y + 110, 240)) parqueGente(c);
+    // as copas das árvores (por cima dos bichos escondidos)
+    const baixo = droneBaixo();
+    cadaArvore(x0, y0, x1, y1, function (a) {
+      if (!vis(a.x, a.y, a.r + 20)) return;
+      const espreita = baixo && dist(a.x, a.y, drone.x, drone.y) < a.r + 50;
+      copa(c, a, espreita ? 0.42 : 1);
+    });
+    if (vis(CORUJA_ARV.x, CORUJA_ARV.y, 160)) desenhaCoruja(c);
+    for (const p of passaros) if (vis(p.x, p.y, 120)) passaro(c, p);
+  }
+
+  function chao(c, x0, y0, x1, y1) {
+    c.fillStyle = '#4f8a43'; c.fillRect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4);
+    const ax = Math.max(0, x0), ay = Math.max(0, y0), bx = Math.min(WW, x1), by = Math.min(WH, y1);
+    if (bx <= ax || by <= ay) return;
+    c.fillStyle = '#a5d982'; c.fillRect(ax, ay, bx - ax, by - ay);
+    // o chão do bosque
+    if (x1 > 2600) {
+      c.fillStyle = '#6aa85a';
+      c.beginPath(); c.moveTo(WW, ay - 60);
+      for (let y = Math.floor((ay - 60) / 40) * 40; y <= by + 60; y += 40) c.lineTo(bordaX(y), y);
+      c.lineTo(WW, by + 60); c.closePath(); c.fill();
+      // o bosque escuro da coruja
+      if (vis(ESCURO.x, ESCURO.y, ESCURO.r)) {
+        const g = c.createRadialGradient(ESCURO.x, ESCURO.y, 40, ESCURO.x, ESCURO.y, ESCURO.r);
+        g.addColorStop(0, 'rgba(20,40,40,0.55)'); g.addColorStop(0.7, 'rgba(20,40,40,0.35)'); g.addColorStop(1, 'rgba(20,40,40,0)');
+        c.fillStyle = g; circ(c, ESCURO.x, ESCURO.y, ESCURO.r); c.fill();
+      }
+      for (const cl of CLAREIRAS) if (vis(cl.x, cl.y, cl.r + 30)) {
+        c.fillStyle = 'rgba(176,224,128,0.55)'; circ(c, cl.x, cl.y, cl.r + 18); c.fill();
+        c.fillStyle = '#a9dc85'; circ(c, cl.x, cl.y, cl.r - 6); c.fill();
+      }
+    }
+    // tufos de relva, flores e cogumelos (sempre iguais para o mesmo sítio)
+    const CEL = 70;
+    const i0 = Math.floor(ax / CEL), i1 = Math.floor(bx / CEL), j0 = Math.floor(ay / CEL), j1 = Math.floor(by / CEL);
+    const FL = ['#ffffff', '#ffd6e0', '#ffe066', '#cdb4ff', '#ff8fab'];
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const h = hash(i, j, 1);
+      if (h > 0.5) continue;
+      const x = i * CEL + hash(i, j, 2) * CEL, y = j * CEL + hash(i, j, 3) * CEL;
+      if (noBosque(x, y)) {
+        if (h < 0.06) {   // cogumelo
+          c.fillStyle = '#e63946'; circ(c, x, y, 5); c.fill();
+          c.fillStyle = '#fff'; circ(c, x - 1.5, y - 1, 1.2); c.fill(); circ(c, x + 2, y + 1, 1); c.fill();
+        } else { c.fillStyle = 'rgba(40,90,40,0.35)'; elipse(c, x, y, 7, 3.5, h * 20); c.fill(); }
+      } else if (h < 0.14) {
+        const cor = FL[Math.floor(hash(i, j, 4) * FL.length)];
+        c.fillStyle = cor;
+        circ(c, x, y, 3); c.fill(); circ(c, x + 6, y + 3, 2.6); c.fill(); circ(c, x + 2, y + 7, 2.8); c.fill();
+        c.fillStyle = '#ffd60a'; circ(c, x, y, 1.1); c.fill();
+      } else {
+        c.strokeStyle = 'rgba(60,130,50,0.45)'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3, y - 7); c.moveTo(x + 3, y); c.lineTo(x + 5, y - 6); c.stroke();
+      }
+    }
+  }
+
+  function quinta(c) {
+    if (!vis(700, 700, 800)) return;
+    for (const f of CAMPOS) {
+      c.fillStyle = f.cor; c.fillRect(f.x, f.y, f.w, f.h);
+      c.strokeStyle = f.risca; c.lineWidth = 6;
+      c.beginPath();
+      for (let y = f.y + 14; y < f.y + f.h; y += 26) { c.moveTo(f.x + 6, y); c.lineTo(f.x + f.w - 6, y); }
+      c.stroke();
+    }
+    // o pasto das vacas com a cerca
+    c.fillStyle = '#b6e08f'; c.fillRect(PASTO.x, PASTO.y, PASTO.w, PASTO.h);
+    c.strokeStyle = '#8d6e4f'; c.lineWidth = 4; c.setLineDash([16, 8]);
+    c.strokeRect(PASTO.x, PASTO.y, PASTO.w, PASTO.h); c.setLineDash([]);
+    // um bebedouro
+    c.fillStyle = '#6c757d'; rr(c, PASTO.x + 60, PASTO.y + PASTO.h - 80, 70, 26, 8); c.fill();
+    c.fillStyle = '#7cc6f2'; rr(c, PASTO.x + 64, PASTO.y + PASTO.h - 76, 62, 18, 6); c.fill();
+    // o celeiro vermelho
+    telhado(c, CELEIRO.x, CELEIRO.y, CELEIRO.w, CELEIRO.h, '#c1121f', false);
+    // fardos de palha no campo de trigo
+    [[300, 300], [420, 420], [520, 280]].forEach(function (p) {
+      c.fillStyle = '#e0b84a'; circ(c, p[0], p[1], 16); c.fill();
+      c.strokeStyle = '#b8902a'; c.lineWidth = 2; circ(c, p[0], p[1], 10); c.stroke();
+    });
+  }
+
+  function linha(c, L) { c.beginPath(); L.forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.stroke(); }
+
+  function estradas(c) {
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    // caminhos de terra
+    c.strokeStyle = '#d9b77e'; c.lineWidth = 36; linha(c, CAMINHO); linha(c, TRILHO);
+    c.strokeStyle = '#e6c993'; c.lineWidth = 20; linha(c, CAMINHO); linha(c, TRILHO);
+    // estradas de alcatrão
+    c.strokeStyle = '#c9ccd1'; c.lineWidth = 74;
+    for (const e of ESTRADAS) { c.beginPath(); c.moveTo(e[0], e[1]); c.lineTo(e[2], e[3]); c.stroke(); }
+    c.strokeStyle = '#7d8597'; c.lineWidth = 62;
+    for (const e of ESTRADAS) { c.beginPath(); c.moveTo(e[0], e[1]); c.lineTo(e[2], e[3]); c.stroke(); }
+    c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 4; c.setLineDash([26, 22]); c.lineCap = 'butt';
+    for (const e of ESTRADAS) { c.beginPath(); c.moveTo(e[0], e[1]); c.lineTo(e[2], e[3]); c.stroke(); }
+    c.setLineDash([]); c.lineCap = 'round';
+    // passadeira em frente ao parque
+    c.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let k = 0; k < 5; k++) c.fillRect(2150 + k * 14, 922, 8, 56);
+  }
+
+  function agua(c) {
+    // o riacho que vem de cima da cascata e o rio até ao lago
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = '#3f8fc4'; c.lineWidth = 56; linha(c, RIO); c.lineWidth = 44; linha(c, RIO_CIMA);
+    c.strokeStyle = '#5cb4e6'; c.lineWidth = 44; linha(c, RIO); c.lineWidth = 32; linha(c, RIO_CIMA);
+    c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 3; c.setLineDash([14, 30]);
+    c.lineDashOffset = -tempo * 50; linha(c, RIO); linha(c, RIO_CIMA);
+    c.setLineDash([]); c.lineDashOffset = 0;
+    // o lago
+    if (vis(LAGO.x, LAGO.y, LAGO.rx + 60)) {
+      c.fillStyle = '#f1dca7'; elipse(c, LAGO.x, LAGO.y, LAGO.rx + 28, LAGO.ry + 26); c.fill();
+      c.fillStyle = '#3f8fc4'; elipse(c, LAGO.x, LAGO.y, LAGO.rx, LAGO.ry); c.fill();
+      c.fillStyle = '#5cb4e6'; elipse(c, LAGO.x, LAGO.y, LAGO.rx * 0.88, LAGO.ry * 0.85); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 3;
+      for (let k = 0; k < 7; k++) {
+        const an = k * 0.9 + tempo * 0.05, x = LAGO.x + Math.cos(an) * LAGO.rx * 0.5, y = LAGO.y + Math.sin(an * 1.3) * LAGO.ry * 0.5;
+        const f = (tempo * 0.4 + k * 0.37) % 1;
+        c.globalAlpha = 1 - f; elipse(c, x, y, 10 + f * 30, 5 + f * 14); c.stroke();
+      }
+      c.globalAlpha = 1;
+      // nenúfares
+      [[1700, 2650], [1740, 2680], [2250, 2380], [2200, 2700]].forEach(function (p) {
+        c.fillStyle = '#4caf50'; c.beginPath(); c.moveTo(p[0], p[1]); c.arc(p[0], p[1], 12, 0.4, TAU - 0.1); c.closePath(); c.fill();
+        c.fillStyle = '#ff8fab'; circ(c, p[0] + 3, p[1] - 3, 3.5); c.fill();
+      });
+      // o pontão
+      c.fillStyle = '#9c6b3f'; c.fillRect(1935, 2180, 30, 120);
+      c.strokeStyle = '#7a5230'; c.lineWidth = 2;
+      for (let y = 2186; y < 2300; y += 10) { c.beginPath(); c.moveTo(1935, y); c.lineTo(1965, y); c.stroke(); }
+    }
+  }
+
+  function cascata(c) {
+    // as rochas da falésia
+    c.fillStyle = '#8d8f99';
+    c.beginPath(); c.moveTo(3540, 520);
+    for (let x = 3540; x <= 3990; x += 30) c.lineTo(x, 470 + 18 * Math.sin(x * 0.07));
+    for (let x = 3990; x >= 3540; x -= 30) c.lineTo(x, 575 + 14 * Math.sin(x * 0.05 + 1));
+    c.closePath(); c.fill();
+    c.fillStyle = '#a7a9b3';
+    for (let k = 0; k < 12; k++) { const x = 3560 + k * 37, y = 500 + 25 * hash(k, 3, 9); circ(c, x, y, 14 + 8 * hash(k, 4, 9)); c.fill(); }
+    // o poço lá em baixo
+    c.fillStyle = '#3f8fc4'; elipse(c, POCO.x, POCO.y, POCO.rx, POCO.ry); c.fill();
+    c.fillStyle = '#5cb4e6'; elipse(c, POCO.x, POCO.y + 4, POCO.rx * 0.8, POCO.ry * 0.7); c.fill();
+    // a água a cair
+    const g = c.createLinearGradient(0, 460, 0, 610);
+    g.addColorStop(0, '#9ad6f5'); g.addColorStop(1, '#ffffff');
+    c.fillStyle = g; c.fillRect(3722, 462, 76, 140);
+    c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 4;
+    for (let k = 0; k < 6; k++) {
+      const x = 3728 + k * 13, off = (tempo * 160 + k * 37) % 40;
+      c.beginPath();
+      for (let y = 462 - 40 + off; y < 600; y += 40) { c.moveTo(x, Math.max(462, y)); c.lineTo(x, Math.min(600, y + 22)); }
+      c.stroke();
+    }
+    // espuma
+    c.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let k = 0; k < 10; k++) {
+      const f = (tempo * 0.8 + k * 0.1) % 1, an = k * 1.7;
+      circ(c, POCO.x + Math.cos(an) * (20 + f * 50), 610 + Math.sin(an) * (8 + f * 18), 9 * (1 - f) + 3); c.fill();
+    }
+  }
+
+  function ponte(c) {
+    c.save(); c.translate(PONTE.x, PONTE.y); c.rotate(0.12);
+    c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(-62, -14, 130, 36);
+    c.fillStyle = '#b07d4f'; c.fillRect(-66, -18, 132, 36);
+    c.strokeStyle = '#8a5d36'; c.lineWidth = 2;
+    for (let x = -60; x < 66; x += 11) { c.beginPath(); c.moveTo(x, -18); c.lineTo(x, 18); c.stroke(); }
+    c.fillStyle = '#7a5230'; c.fillRect(-66, -22, 132, 5); c.fillRect(-66, 17, 132, 5);
+    c.restore();
+  }
+
+  function campoFutebol(c) {
+    const C = CAMPO;
+    c.fillStyle = '#4fae4f'; c.fillRect(C.x - 10, C.y - 10, C.w + 20, C.h + 20);
+    for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#5cbf5c' : '#55b655'; c.fillRect(C.x + k * C.w / 8, C.y, C.w / 8, C.h); }
+    c.strokeStyle = '#ffffff'; c.lineWidth = 3;
+    c.strokeRect(C.x, C.y, C.w, C.h);
+    c.beginPath(); c.moveTo(C.x + C.w / 2, C.y); c.lineTo(C.x + C.w / 2, C.y + C.h); c.stroke();
+    circ(c, C.x + C.w / 2, C.y + C.h / 2, 34); c.stroke();
+    c.strokeRect(C.x, C.y + C.h / 2 - 50, 46, 100); c.strokeRect(C.x + C.w - 46, C.y + C.h / 2 - 50, 46, 100);
+    c.lineWidth = 4; c.strokeStyle = '#f8f9fa';
+    c.strokeRect(C.x - 10, C.y + C.h / 2 - 28, 10, 56); c.strokeRect(C.x + C.w, C.y + C.h / 2 - 28, 10, 56);
+  }
+
+  function parque(c) {
+    const P = PARQUE;
+    c.fillStyle = '#f2d99b'; rr(c, P.x, P.y, P.w, P.h, 24); c.fill();
+    c.strokeStyle = '#d4b46a'; c.lineWidth = 3; rr(c, P.x, P.y, P.w, P.h, 24); c.stroke();
+    // baloiços
+    c.strokeStyle = '#e63946'; c.lineWidth = 6;
+    c.beginPath(); c.moveTo(P.x + 30, P.y + 40); c.lineTo(P.x + 150, P.y + 40); c.stroke();
+    c.fillStyle = '#457b9d'; circ(c, P.x + 30, P.y + 40, 6); c.fill(); circ(c, P.x + 150, P.y + 40, 6); c.fill();
+    const bal = Math.sin(tempo * 2.4) * 16;
+    c.fillStyle = '#6c4f3d'; c.fillRect(P.x + 110 - 9, P.y + 40 + bal - 4, 18, 8);
+    // escorrega
+    c.fillStyle = '#ffb703'; rr(c, P.x + 200, P.y + 30, 34, 110, 10); c.fill();
+    c.fillStyle = '#fb8500'; rr(c, P.x + 206, P.y + 36, 22, 98, 8); c.fill();
+    c.strokeStyle = '#6c757d'; c.lineWidth = 3;
+    for (let y = P.y + 146; y < P.y + 180; y += 8) { c.beginPath(); c.moveTo(P.x + 202, y); c.lineTo(P.x + 232, y); c.stroke(); }
+    // roda (carrossel)
+    const rx = P.x + 80, ry = P.y + 160;
+    c.fillStyle = '#90be6d'; circ(c, rx, ry, 36); c.fill();
+    c.strokeStyle = '#ffffff'; c.lineWidth = 4;
+    for (let k = 0; k < 4; k++) { const a = tempo * 1.4 + k * Math.PI / 2; c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx + Math.cos(a) * 34, ry + Math.sin(a) * 34); c.stroke(); }
+    // caixa de areia
+    c.fillStyle = '#ffe8b0'; rr(c, P.x + 250, P.y + 160, 50, 50, 8); c.fill();
+    c.fillStyle = '#e63946'; circ(c, P.x + 268, P.y + 182, 6); c.fill();
+  }
+  function parqueGente(c) {
+    const P = PARQUE;
+    for (const k of parqueK) {
+      let x, y, ang = Math.PI / 2;
+      if (k.tipo === 'baloico') { x = P.x + 110; y = P.y + 40 + Math.sin(tempo * 2.4) * 16; }
+      else if (k.tipo === 'roda') { const a = tempo * 1.4; x = P.x + 80 + Math.cos(a) * 24; y = P.y + 160 + Math.sin(a) * 24; ang = a + Math.PI / 2; }
+      else { const f = (tempo * 0.3) % 1; x = P.x + 217; y = f < 0.7 ? P.y + 176 - f / 0.7 * 140 : P.y + 36 + (f - 0.7) / 0.3 * 100; ang = f < 0.7 ? -Math.PI / 2 : Math.PI / 2; }
+      const perto = drone.estado !== 'carrega' && dist(x, y, drone.x, drone.y) < 150 ? 1 : 0;
+      pessoa(c, x, y, ang, k.cor, k.cab, k.pele, perto, tempo * 4, 0.8);
+    }
+  }
+
+  function lama(c) {
+    c.fillStyle = '#7a5a3a'; elipse(c, LAMA.x, LAMA.y, LAMA.rx, LAMA.ry); c.fill();
+    c.fillStyle = '#8f6c48'; elipse(c, LAMA.x - 10, LAMA.y - 6, LAMA.rx * 0.7, LAMA.ry * 0.6); c.fill();
+    c.fillStyle = 'rgba(60,40,20,0.5)';
+    for (let k = 0; k < 6; k++) { circ(c, LAMA.x + Math.cos(k * 1.3) * 40, LAMA.y + Math.sin(k * 1.9) * 25, 6); c.fill(); }
+  }
+  function toca(c) {
+    c.fillStyle = '#9c7a52'; circ(c, TOCA.x, TOCA.y, 34); c.fill();
+    c.fillStyle = '#b08d62'; circ(c, TOCA.x - 6, TOCA.y - 6, 24); c.fill();
+    c.fillStyle = '#2b1d12'; elipse(c, TOCA.x, TOCA.y + 6, 16, 11); c.fill();
+    if (S._toca) {   // olhinhos lá dentro
+      const pis = Math.sin(tempo * 3) > -0.9;
+      if (pis) { c.fillStyle = '#ffd60a'; circ(c, TOCA.x - 5, TOCA.y + 5, 2.4); c.fill(); circ(c, TOCA.x + 5, TOCA.y + 5, 2.4); c.fill(); }
+    }
+  }
+
+  function jardim(c) {
+    const J = JARDIM;
+    c.fillStyle = '#b9e89a'; c.fillRect(J.x, J.y, J.w, J.h);
+    c.fillStyle = 'rgba(255,255,255,0.12)';
+    for (let x = J.x; x < J.x + J.w; x += 40) c.fillRect(x, J.y, 20, J.h);
+    c.strokeStyle = '#ffffff'; c.lineWidth = 5; c.setLineDash([12, 6]);
+    c.strokeRect(J.x, J.y, J.w, J.h); c.setLineDash([]);
+    // caminho de pedras da casa ao portão
+    c.fillStyle = '#d8d2c4';
+    for (let k = 0; k < 9; k++) { elipse(c, 690 + k * 38, 1560 + Math.sin(k) * 6, 13, 9); c.fill(); }
+    // a casa do Isaac
+    telhado(c, CASA.x, CASA.y, CASA.w, CASA.h, '#e76f51', false);
+    // painel solar
+    c.fillStyle = '#1d3557'; c.fillRect(CASA.x + 30, CASA.y + 18, 60, 40);
+    c.strokeStyle = '#a8dadc'; c.lineWidth = 1;
+    for (let k = 1; k < 4; k++) { c.beginPath(); c.moveTo(CASA.x + 30 + k * 15, CASA.y + 18); c.lineTo(CASA.x + 30 + k * 15, CASA.y + 58); c.stroke(); }
+    // trampolim
+    c.fillStyle = '#3a86ff'; circ(c, 520, 1760, 46); c.fill();
+    c.fillStyle = '#1b1b1b'; circ(c, 520, 1760, 38); c.fill();
+    // caixa de areia com balde
+    c.fillStyle = '#c08a54'; rr(c, 880, 1420, 90, 70, 8); c.fill();
+    c.fillStyle = '#ffe8b0'; rr(c, 886, 1426, 78, 58, 6); c.fill();
+    c.fillStyle = '#ff006e'; circ(c, 910, 1450, 7); c.fill();
+    // o heliporto H e o carregador
+    c.fillStyle = '#dfe6e9'; circ(c, PAD.x, PAD.y, 52); c.fill();
+    c.strokeStyle = '#ffd60a'; c.lineWidth = 6; circ(c, PAD.x, PAD.y, 44); c.stroke();
+    c.fillStyle = '#2b2d42'; c.font = 'bold 54px "Comic Sans MS", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('H', PAD.x, PAD.y + 2);
+    c.fillStyle = '#495057'; rr(c, PAD.x + 62, PAD.y - 18, 28, 36, 6); c.fill();
+    c.fillStyle = '#ffd60a';
+    c.beginPath(); c.moveTo(PAD.x + 78, PAD.y - 12); c.lineTo(PAD.x + 70, PAD.y + 2); c.lineTo(PAD.x + 77, PAD.y + 2); c.lineTo(PAD.x + 73, PAD.y + 13); c.lineTo(PAD.x + 83, PAD.y - 3); c.lineTo(PAD.x + 76, PAD.y - 3); c.closePath(); c.fill();
+    c.strokeStyle = '#212529'; c.lineWidth = 3; c.beginPath(); c.moveTo(PAD.x + 62, PAD.y + 8); c.quadraticCurveTo(PAD.x + 50, PAD.y + 30, PAD.x + 30, PAD.y + 26); c.stroke();
+  }
+
+  function telhado(c, x, y, w, h, cor, vert) {
+    c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x + 8, y + 10, w, h);
+    c.fillStyle = cor; c.fillRect(x, y, w, h);
+    c.fillStyle = 'rgba(0,0,0,0.16)';
+    if (vert) c.fillRect(x + w / 2, y, w / 2, h); else c.fillRect(x, y + h / 2, w, h / 2);
+    c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 3;
+    c.beginPath();
+    if (vert) { c.moveTo(x + w / 2, y + 3); c.lineTo(x + w / 2, y + h - 3); } else { c.moveTo(x + 3, y + h / 2); c.lineTo(x + w - 3, y + h / 2); }
+    c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 1.5;
+    if (vert) for (let yy = y + 10; yy < y + h; yy += 10) { c.beginPath(); c.moveTo(x, yy); c.lineTo(x + w, yy); c.stroke(); }
+    else for (let xx = x + 10; xx < x + w; xx += 10) { c.beginPath(); c.moveTo(xx, y); c.lineTo(xx, y + h); c.stroke(); }
+    c.fillStyle = '#6c584c'; c.fillRect(x + w * 0.72, y + h * 0.14, 12, 12);
+  }
+
+  function copa(c, a, alpha) {
+    c.globalAlpha = alpha;
+    if (a.pinho) {
+      c.fillStyle = a.cor;
+      c.beginPath();
+      for (let k = 0; k < 16; k++) { const an = a.rot + k * TAU / 16, rr0 = k % 2 ? a.r * 0.62 : a.r; c.lineTo(a.x + Math.cos(an) * rr0, a.y + Math.sin(an) * rr0); }
+      c.closePath(); c.fill();
+      c.fillStyle = 'rgba(160,220,150,0.25)';
+      c.beginPath();
+      for (let k = 0; k < 16; k++) { const an = a.rot + 0.2 + k * TAU / 16, rr0 = (k % 2 ? 0.35 : 0.6) * a.r; c.lineTo(a.x - a.r * 0.12 + Math.cos(an) * rr0, a.y - a.r * 0.12 + Math.sin(an) * rr0); }
+      c.closePath(); c.fill();
+    } else {
+      c.fillStyle = a.cor;
+      circ(c, a.x, a.y, a.r * 0.8); c.fill();
+      for (const b of a.b) { circ(c, a.x + b[0], a.y + b[1], b[2]); c.fill(); }
+      c.fillStyle = a.esc ? 'rgba(160,220,150,0.16)' : 'rgba(210,255,170,0.3)';
+      circ(c, a.x - a.r * 0.28, a.y - a.r * 0.28, a.r * 0.45); c.fill();
+    }
+    if (a.especial === 'casa') casaDaArvore(c, a);
+    if (a.especial === 'coruja') {
+      c.fillStyle = '#2b1d12'; elipse(c, a.x + 18, a.y - 8, 13, 16); c.fill();
+      if (!coruja || !coruja.acordada) {   // a dormir lá dentro: zzz
+        label(c, 'z', a.x + 30, a.y - 30 - (tempo * 10) % 14, 14, '#e0fbfc', 'center', 'none');
+      }
+    }
+    c.globalAlpha = 1;
+  }
+  function casaDaArvore(c, a) {
+    // a escada de corda até ao chão
+    c.strokeStyle = '#c9a66b'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(a.x + 24, a.y + 30); c.lineTo(a.x + 34, a.y + 100); c.moveTo(a.x + 38, a.y + 28); c.lineTo(a.x + 48, a.y + 98); c.stroke();
+    for (let k = 0; k < 6; k++) { const f = k / 6; c.beginPath(); c.moveTo(a.x + 24 + f * 10, a.y + 30 + f * 70); c.lineTo(a.x + 38 + f * 10, a.y + 28 + f * 70); c.stroke(); }
+    // o estrado e o telhadinho
+    c.fillStyle = '#b07d4f'; c.fillRect(a.x - 36, a.y - 36, 72, 72);
+    c.strokeStyle = '#8a5d36'; c.lineWidth = 2;
+    for (let k = -30; k < 36; k += 10) { c.beginPath(); c.moveTo(a.x + k, a.y - 36); c.lineTo(a.x + k, a.y + 36); c.stroke(); }
+    telhado(c, a.x - 26, a.y - 30, 52, 44, '#2a9d8f', true);
+    // a bandeirinha
+    c.strokeStyle = '#343a40'; c.lineWidth = 2; c.beginPath(); c.moveTo(a.x + 30, a.y - 34); c.lineTo(a.x + 30, a.y - 60); c.stroke();
+    c.fillStyle = '#ffd60a'; c.beginPath(); c.moveTo(a.x + 30, a.y - 60); c.lineTo(a.x + 48 + Math.sin(tempo * 6) * 3, a.y - 54); c.lineTo(a.x + 30, a.y - 48); c.closePath(); c.fill();
+  }
+  function desenhaCoruja(c) {
+    if (!coruja || !coruja.acordada) return;
+    const x = CORUJA_ARV.x + 50, y = CORUJA_ARV.y - 30;
+    // o ramo
+    c.strokeStyle = '#5a3d25'; c.lineWidth = 7; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(CORUJA_ARV.x + 20, CORUJA_ARV.y - 10); c.lineTo(x + 30, y + 10); c.stroke();
+    // a coruja (vista de frente, que é mais fofo)
+    c.fillStyle = '#8b5e3c'; elipse(c, x, y, 13, 15); c.fill();
+    c.fillStyle = '#7a4f30'; c.beginPath(); c.moveTo(x - 11, y - 9); c.lineTo(x - 8, y - 20); c.lineTo(x - 3, y - 11); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x + 11, y - 9); c.lineTo(x + 8, y - 20); c.lineTo(x + 3, y - 11); c.closePath(); c.fill();
+    c.fillStyle = '#e9c9a0'; elipse(c, x, y - 3, 11, 9); c.fill();
+    const pis = (coruja.olha % 3.5) < 0.15;
+    const ox = clamp((drone.x - x) / 300, -1, 1) * 1.5, oy = clamp((drone.y - y) / 300, -1, 1) * 1.5;
+    if (pis) {
+      c.strokeStyle = '#3b2a1a'; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(x - 8, y - 4); c.lineTo(x - 2, y - 4); c.moveTo(x + 2, y - 4); c.lineTo(x + 8, y - 4); c.stroke();
+    } else {
+      c.fillStyle = '#ffd60a'; circ(c, x - 5, y - 4, 4.6); c.fill(); circ(c, x + 5, y - 4, 4.6); c.fill();
+      c.fillStyle = '#1b1b1b'; circ(c, x - 5 + ox, y - 4 + oy, 2.2); c.fill(); circ(c, x + 5 + ox, y - 4 + oy, 2.2); c.fill();
+    }
+    c.fillStyle = '#f4a261'; c.beginPath(); c.moveTo(x - 2, y + 1); c.lineTo(x + 2, y + 1); c.lineTo(x, y + 5); c.closePath(); c.fill();
+    c.fillStyle = '#e9c46a'; circ(c, x - 4, y + 14, 2); c.fill(); circ(c, x + 4, y + 14, 2); c.fill();
+  }
+
+  /* ---------- bichos (vistos de cima; a frente é para +x) ---------- */
+  function bicho(c, a) {
+    const pe = Math.sin(a.passo * 0.18) * 3;
+    c.save(); c.translate(a.x, a.y);
+    // sombra
+    c.fillStyle = 'rgba(0,0,0,0.16)';
+    const sz = { veado: 20, coelho: 10, raposa: 15, raposinho: 9, javali: 19, javalinho: 10, esquilo: 8, pato: 11, patinho: 6, cao: 13, vaca: 24 }[a.tipo] || 10;
+    elipse(c, 3, 4, sz, sz * 0.6, a.ang); c.fill();
+    if (a.salto > 0) c.translate(0, -Math.sin(a.salto / 0.45 * Math.PI) * 10);
+    c.rotate(a.ang);
+    switch (a.tipo) {
+      case 'veado': {
+        const k = a.peq ? 0.75 : 1; c.scale(k, k);
+        c.fillStyle = '#4a3020';
+        [[12, 8], [12, -8], [-12, 8], [-12, -8]].forEach(function (p, i) { circ(c, p[0] + (i % 2 ? pe : -pe), p[1], 3); c.fill(); });
+        c.fillStyle = '#b07a4a'; elipse(c, 0, 0, 20, 10); c.fill();
+        if (a.pintas) { c.fillStyle = 'rgba(255,255,255,0.7)'; [[-6, -3], [2, 3], [8, -2], [-10, 3], [-2, -5]].forEach(function (p) { circ(c, p[0], p[1], 1.6); c.fill(); }); }
+        c.fillStyle = '#fff'; circ(c, -20, 0, 3.5); c.fill();
+        c.fillStyle = '#a06a3c'; circ(c, 19, 0, 7); c.fill();
+        c.fillStyle = '#5a3a22'; circ(c, 25, 0, 3); c.fill();
+        c.fillStyle = '#c08a5a'; elipse(c, 16, -7, 4.5, 2.4, -0.5); c.fill(); elipse(c, 16, 7, 4.5, 2.4, 0.5); c.fill();
+        if (a.macho) {
+          c.strokeStyle = '#d4b483'; c.lineWidth = 2.4; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(18, -4); c.lineTo(11, -17); c.moveTo(14, -11); c.lineTo(19, -16);
+          c.moveTo(18, 4); c.lineTo(11, 17); c.moveTo(14, 11); c.lineTo(19, 16); c.stroke();
+        }
+        break;
+      }
+      case 'coelho': {
+        const hop = Math.abs(Math.sin(a.passo * 0.12));
+        const k = 1 + 0.15 * hop; c.scale(k, k);
+        const cor = a.cinza ? '#a89f91' : '#e7dfd3';
+        c.fillStyle = cor; elipse(c, 0, 0, 10, 7); c.fill();
+        c.fillStyle = '#fff'; circ(c, -10, 0, 3.2); c.fill();
+        c.fillStyle = cor; circ(c, 9, 0, 5.5); c.fill();
+        elipse(c, 1, -3.5, 7, 2.2, 0.15); c.fill(); elipse(c, 1, 3.5, 7, 2.2, -0.15); c.fill();
+        c.fillStyle = '#ffb3c1'; elipse(c, 1, -3.5, 5, 1, 0.15); c.fill(); elipse(c, 1, 3.5, 5, 1, -0.15); c.fill();
+        c.fillStyle = '#1b1b1b'; circ(c, 11, -2.6, 1); c.fill(); circ(c, 11, 2.6, 1); c.fill();
+        break;
+      }
+      case 'raposa': case 'raposinho': {
+        const k = a.tipo === 'raposinho' ? 0.62 : 1; c.scale(k, k);
+        const ab = Math.sin(tempo * 4 + a.passo * 0.1) * 0.25;
+        c.save(); c.rotate(ab);
+        c.fillStyle = '#e8742f'; elipse(c, -20, 0, 11, 5.5); c.fill();
+        c.fillStyle = '#fff'; circ(c, -29, 0, 3.6); c.fill();
+        c.restore();
+        c.fillStyle = '#2b1d12'; [[9, 6], [9, -6], [-8, 6], [-8, -6]].forEach(function (p, i) { circ(c, p[0] + (i % 2 ? pe : -pe), p[1], 2.4); c.fill(); });
+        c.fillStyle = '#f08a3c'; elipse(c, 0, 0, 14, 7); c.fill();
+        c.fillStyle = '#f08a3c'; circ(c, 13, 0, 6.5); c.fill();
+        c.fillStyle = '#fff1e6'; c.beginPath(); c.moveTo(16, -4); c.lineTo(23, 0); c.lineTo(16, 4); c.closePath(); c.fill();
+        c.fillStyle = '#2b1d12'; circ(c, 23, 0, 1.6); c.fill();
+        c.beginPath(); c.moveTo(10, -4); c.lineTo(8, -11); c.lineTo(14, -6); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(10, 4); c.lineTo(8, 11); c.lineTo(14, 6); c.closePath(); c.fill();
+        break;
+      }
+      case 'javali': case 'javalinho': {
+        const bebe = a.tipo === 'javalinho', k = bebe ? 0.55 : 1; c.scale(k, k);
+        c.fillStyle = '#2b1d12'; [[11, 9], [11, -9], [-11, 9], [-11, -9]].forEach(function (p, i) { circ(c, p[0] + (i % 2 ? pe : -pe), p[1], 3); c.fill(); });
+        c.fillStyle = bebe ? '#a07850' : '#5b4636'; elipse(c, 0, 0, 19, 12); c.fill();
+        if (bebe) { c.strokeStyle = '#d9b98c'; c.lineWidth = 2.4; [-6, 0, 6].forEach(function (yy) { c.beginPath(); c.moveTo(-14, yy); c.lineTo(12, yy * 0.8); c.stroke(); }); }
+        else { c.strokeStyle = '#3b2c20'; c.lineWidth = 3; c.beginPath(); c.moveTo(-14, 0); c.lineTo(10, 0); c.stroke(); }
+        c.fillStyle = bebe ? '#8f6a45' : '#4d3a2c'; elipse(c, 17, 0, 8, 7); c.fill();
+        c.fillStyle = '#c9a28a'; elipse(c, 24, 0, 3, 4); c.fill();
+        c.fillStyle = '#5b4636'; circ(c, 25, -1.4, 0.9); c.fill(); circ(c, 25, 1.4, 0.9); c.fill();
+        if (!bebe) { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(21, -4); c.lineTo(25, -7); c.lineTo(22, -3); c.closePath(); c.fill(); c.beginPath(); c.moveTo(21, 4); c.lineTo(25, 7); c.lineTo(22, 3); c.closePath(); c.fill(); }
+        c.fillStyle = bebe ? '#8f6a45' : '#4d3a2c'; c.beginPath(); c.moveTo(13, -5); c.lineTo(10, -10); c.lineTo(16, -6); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(13, 5); c.lineTo(10, 10); c.lineTo(16, 6); c.closePath(); c.fill();
+        break;
+      }
+      case 'esquilo': {
+        c.fillStyle = '#d9773a'; elipse(c, -9, 0, 8, 6.5); c.fill();
+        c.strokeStyle = '#f2a65a'; c.lineWidth = 1.5; elipse(c, -9, 0, 5, 3.5); c.stroke();
+        c.fillStyle = '#c0622b'; elipse(c, 0, 0, 7, 5); c.fill();
+        circ(c, 7, 0, 4); c.fill();
+        c.beginPath(); c.moveTo(6, -3); c.lineTo(5, -7); c.lineTo(8, -3.5); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(6, 3); c.lineTo(5, 7); c.lineTo(8, 3.5); c.closePath(); c.fill();
+        c.fillStyle = '#1b1b1b'; circ(c, 9, -1.8, 0.9); c.fill(); circ(c, 9, 1.8, 0.9); c.fill();
+        break;
+      }
+      case 'pato': case 'patinho': {
+        const bebe = a.tipo === 'patinho';
+        c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(-6, -4); c.lineTo(-18, -9); c.moveTo(-6, 4); c.lineTo(-18, 9); c.stroke();
+        if (bebe) {
+          c.fillStyle = '#ffd60a'; elipse(c, 0, 0, 6, 4.5); c.fill(); circ(c, 5, 0, 3.4); c.fill();
+          c.fillStyle = '#f77f00'; elipse(c, 8.5, 0, 2, 1.3); c.fill();
+        } else {
+          c.fillStyle = '#e9e4d8'; elipse(c, 0, 0, 11, 7); c.fill();
+          c.fillStyle = '#a07850'; elipse(c, -2, 0, 7, 5); c.fill();
+          c.fillStyle = '#2d8a4e'; circ(c, 9, 0, 5); c.fill();
+          c.fillStyle = '#f4a261'; elipse(c, 14, 0, 3.2, 2); c.fill();
+        }
+        break;
+      }
+      case 'cao': {
+        const ab = Math.sin(tempo * 14) * 0.6;
+        c.strokeStyle = '#c48a3f'; c.lineWidth = 3; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(-12, 0); c.lineTo(-12 - Math.cos(ab) * 9, Math.sin(ab) * 9); c.stroke();
+        c.fillStyle = '#5a3d25'; [[8, 6], [8, -6], [-8, 6], [-8, -6]].forEach(function (p, i) { circ(c, p[0] + (i % 2 ? pe : -pe), p[1], 2.4); c.fill(); });
+        c.fillStyle = '#d9a55a'; elipse(c, 0, 0, 13, 7); c.fill();
+        c.fillStyle = '#e63946'; c.fillRect(7, -5, 3, 10);
+        c.fillStyle = '#d9a55a'; circ(c, 13, 0, 6); c.fill();
+        c.fillStyle = '#a8742f'; elipse(c, 11, -5.5, 4, 2.4, -0.4); c.fill(); elipse(c, 11, 5.5, 4, 2.4, 0.4); c.fill();
+        c.fillStyle = '#2b1d12'; circ(c, 19, 0, 1.8); c.fill();
+        break;
+      }
+      case 'vaca': {
+        c.fillStyle = '#495057'; [[14, 10], [14, -10], [-14, 10], [-14, -10]].forEach(function (p) { circ(c, p[0], p[1], 3.2); c.fill(); });
+        c.fillStyle = '#f8f9fa'; elipse(c, 0, 0, 24, 13); c.fill();
+        c.fillStyle = '#1b1b1b'; circ(c, -8, -4, 6); c.fill(); circ(c, 6, 5, 5); c.fill(); circ(c, 12, -6, 3.5); c.fill();
+        c.fillStyle = '#f8f9fa'; elipse(c, 24, 0, 8, 7); c.fill();
+        c.fillStyle = '#f4a6b7'; elipse(c, 31, 0, 4, 5); c.fill();
+        c.fillStyle = '#d4b483'; circ(c, 22, -7, 2); c.fill(); circ(c, 22, 7, 2); c.fill();
+        const ab = Math.sin(tempo * 3) * 0.4;
+        c.strokeStyle = '#1b1b1b'; c.lineWidth = 2; c.beginPath(); c.moveTo(-24, 0); c.lineTo(-30, Math.sin(ab) * 6); c.stroke();
+        break;
+      }
+    }
+    c.restore();
+    if (a.aviso > 0) label(c, '!', a.x, a.y - 22 - (1.2 - a.aviso) * 10, 22, '#ffd60a', 'center', 'rgba(0,0,0,.6)');
+  }
+
+  function passaro(c, p) {
+    // sombra lá em baixo no chão
+    c.fillStyle = 'rgba(0,0,0,0.12)'; elipse(c, p.x + 40, p.y + 55, 8, 4, p.dir); c.fill();
+    c.save(); c.translate(p.x, p.y); c.rotate(p.dir);
+    const f = Math.sin(p.fase);
+    c.fillStyle = p.cor;
+    c.beginPath(); c.moveTo(4, 0); c.lineTo(-3, -(10 + 4 * f)); c.lineTo(-7, -1); c.lineTo(-7, 1); c.lineTo(-3, 10 + 4 * f); c.closePath(); c.fill();
+    c.fillStyle = '#f1faee'; elipse(c, 0, 0, 6.5, 3); c.fill();
+    c.fillStyle = p.cor; circ(c, 5, 0, 2.8); c.fill();
+    c.fillStyle = '#ffb703'; c.beginPath(); c.moveTo(7, -1); c.lineTo(10.5, 0); c.lineTo(7, 1); c.closePath(); c.fill();
+    c.restore();
+  }
+
+  function pessoa(c, x, y, ang, cor, cab, pele, acena, passo, k) {
+    c.save(); c.translate(x, y); c.scale(k, k);
+    c.fillStyle = 'rgba(0,0,0,0.15)'; elipse(c, 3, 3, 9, 6); c.fill();
+    c.rotate(ang);
+    const bal = Math.sin(passo) * 3;
+    c.fillStyle = pele;
+    circ(c, 1 + bal, -8, 2.6); c.fill();
+    if (acena > 0) {   // a acenar ao drone
+      const w = Math.sin(tempo * 10) * 0.6;
+      c.strokeStyle = pele; c.lineWidth = 3; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, 7); c.lineTo(5 + Math.cos(w) * 7, 9 + Math.sin(w) * 7); c.stroke();
+      circ(c, 5 + Math.cos(w) * 9, 9 + Math.sin(w) * 9, 2.6); c.fill();
+    } else { circ(c, 1 - bal, 8, 2.6); c.fill(); }
+    c.fillStyle = cor; elipse(c, 0, 0, 5.5, 8.5); c.fill();
+    c.fillStyle = pele; circ(c, 1, 0, 4.6); c.fill();
+    c.fillStyle = cab; circ(c, -0.8, 0, 4.4); c.fill();
+    c.restore();
+  }
+
+  function carro(c, k) {
+    c.save(); c.translate(k.x, k.y); c.rotate(k.ang);
+    c.fillStyle = 'rgba(0,0,0,0.22)'; rr(c, -18, -9, 42, 24, 6); c.fill();
+    c.fillStyle = k.cor; rr(c, -21, -11, 42, 22, 6); c.fill();
+    c.fillStyle = '#bde0fe'; rr(c, 4, -8, 7, 16, 2); c.fill(); rr(c, -15, -8, 5, 16, 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.3)'; rr(c, -9, -8, 12, 16, 3); c.fill();
+    c.fillStyle = '#fff3b0'; circ(c, 20, -7, 2); c.fill(); circ(c, 20, 7, 2); c.fill();
+    c.fillStyle = '#ff4d6d'; c.fillRect(-21, -9, 2, 4); c.fillRect(-21, 5, 2, 4);
+    c.restore();
+  }
+
+  function barco(c, b) {
+    c.save(); c.translate(b.x, b.y); c.rotate(b.ang);
+    c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-16, -6); c.lineTo(-40, -14); c.moveTo(-16, 6); c.lineTo(-40, 14); c.stroke();
+    if (b.tipo === 'vela') {
+      c.fillStyle = '#f8f9fa'; c.beginPath(); c.moveTo(24, 0); c.lineTo(8, -10); c.lineTo(-18, -9); c.lineTo(-18, 9); c.lineTo(8, 10); c.closePath(); c.fill();
+      c.fillStyle = '#c08a54'; c.beginPath(); c.moveTo(19, 0); c.lineTo(7, -7); c.lineTo(-14, -6); c.lineTo(-14, 6); c.lineTo(7, 7); c.closePath(); c.fill();
+      c.fillStyle = b.cor; c.beginPath(); c.moveTo(4, 0); c.quadraticCurveTo(-6, 13 + Math.sin(tempo * 2) * 2, -16, 2); c.closePath(); c.fill();
+      c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(4, 0); c.quadraticCurveTo(-4, 8, -10, 1); c.closePath(); c.fill();
+      c.fillStyle = '#495057'; circ(c, 4, 0, 2.2); c.fill();
+    } else {
+      c.fillStyle = b.cor; c.beginPath(); c.moveTo(18, 0); c.lineTo(6, -8); c.lineTo(-14, -7); c.lineTo(-14, 7); c.lineTo(6, 8); c.closePath(); c.fill();
+      const re = Math.sin(tempo * 3) * 0.5;
+      c.strokeStyle = '#8a5d36'; c.lineWidth = 2.4;
+      c.beginPath(); c.moveTo(0, -6); c.lineTo(-4 + Math.cos(re) * 2, -20); c.moveTo(0, 6); c.lineTo(-4 + Math.cos(re) * 2, 20); c.stroke();
+      c.restore();
+      pessoa(c, b.x, b.y, b.ang, '#ffb703', '#6b4423', '#f2c6a0', drone && dist(b.x, b.y, drone.x, drone.y) < 150 ? 1 : 0, 0, 0.9);
+      return;
+    }
+    c.restore();
+  }
+
+  /* ---------- o drone ---------- */
+  function sombraDrone(c) {
+    const d = drone, h = d.hgt;
+    const so = 6 + 64 * h;
+    const k = 1 - 0.45 * h;
+    c.save(); c.translate(d.x + so, d.y + so * 1.2); c.rotate(d.ang); c.scale(k, k);
+    c.fillStyle = 'rgba(0,0,0,' + (0.3 - 0.13 * h) + ')';
+    rr(c, -15, -12, 30, 24, 8); c.fill();
+    for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2; circ(c, Math.cos(a) * 26, Math.sin(a) * 26, 13); c.fill(); }
+    c.restore();
+  }
+  function desenhaDrone(c, t) {
+    const d = drone;
+    const spd = Math.hypot(d.vx, d.vy), tilt = clamp(spd / DIF.VMAX_ALTO, 0, 1);
+    const k = 1 + 0.45 * d.hgt;
+    c.save();
+    c.translate(d.x, d.y + (d.estado === 'carrega' ? 0 : Math.sin(t * 3) * 1.5));
+    c.rotate(d.ang + d.wob * Math.sin(t * 22) * 0.3);
+    c.scale(k * (1 - 0.13 * tilt), k);
+    // drone de água: as boias amarelas
+    if (d.modo === 'agua') { c.fillStyle = '#ffd166'; c.strokeStyle = '#e09f3e'; c.lineWidth = 2; rr(c, -34, -30, 68, 12, 6); c.fill(); c.stroke(); rr(c, -34, 18, 68, 12, 6); c.fill(); c.stroke(); }
+    // braços
+    c.strokeStyle = '#495057'; c.lineWidth = 6; c.lineCap = 'round';
+    for (let q = 0; q < 4; q++) { const a = Math.PI / 4 + q * Math.PI / 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * 26, Math.sin(a) * 26); c.stroke(); }
+    // hélices
+    for (let q = 0; q < 4; q++) {
+      const a = Math.PI / 4 + q * Math.PI / 2, mx = Math.cos(a) * 26, my = Math.sin(a) * 26;
+      const roda = d.prop * (q % 2 ? 1 : -1);
+      if (d.estado !== 'carrega' || d.auto) { c.fillStyle = 'rgba(255,255,255,0.38)'; circ(c, mx, my, 15); c.fill(); }
+      c.save(); c.translate(mx, my); c.rotate(roda);
+      c.fillStyle = 'rgba(52,58,64,0.75)';
+      rr(c, -15, -2, 30, 4, 2); c.fill();
+      c.restore();
+      c.fillStyle = q < 2 ? '#ff8c42' : '#343a40'; circ(c, mx, my, 4.5); c.fill();
+    }
+    // corpo
+    c.fillStyle = '#f8f9fa'; rr(c, -17, -13, 34, 26, 10); c.fill();
+    c.strokeStyle = '#adb5bd'; c.lineWidth = 2; rr(c, -17, -13, 34, 26, 10); c.stroke();
+    c.fillStyle = '#ff8c42'; rr(c, -6, -13, 7, 26, 3); c.fill();
+    // olhinhos (a câmara) à frente
+    c.fillStyle = '#1b1b1b'; circ(c, 10, -6, 3.6); c.fill(); circ(c, 10, 6, 3.6); c.fill();
+    c.fillStyle = '#ffffff'; circ(c, 11, -7, 1.2); c.fill(); circ(c, 11, 5, 1.2); c.fill();
+    c.strokeStyle = '#1b1b1b'; c.lineWidth = 1.5; c.beginPath(); c.arc(13, 0, 3, -1.1, 1.1); c.stroke();
+    // luz a piscar atrás (vermelha a gravar)
+    const pis = (t * (rec ? 4 : 1.6)) % 1 < 0.5;
+    c.fillStyle = pis ? (rec ? '#ff0033' : '#ff4d6d') : '#7a1f2e'; circ(c, -14, 0, 3.4); c.fill();
+    c.fillStyle = (t * 1.6 + 0.5) % 1 < 0.5 ? '#52b788' : '#1b4332'; circ(c, 15, -11, 1.8); c.fill(); circ(c, 15, 11, 1.8); c.fill();
+    c.restore();
+  }
+
+  /* ---------- por cima do mundo ---------- */
+  function desenhaVento(c, W, H) {
+    const k = vento.k;
+    c.strokeStyle = 'rgba(255,255,255,' + (0.5 * k) + ')'; c.lineWidth = 3; c.lineCap = 'round';
+    const dx = Math.cos(vento.an), dy = Math.sin(vento.an);
+    c.beginPath();
+    for (const r of rachas) { const x = r.x * W, y = r.y * H; c.moveTo(x, y); c.lineTo(x - dx * r.l * k, y - dy * r.l * k); }
+    c.stroke();
+  }
+  function desenhaVisor(c, sx, sy, vs, t) {
+    const fw = (360 + 200 * drone.alt) * vs, fh = fw * 2 / 3;
+    const pop = visor > 0 ? 1 + 0.06 * Math.sin(visor / 0.7 * Math.PI) : 1;
+    const w = fw * pop, h = fh * pop, x = sx - w / 2, y = sy - h / 2;
+    const L = Math.min(w, h) * 0.18;
+    c.strokeStyle = visor > 0 ? 'rgba(255,255,255,0.98)' : 'rgba(255,255,255,0.55)';
+    c.lineWidth = visor > 0 ? 6 : 3; c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(x, y + L); c.lineTo(x, y); c.lineTo(x + L, y);
+    c.moveTo(x + w - L, y); c.lineTo(x + w, y); c.lineTo(x + w, y + L);
+    c.moveTo(x + w, y + h - L); c.lineTo(x + w, y + h); c.lineTo(x + w - L, y + h);
+    c.moveTo(x + L, y + h); c.lineTo(x, y + h); c.lineTo(x, y + h - L);
+    c.stroke();
+    if (visor > 0) { c.globalAlpha = Math.min(1, visor * 2); label(c, '📸', x + w - 18, y + 20, 22, '#fff', 'center', 'none'); c.globalAlpha = 1; }
+  }
+  function setaCasa(c, sx, sy, u, t) {
+    const fraca = drone.bat < DIF.FRACA && drone.estado === 'voa';
+    if (!fraca && drone.estado !== 'volta') return;
+    const an = Math.atan2(PAD.y - drone.y, PAD.x - drone.x);
+    if (dist(PAD.x, PAD.y, drone.x, drone.y) > 60) {
+      const R = 82 * u;
+      const pis = Math.sin(t * 8) > -0.3;
+      c.save(); c.translate(sx + Math.cos(an) * R, sy + Math.sin(an) * R); c.rotate(an);
+      c.fillStyle = pis ? '#ffd60a' : '#ffffff'; c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(22 * u, 0); c.lineTo(-10 * u, -16 * u); c.lineTo(-4 * u, 0); c.lineTo(-10 * u, 16 * u); c.closePath(); c.fill(); c.stroke();
+      c.restore();
+      emoji(c, '🏠', sx + Math.cos(an) * (R + 34 * u), sy + Math.sin(an) * (R + 34 * u), 24 * u);
+    }
+    const txt = drone.estado === 'volta' ? '🔋 A voltar a casa...' : '🔋 Volta a casa!';
+    if (Math.sin(t * 6) > -0.5 || drone.estado === 'volta') label(c, txt, sx, sy + 66 * u, 22 * u, '#ffd60a', 'center', 'rgba(0,0,0,.65)');
+  }
+  function joystick(c, u) {
+    const d = G.input && G.input.drag;
+    if (!d || !d.on || !joyOK || al.on) return;
+    const R = 62 * u;
+    c.fillStyle = 'rgba(255,255,255,0.18)'; c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 3;
+    circ(c, d.sx, d.sy, R); c.fill(); c.stroke();
+    let jx = d.dx, jy = d.dy; const m = Math.hypot(jx, jy);
+    if (m > R) { jx = jx / m * R; jy = jy / m * R; }
+    c.fillStyle = 'rgba(255,255,255,0.7)'; circ(c, d.sx + jx, d.sy + jy, 24 * u); c.fill();
+  }
+
+  function hud(c, u, t) {
+    const x = 10, y = 10, w = 236 * u;
+    // bateria, estrelas e fotos
+    c.fillStyle = 'rgba(20,40,70,0.55)'; rr(c, x, y, w, 76 * u, 16 * u); c.fill();
+    emoji(c, '🔋', x + 22 * u, y + 22 * u, 22 * u);
+    const bw = 150 * u, bh = 20 * u, bx = x + 42 * u, by = y + 12 * u;
+    c.fillStyle = 'rgba(255,255,255,0.25)'; rr(c, bx, by, bw, bh, bh / 2); c.fill();
+    const b = drone.bat;
+    const pisca = b < DIF.FRACA && Math.sin(t * 8) < 0;
+    c.fillStyle = b > 0.5 ? '#52d273' : (b > DIF.FRACA ? '#ffd60a' : (pisca ? '#ffffff' : '#ff4d6d'));
+    if (b > 0.01) { rr(c, bx, by, Math.max(bh, bw * b), bh, bh / 2); c.fill(); }
+    if (drone.estado === 'carrega' && b < 0.995) label(c, '⚡', bx + bw + 16 * u, by + bh / 2, 20 * u, '#ffd60a', 'center', 'rgba(0,0,0,.5)');
+    else if (vento) emoji(c, '🌬️', bx + bw + 18 * u, by + bh / 2, 20 * u);
+    const nf = album.length;
+    label(c, '⭐ ' + ((G.state && G.state.stars) || 0) + '    📷 ' + nf, x + 14 * u, y + 54 * u, 22 * u, '#ffffff', 'left', 'rgba(0,0,0,.45)');
+    // a missão
+    if (!missao) return;
+    const my = y + 82 * u, rowH = 28 * u, mh = 34 * u + rowH * missao.itens.length;
+    c.fillStyle = 'rgba(255,255,255,0.82)'; rr(c, x, my, w, mh, 16 * u); c.fill();
+    if (missao.feita) {
+      label(c, '🎉 Missão cumprida!', x + w / 2, my + mh / 2, 20 * u, '#2a9d8f', 'center', 'none');
+      return;
+    }
+    label(c, '📸 Tira foto a:', x + 12 * u, my + 17 * u, 18 * u, '#1d3557', 'left', 'none');
+    missao.itens.forEach(function (m, i) {
+      const ry = my + 34 * u + rowH * i + rowH / 2 - 2 * u;
+      emoji(c, m.ic, x + 26 * u, ry, 20 * u);
+      label(c, m.nome + (m.pts > 1 ? '  ' + '⭐'.repeat(Math.min(3, m.pts)) : ''), x + 44 * u, ry, 17 * u, m.feito ? '#8d99ae' : '#1d3557', 'left', 'none');
+      if (m.feito) label(c, '✔', x + w - 22 * u, ry, 22 * u, '#2a9d8f', 'center', 'none');
+      else { c.strokeStyle = '#8d99ae'; c.lineWidth = 2; circ(c, x + w - 22 * u, ry, 8 * u); c.stroke(); }
+    });
+    // ● REC lá em cima ao meio
+    if (rec) {
+      const pw = 150 * u, px = G.W / 2 - pw / 2, py = 14 * u;
+      c.fillStyle = 'rgba(0,0,0,0.6)'; rr(c, px, py, pw, 36 * u, 18 * u); c.fill();
+      if ((t * 2) % 1 < 0.6) { c.fillStyle = '#ff0033'; circ(c, px + 22 * u, py + 18 * u, 8 * u); c.fill(); }
+      const s = Math.floor(rec.t);
+      label(c, 'REC 0:' + (s < 10 ? '0' : '') + s, px + 40 * u, py + 18 * u, 20 * u, '#ffffff', 'left', 'none');
+      c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(px + 16 * u, py + 31 * u, pw - 32 * u, 3 * u);
+      c.fillStyle = '#ff4d6d'; c.fillRect(px + 16 * u, py + 31 * u, (pw - 32 * u) * clamp(rec.t / DIF.REC_MAX, 0, 1), 3 * u);
+    }
+  }
+
+  function miniMapa(c, u, t) {
+    const mw = 170 * u, mh = mw * WH / WW;
+    const x = G.W - mw - 12, y = 70;
+    c.fillStyle = 'rgba(20,40,70,0.55)'; rr(c, x - 4, y - 4, mw + 8, mh + 8, 10); c.fill();
+    if (mini) c.drawImage(mini, x, y, mw, mh);
+    else { c.fillStyle = '#a5d982'; c.fillRect(x, y, mw, mh); }
+    const s = mw / WW;
+    emoji(c, '🌲', x + 3650 * s, y + 1650 * s, 18 * u);
+    label(c, 'bosque', x + 3650 * s, y + 1650 * s + 15 * u, 11 * u, '#ffffff', 'center', 'rgba(0,0,0,.6)');
+    emoji(c, '🏠', x + 600 * s, y + 1560 * s, 14 * u);
+    emoji(c, '🏘️', x + 1950 * s, y + 820 * s, 14 * u);
+    emoji(c, '🌊', x + CASCATA.x * s, y + 640 * s, 12 * u);
+    // o que se vê no ecrã e o drone
+    const v = vista();
+    c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.2;
+    c.strokeRect(x + (camX - v.w / 2) * s, y + (camY - v.h / 2) * s, v.w * s, v.h * s);
+    const dx = x + drone.x * s, dy = y + drone.y * s;
+    c.fillStyle = (t * 2) % 1 < 0.5 ? '#ff4d6d' : '#ffffff';
+    circ(c, dx, dy, 4.5 * u); c.fill();
+    c.strokeStyle = '#1b1b1b'; c.lineWidth = 1.2; circ(c, dx, dy, 4.5 * u); c.stroke();
+  }
+
+  function fotoAVoar(c, u, sx, sy, vs) {
+    const it = voaFoto.it, f = clamp(voaFoto.t / 1.0, 0, 1);
+    const e = f * f * (3 - 2 * f);
+    const w0 = (360 + 200 * drone.alt) * vs, w1 = 46 * u;
+    const w = w0 + (w1 - w0) * e, h = w * 2 / 3;
+    const tx = 10 + 190 * u, ty = 10 + 54 * u;
+    const x = sx + (tx - sx) * e, y = sy + (ty - sy) * e - Math.sin(e * Math.PI) * 60 * u;
+    c.save(); c.translate(x, y); c.rotate(-0.15 * Math.sin(e * Math.PI));
+    c.globalAlpha = f > 0.9 ? (1 - f) * 10 : 1;
+    c.fillStyle = '#fff'; c.fillRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 18);
+    const im = imgDe(it);
+    if (pronta(im)) c.drawImage(im, -w / 2, -h / 2, w, h);
+    else { c.fillStyle = '#a5d982'; c.fillRect(-w / 2, -h / 2, w, h); }
+    c.restore();
+    c.globalAlpha = 1;
+  }
+
+  /* ---------- o álbum ---------- */
+  function desenhaAlbum(c, t) {
+    const W = G.W, H = G.H, u = uHud();
+    c.fillStyle = 'rgba(16,28,58,0.95)'; c.fillRect(0, 0, W, H);
+    const lista = listaAlbum();
+    // botão ✖ para fechar (ou voltar à grelha)
+    c.fillStyle = '#ff6b6b'; circ(c, 44 * u, 44 * u, 28 * u); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 3; circ(c, 44 * u, 44 * u, 28 * u); c.stroke();
+    label(c, al.ver >= 0 ? '⬅' : '✖', 44 * u, 45 * u, 28 * u, '#ffffff', 'center', 'none');
+    if (al.ver < 0) {
+      label(c, '🖼️ O meu álbum', W / 2, 44 * u, 30 * u, '#ffffff', 'center', 'rgba(0,0,0,.4)');
+      if (!lista.length) {
+        label(c, 'Ainda não há fotos.', W / 2, H / 2 - 20 * u, 28 * u, '#ffffff', 'center', 'none');
+        label(c, 'Carrega no 📸 para tirar uma!', W / 2, H / 2 + 22 * u, 24 * u, '#ffd60a', 'center', 'none');
+        return;
+      }
+      const L = layoutAlbum();
+      c.save();
+      c.beginPath(); c.rect(0, L.top - 6, W, H - L.top + 6); c.clip();
+      for (let i = 0; i < lista.length; i++) {
+        const R = rectMiniatura(L, i);
+        if (R.y > H || R.y + R.h < L.top - 10) continue;
+        const it = lista[i];
+        c.save(); c.translate(R.x + R.w / 2, R.y + R.h / 2); c.rotate(((it.id * 37) % 7 - 3) * 0.006);
+        c.fillStyle = '#ffffff'; rr(c, -R.w / 2, -R.h / 2, R.w, R.h, 8 * u); c.fill();
+        const iw = R.w - 12 * u, ih = L.ih, ix = -R.w / 2 + 6 * u, iy = -R.h / 2 + 6 * u;
+        const im = imgDe(it, 0);
+        if (pronta(im)) c.drawImage(im, ix, iy, iw, ih);
+        else { c.fillStyle = '#cfe8b8'; c.fillRect(ix, iy, iw, ih); emoji(c, '📷', ix + iw / 2, iy + ih / 2, 28 * u); }
+        if (it.tipo === 'video') {
+          c.fillStyle = 'rgba(0,0,0,0.45)'; circ(c, ix + iw / 2, iy + ih / 2, 22 * u); c.fill();
+          c.fillStyle = '#fff'; c.beginPath(); c.moveTo(ix + iw / 2 - 7 * u, iy + ih / 2 - 11 * u); c.lineTo(ix + iw / 2 + 12 * u, iy + ih / 2); c.lineTo(ix + iw / 2 - 7 * u, iy + ih / 2 + 11 * u); c.closePath(); c.fill();
+          label(c, '🎥 0:' + (it.dur < 10 ? '0' : '') + Math.round(it.dur || 0), ix + 8 * u, iy + 14 * u, 13 * u, '#ffffff', 'left', 'rgba(0,0,0,.6)');
+        }
+        let fs = 17 * u;
+        c.font = 'bold ' + fs + 'px "Comic Sans MS", sans-serif';
+        const txt = it.ic + ' ' + it.label;
+        while (fs > 10 && c.measureText(txt).width > R.w - 12 * u) { fs -= 1; c.font = 'bold ' + fs + 'px "Comic Sans MS", sans-serif'; }
+        label(c, txt, 0, iy + ih + 22 * u, fs, '#1d3557', 'center', 'none');
+        c.restore();
+      }
+      c.restore();
+      if (L.max > 0) {   // barrinha de deslizar
+        const bh = (H - L.top) * (H - L.top) / (H - L.top + L.max);
+        const by = L.top + (H - L.top - bh) * (al.scroll / L.max);
+        c.fillStyle = 'rgba(255,255,255,0.35)'; rr(c, W - 8, by, 5, bh, 3); c.fill();
+      }
+      return;
+    }
+    // uma foto em grande
+    const it = lista[al.ver];
+    if (!it) return;
+    const V = layoutVer();
+    c.fillStyle = '#ffffff'; rr(c, V.x - 10 * u, V.y - 10 * u, V.w + 20 * u, V.h + 20 * u, 10 * u); c.fill();
+    let fr = 0;
+    if (it.tipo === 'video' && it.frames && it.frames.length) fr = Math.floor(al.play * 3) % it.frames.length;
+    const im = imgDe(it, fr);
+    if (pronta(im)) c.drawImage(im, V.x, V.y, V.w, V.h);
+    else { c.fillStyle = '#cfe8b8'; c.fillRect(V.x, V.y, V.w, V.h); emoji(c, '📷', V.x + V.w / 2, V.y + V.h / 2, 50 * u); }
+    if (it.tipo === 'video' && it.frames && it.frames.length) {
+      // pré-carrega a imagem seguinte para o vídeo correr sem saltos
+      imgDe(it, (fr + 1) % it.frames.length);
+      c.fillStyle = 'rgba(0,0,0,0.5)'; rr(c, V.x + 10 * u, V.y + 10 * u, 74 * u, 30 * u, 15 * u); c.fill();
+      label(c, '▶ 🎥', V.x + 47 * u, V.y + 25 * u, 18 * u, '#ffffff', 'center', 'none');
+      c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(V.x, V.y + V.h - 6 * u, V.w, 6 * u);
+      c.fillStyle = '#ff4d6d'; c.fillRect(V.x, V.y + V.h - 6 * u, V.w * ((fr + 1) / it.frames.length), 6 * u);
+    }
+    label(c, it.ic + ' ' + it.label, W / 2, V.y + V.h + 40 * u, 30 * u, '#ffffff', 'center', 'rgba(0,0,0,.4)');
+    label(c, (al.ver + 1) + ' / ' + lista.length, W / 2, V.y - 30 * u, 18 * u, 'rgba(255,255,255,0.8)', 'center', 'none');
+    if (lista.length > 1) {
+      [[V.lx, '◀'], [V.rx, '▶']].forEach(function (p) {
+        c.fillStyle = 'rgba(255,255,255,0.85)'; circ(c, p[0], V.ay, V.ar); c.fill();
+        label(c, p[1], p[0], V.ay + 1, 30 * u, '#1d3557', 'center', 'none');
+      });
+    }
+  }
+
+  /* ---------- testes ---------- */
+  S.debug = function () {
+    if (!drone) return { ativo: false, fotos: album.length };
+    return {
+      ativo: true, x: Math.round(drone.x), y: Math.round(drone.y), alt: +drone.alt.toFixed(2), bateria: +drone.bat.toFixed(3),
+      estado: drone.estado, modo: drone.modo, naAgua: naAgua(drone.x, drone.y), auto: drone.auto, bosque: noBosque(drone.x, drone.y),
+      fotos: album.filter(function (a) { return a.tipo === 'foto'; }).length, videos: album.filter(function (a) { return a.tipo === 'video'; }).length,
+      gravando: !!rec, recT: rec ? +rec.t.toFixed(1) : 0, album: al.on, ver: al.ver,
+      missao: missao ? missao.itens.map(function (m) { return m.id + (m.feito ? '✔' : ''); }).join(' ') : '', missoes: stats ? stats.missoes : 0,
+      vento: !!vento, passaros: passaros.length, animais: animais.length,
+      escondidos: animais.filter(function (a) { return a.escondido; }).length, coruja: coruja ? coruja.acordada : null,
+      piloto: piloto, tempo: +tempo.toFixed(1), stats: stats
+    };
+  };
+  S.api = {
+    voa: function (x, y) { if (!drone) return null; drone.x = clamp(x, 100, WW - 100); drone.y = clamp(y, 100, WH - 100); drone.vx = 0; drone.vy = 0; if (drone.estado === 'carrega' && !drone.auto) drone.estado = 'voa'; camX = drone.x; camY = drone.y; return { x: drone.x, y: drone.y }; },
+    foto: function () { return tirarFoto(true); },
+    grava: function () { return alternaGravar(); },
+    album: function (on) { return alternaAlbum(on); },
+    fotos: function () { return album.filter(function (a) { return a.tipo === 'foto'; }).length; },
+    videos: function () { return album.filter(function (a) { return a.tipo === 'video'; }).length; },
+    lista: function () { return listaAlbum().map(function (a) { return { tipo: a.tipo, label: a.label, tags: a.tags, frames: a.frames ? a.frames.length : 0, img: !!a.img }; }); },
+    ver: function (i) { if (!al.on) alternaAlbum(true); al.ver = clamp(i | 0, 0, Math.max(0, album.length - 1)); al.play = 0; return al.ver; },
+    toque: function (x, y) { cliquePend = { x: x, y: y }; },   // simula um toque no álbum (coordenadas do ecrã)
+    bateria: function (v) { if (!drone) return null; if (v !== undefined) { drone.bat = clamp(+v, 0, 1); if (drone.bat > DIF.FRACA) drone.avisou = false; } return drone.bat; },
+    missao: function () { return missao ? missao.itens.map(function (m) { return { id: m.id, ic: m.ic, nome: m.nome, pts: m.pts, feito: m.feito }; }) : []; },
+    novaMissao: function () { novaMissao(); return S.api.missao(); },
+    autopiloto: function (on) { piloto = on === undefined ? !piloto : !!on; if (pil) pil.espera = 0; return piloto; },
+    alt: function (v) { if (drone && v !== undefined) drone.alt = clamp(+v, 0, 1); return drone ? drone.alt : null; },
+    vento: function () { if (drone) ventoT = 0; },
+    passaro: function () { if (drone) novoBando(true); return passaros.length; },
+    ve: function () { if (!drone) return null; const r = regiaoFoto(); return veNaFoto(r.x0, r.y0, r.x1, r.y1); },
+    animais: function () { return animais.map(function (a) { return { tipo: a.tipo, x: Math.round(a.x), y: Math.round(a.y), estado: a.estado, escondido: a.escondido }; }); },
+    lugares: { casa: { x: 565, y: 1475 }, pad: PAD, cascata: { x: 3760, y: 600 }, casaarvore: CASA_ARV, coruja: { x: 4130, y: 2720 }, toca: TOCA, lama: LAMA,
+      veados: { x: 3150, y: 900 }, coelhos: { x: 3950, y: 1550 }, ponte: PONTE, lago: LAGO, futebol: { x: 1760, y: 1140 }, parque: { x: 2185, y: 1145 }, pasto: { x: 480, y: 900 } },
+    agua: function () { if (!drone) return null; if (drone.modo === 'agua') saiAgua(); else { drone.estado = 'voa'; drone.modo = 'ar'; S.api.voa(LAGO.x, LAGO.y); entraAgua(); } return drone.modo; },
+    toca: function () { if (!drone) return null; if (drone.modo === 'toca') saiToca(); else { drone.estado = 'voa'; drone.modo = 'ar'; drone.alt = 0; S.api.voa(TOCA.x, TOCA.y); entraToca(); } return drone.modo; },
+    cascata: function () { if (!drone) return null; drone.estado = 'voa'; drone.modo = 'ar'; drone.alt = 0; drone.cascCd = 0; S.api.voa(CASCATA.x, 500); comecaCai(); return drone.modo; },
+    acao: function () { fazAcao(); return drone ? drone.modo : null; },
+    limpa: function () { album = []; try { localStorage.removeItem(KF); localStorage.removeItem(KV); } catch (e) { /* nada */ } return 0; },
+    dif: DIF
+  };
+
+  G.scenes = G.scenes || {};
+  G.scenes.drone = S;
+})();
