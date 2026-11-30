@@ -58,7 +58,13 @@
     GUARDAS: 3, GUARDA_CD: [1.6, 2.8], GUARDA_ALC: 650, GUARDA_DANO: 0.5, GUARDA_V: 820,
     CARRO_K: 1.85, CARRO_T: 7, CARRO_PERTO: 110, CARRO_CAI: 1.1,
     DANO_PODER: { raio: 1, teia: 1, escudo: 1, trovao: 2, smash: 2, garras: 1.5, laser: 1, paus: 2, pistola: 1, arco: 1 },   // a seta do Gavião bem puxada vale o dobro
-    ARCO_PEGA: 0.12, ARCO_PUXA: 0.3, SETA_V: 1100
+    ARCO_PEGA: 0.12, ARCO_PUXA: 0.3, SETA_V: 1100,
+    // deslizar no chão (🦶, como um carrinho no futebol, pedido do Isaac): duração, velocidade (× a de correr) e
+    // quanto trava até ao fim, espera até poder deslizar outra vez, inclinação do boneco (rad), alcance para derrubar,
+    // quanto tempo os outros ficam caídos, caixas/cones até esta altura saem do caminho (e quanto abranda),
+    // na luta: dano pequeno, tempo que o vilão fica a tropeçar e o empurrão
+    DESLIZA_T: 0.55, DESLIZA_K: 1.6, DESLIZA_TRAVA: 0.45, DESLIZA_CD: 0.8, DESLIZA_ANG: 1.15, DESLIZA_ALC: 56,
+    DESLIZA_CAI: 1.1, DESLIZA_PARTE_H: 60, DESLIZA_PARTE_K: 0.85, DESLIZA_DANO: 0.5, DESLIZA_TONTO: 1.0, DESLIZA_EMPURRA: 260
   };
 
   /* ---------- a cidade ---------- */
@@ -255,7 +261,8 @@
     const d = HEROIS()[k];
     return { k: k, def: d, mov: MOV[d.id] || MOV_PADRAO, lane: lane, x: PARTIDA, y: 0, vx: 0, vy: 0, noChao: true,
       plana: null, usouAr: false, conduz: null, caiu: 0, turbo: 0, cargas: 0, seta: 0, tonto: 0, buraco: null, fase: rnd(0, TAU), chegou: 0,
-      dir: 1, cd: 0, braco: 0, desmonta: null, invul: 0, impulso: 0, garraT: 0, pisao: false, velIA: 1, ia: null, dec: {}, batidas: 0 };
+      dir: 1, cd: 0, braco: 0, desmonta: null, invul: 0, impulso: 0, garraT: 0, pisao: false, velIA: 1, ia: null, dec: {}, batidas: 0,
+      desliza: null, deslizaCd: 0 };
   }
 
   function montaCorredores() {
@@ -361,6 +368,11 @@
       if (r.y <= -o.h + 3 || r.y > 2) continue;
       if (nx > r.x && r.x + R <= o.x0 + 1 && nx + R > o.x0) {
         if (r.vy < 0 && r.y < -o.h + DIF.AJUDA_SUBIR) continue;   // a subir e quase lá: deixa passar (cai em cima)
+        if (r.desliza && o.quebra && o.h <= DIF.DESLIZA_PARTE_H) {   // a deslizar: as caixas e os cones baixinhos saem do caminho
+          o.partido = true; r.vx *= DIF.DESLIZA_PARTE_K;
+          if (perto(o.x0)) { sfx('kick'); faisca(o.x0 + 20, -o.h / 2, o.tipo === 'cones' ? '#f77f00' : '#c08552', 10, 260, true); }
+          continue;
+        }
         if (r.mov.parte && o.quebra) {
           o.partido = true; r.vx *= DIF.HULK_PARTE;
           if (perto(o.x0)) { sfx('smash'); faisca(o.x0 + 20, -o.h / 2, o.tipo === 'cones' ? '#f77f00' : '#c08552', 12, 300, true); G.shake = Math.max(G.shake || 0, 0.15); }
@@ -392,6 +404,52 @@
     if (sou) sfx(m.ar === 'teia' ? 'teia' : (m.ar === 'gancho' ? 'arco' : (m.ar === 'voo' ? 'repulsor' : (m.ar === 'patins' ? 'zap' : 'whoosh'))));
   }
 
+  /* ---------- deslizar no chão (como um carrinho no futebol) ---------- */
+  function podeDeslizar(r) {
+    return (fase === 'corrida' || fase === 'luta') && !dentro && r.noChao && r.y > -1 && !r.conduz && !r.desliza && r.deslizaCd <= 0 &&
+      r.tonto <= 0 && !r.desmonta && !r.buraco && !r.plana && !r.chegou;
+  }
+  function comecaDesliza(r) {
+    if (!podeDeslizar(r)) return false;
+    r.desliza = { t: 0, acertou: [] };
+    r.plana = null; r.puxar = null; r.braco = 0; r.impulso = 0;
+    r.vx = r.dir * Math.max(Math.abs(r.vx), topo(r) * DIF.DESLIZA_K);
+    if (r === eu()) sfx('whoosh');
+    faisca(r.x - r.dir * 10, r.y - 4, '#cdb4a0', 6, 140);
+    return true;
+  }
+  function acabaDesliza(r) { r.desliza = null; r.deslizaCd = DIF.DESLIZA_CD; }
+  function poeira(r, dt) {
+    if (perto(r.x) && Math.random() < dt * 30) faisca(r.x - r.dir * rnd(4, 22), r.y - 3, Math.random() < 0.5 ? '#cdb4a0' : '#e9dcc9', 1, 110);
+  }
+  // na corrida: quem a nossa perna apanha cai de lado (e levanta-se, sem se magoar)
+  function derrubaCorredores(r) {
+    for (let j = 1; j < corredores.length; j++) {
+      const q = corredores[j];
+      if (q.chegou || q.buraco || q.tonto > 0 || q.caiu > 0 || q.conduz || r.desliza.acertou.indexOf(q) >= 0) continue;
+      if (Math.abs(q.x - r.x) < DIF.DESLIZA_ALC && Math.abs(q.y - r.y) < 40) {
+        r.desliza.acertou.push(q);
+        q.tonto = DIF.DESLIZA_CAI; q.caiu = DIF.DESLIZA_CAI; q.vx = 0; q.plana = null;
+        sfx('boing'); faisca(q.x, q.y - 50, '#ffd166', 6, 160);
+        if (r.desliza.acertou.length === 1) fala('Ai!');
+      }
+    }
+  }
+  // na luta: rasteira! os vilões do chão tropeçam, ficam tontos um bocadinho e levam um pouquinho
+  function rasteira(h) {
+    const k = defHeroi().grande || 1;
+    for (const v of livres()) {
+      if (h.desliza.acertou.indexOf(v) >= 0 || v.def.voa || v.y < -50) continue;
+      if (Math.abs(v.x - h.x) < 30 * (v.def.grande || 1) + 24 * k) {
+        h.desliza.acertou.push(v);
+        acerta(v, h.dir, DIF.DESLIZA_DANO);
+        if (v.estado === 'livre') { v.tropeca = DIF.DESLIZA_TONTO; v.tropecaDir = h.dir; v.vx = h.dir * DIF.DESLIZA_EMPURRA; }
+        faisca(v.x, v.y - 60, '#ffd166', 6, 160);
+        if (h.desliza.acertou.length === 1) fala('Ai!');
+      }
+    }
+  }
+
   function fisica(r, dt, ctrl, corrida) {
     r.fase += dt * Math.max(3, Math.abs(r.vx) / 26);
     if (r.turbo > 0) r.turbo -= dt;
@@ -421,8 +479,18 @@
       const a = (Math.abs(alvo) > Math.abs(r.vx) && alvo * r.vx >= 0) ? DIF.ACEL : DIF.TRAVA;
       if (r.vx < alvo) r.vx = Math.min(alvo, r.vx + a * dt); else r.vx = Math.max(alvo, r.vx - a * dt);
     }
-    if (cx) r.dir = cx > 0 ? 1 : -1;
-    if (ctrl.vira) r.dir = ctrl.vira;
+    if (r.deslizaCd > 0) r.deslizaCd -= dt;
+    if (ctrl.desliza) comecaDesliza(r);
+    if (r.desliza) {                     // a deslizar: vai sozinho para a frente, cada vez mais devagar
+      const Dz = r.desliza; Dz.t += dt;
+      if (Dz.t >= DIF.DESLIZA_T || !r.noChao || r.tonto > 0 || r.desmonta || r.conduz || r.buraco || ctrl.saltar) acabaDesliza(r);
+      else {
+        r.vx = r.dir * topo(r) * DIF.DESLIZA_K * (1 - DIF.DESLIZA_TRAVA * Dz.t / DIF.DESLIZA_T);
+        poeira(r, dt);
+      }
+    }
+    if (cx && !r.desliza) r.dir = cx > 0 ? 1 : -1;
+    if (ctrl.vira && !r.desliza) r.dir = ctrl.vira;
     if (ctrl.saltar && !r.desmonta && r.tonto <= 0) {
       if (r.noChao) { r.vy = -DIF.SALTO * r.mov.salto; r.noChao = false; r.usouAr = false; if (r === eu()) sfx('hop'); }
       else if (!r.usouAr) comecaAr(r);
@@ -617,7 +685,7 @@
       if (r.chegou) ctrl = { x: 0 };
       else if (i === 0) {
         if (piloto) ctrl = pilotoCorrida(r, true);
-        else ctrl = { x: I.axis().x, saltar: I.justPressed('jump'), turbo: I.justPressed('fire') };
+        else ctrl = { x: I.axis().x, saltar: I.justPressed('jump'), turbo: I.justPressed('fire'), desliza: I.justPressed('desliza') };
         if (r.conduz) {
           // no carro: anda sempre para a frente e salta sozinho por cima de tudo (é fácil)
           const pc = pilotoCorrida(r, true);
@@ -639,6 +707,7 @@
         if (i === 0) { sfx('vroom'); fala('Turbo!'); }
       }
       fisica(r, dt, ctrl, true);
+      if (i === 0 && r.desliza) derrubaCorredores(r);
       if (i === 0) carroDoHeroi(r, dt, I);
       // apanhar raios de turbo
       for (const b of boosts) {
@@ -677,7 +746,7 @@
     ganhou = posFinal === 1;
     const ordem = ordemFinal();
     mostraPorta(false, '🚪');
-    corredores.forEach(function (r) { r.ordem = ordem.indexOf(r); r.conduz = null; r.caiu = 0; r.vx = 0; r.turbo = 0; r.plana = null; r.buraco = null; });
+    corredores.forEach(function (r) { r.ordem = ordem.indexOf(r); r.conduz = null; r.caiu = 0; r.desliza = null; r.vx = 0; r.turbo = 0; r.plana = null; r.buraco = null; });
     resultados.push({ ronda: ronda, pos: posFinal, tempo: +tempoCorrida.toFixed(1), batidas: eu().batidas });
     if (ganhou) {
       perdas = 0;
@@ -697,7 +766,7 @@
     obst = []; boosts = []; pads = [];
     const h = eu();
     h.x = META + 120; h.y = 0; h.vx = 0; h.vy = 0; h.noChao = true; h.turbo = 0; h.seta = 0; h.plana = null; h.puxar = null;
-    h.tonto = 0; h.buraco = null; h.velIA = 1; h.cd = 0; h.invul = 1.5; h.desmonta = null; h.dir = -1;
+    h.tonto = 0; h.buraco = null; h.velIA = 1; h.cd = 0; h.invul = 1.5; h.desmonta = null; h.dir = -1; h.desliza = null; h.deslizaCd = 0;
     vidas = DIF.MAXC; superN = 0; descRonda = 0; neutros = 0; acertos = 0;
     viloes = []; tiros = []; tirosMaus = []; raios = []; ondas = []; arranhoes = []; policias = [];
     fila = baralha(VILOES());
@@ -737,9 +806,10 @@
     let ctrl;
     if (piloto) ctrl = pilotoLuta(h);
     else ctrl = { x: I.axis().x, saltar: I.justPressed('jump'), ataca: I.isHeld('fire'), super: I.justPressed('horn'),
-      puxa: I.justPressed('fire'), segura: I.isHeld('fire') };
+      puxa: I.justPressed('fire'), segura: I.isHeld('fire'), desliza: I.justPressed('desliza') };
     if (h.desmonta) ctrl = { x: 0 };
     fisica(h, dt, ctrl, false);
+    if (h.desliza) rasteira(h);
     if (h.cd > 0) h.cd -= dt;
     if (h.invul > 0) h.invul -= dt;
     if (h.braco > 0) h.braco = Math.max(0, h.braco - dt * 4);
@@ -1063,6 +1133,12 @@
         v.x = clamp(v.x + v.vx * dt, ARENA0, ARENA1);
         continue;
       }
+      if (v.tropeca > 0) {               // levou uma rasteira: está no chão, tonto, e não atira
+        v.tropeca -= dt; v.vx *= Math.max(0, 1 - dt * 4);
+        v.x = clamp(v.x + v.vx * dt, ARENA0 + 20, ARENA1 - 20);
+        if (!v.noChao) { v.vy += GRAV * dt; v.y += v.vy * dt; if (v.y >= 0) { v.y = 0; v.vy = 0; v.noChao = true; } }
+        continue;
+      }
       // livre: ficar a uma distância boa de nós e atirar
       const lento = v.teia > 0 ? 0.3 : 1;
       const dx = h.x - v.x, adx = Math.abs(dx);
@@ -1137,8 +1213,10 @@
       tm.vida -= dt;
       tm.x += tm.vx * dt; tm.y += tm.vy * dt;
       if (tm.vida <= 0 || tm.y > 10) { tirosMaus.splice(i, 1); continue; }
-      const hy = h.y - 45 * (d.grande || 1), raio = 24 * (d.grande || 1) + (tm.grande ? 8 : 0);
-      if (Math.abs(tm.x - h.x) < raio && Math.abs(tm.y - hy) < raio * 1.6) {
+      // a deslizar vamos baixinhos: os tiros à altura do corpo passam por cima
+      const baixo = !!h.desliza;
+      const hy = h.y - (baixo ? 14 : 45) * (d.grande || 1), raio = (baixo ? 16 : 24) * (d.grande || 1) + (tm.grande ? 8 : 0);
+      if (Math.abs(tm.x - h.x) < raio && Math.abs(tm.y - hy) < raio * (baixo ? 0.8 : 1.6)) {
         if (h.desmonta || h.invul > 0) continue;
         if (escudoNaMao && Math.sign(tm.x - h.x) === h.dir && h.braco < 0.3) {   // o escudo do Capitão defende
           tirosMaus.splice(i, 1); sfx('escudo'); faisca(tm.x, tm.y, '#fff', 6, 140); continue;
@@ -1811,12 +1889,18 @@
       c.fillStyle = 'rgba(0,180,216,.5)'; c.beginPath(); c.ellipse(r.x, r.y + dy + 4, 30, 8, 0, 0, TAU); c.fill();
     }
     if (r.conduz) { carroComHeroi(c, r, d, t, dy); return; }
+    const Dz = r.desliza;
+    if (Dz) {                            // nuvem de pó atrás dos pés
+      c.fillStyle = 'rgba(205,180,160,.5)';
+      for (let k = 1; k <= 3; k++) { c.beginPath(); c.ellipse(r.x - r.dir * (k * 20 + (t * 90) % 12), r.y + dy - 6 - k * 2, 9 + k * 4, 6 + k * 2, 0, 0, TAU); c.fill(); }
+    }
     c.save(); c.translate(r.x, r.y + dy); c.scale(FIG, FIG);
     if (r.caiu > 0) { c.rotate(-1.35); c.translate(-20, 0); }   // caiu de lado (já se levanta)
+    if (Dz) { c.translate(r.dir * 10, -2); c.rotate(-r.dir * DIF.DESLIZA_ANG); }   // a deslizar: deitado para trás, perna à frente
     if (r.invul > 0 && !r.desmonta && Math.floor(t * 14) % 2) c.globalAlpha = 0.45;
     const arco = d.poder === 'arco' && sou && fase === 'luta' && !r.desmonta ? arcoDesenho(r) : { o: null, bracoT: undefined };
     boneco(c, d, {
-      t: t, dir: r.dir, fase: r.fase, anda: r.noChao && Math.abs(r.vx) > 30, noAr: !r.noChao, braco: r.braco || (P ? 0.8 : 0),
+      t: t, dir: r.dir, fase: r.fase, anda: !Dz && r.noChao && Math.abs(r.vx) > 30, noAr: !r.noChao || !!Dz, braco: r.braco || (P || Dz ? 0.8 : 0),
       arco: arco.o, bracoT: arco.bracoT,
       tonto: r.tonto > 0, cima: !!(P && (P.tipo === 'teia' || P.tipo === 'gancho')) || (fase === 'podio' && r.ordem < 3) || (fase === 'festa'),
       jato: P && P.tipo === 'voo' ? 1 : 0, partes: r.desmonta ? r.desmonta.partes : null
@@ -1839,11 +1923,13 @@
     if (v.estado === 'preso' || v.estado === 'carro') return;
     const d = v.def, livre = v.estado === 'livre';
     c.save(); c.translate(v.x, v.y); c.scale(FIG, FIG);
+    const caido = livre && v.tropeca > 0, sd = v.tropecaDir || 1;
+    if (caido) { c.rotate(1.35 * sd); c.translate(20 * sd, 0); }   // levou uma rasteira: caiu de lado (já se levanta)
     if (v.hitT > 0 && Math.floor(t * 30) % 2) c.globalAlpha = 0.55;
     boneco(c, d, {
       t: t, dir: v.dir, fase: v.fase, anda: livre && Math.abs(v.vx) > 20 && !d.voa || (v.estado === 'amigo' && Math.abs(v.vx) > 10),
       braco: v.atira > 0 ? 1 : (v.estado === 'amigo' && !v.vx ? 0.5 + Math.sin(t * 4 + v.fase * 0.1) * 0.4 : 0),
-      tonto: v.estado === 'algemado', algemas: v.estado === 'algemado', noAr: livre && !v.noChao && !d.voa,
+      tonto: v.estado === 'algemado' || caido, algemas: v.estado === 'algemado', noAr: livre && !v.noChao && !d.voa,
       prancha: d.prancha && livre, jato: d.jato && livre ? 0.8 : 0
     });
     if (v.teia > 0 && livre) {
@@ -2306,7 +2392,7 @@
       viloes: viloes.map(function (v) { return v.def.id + ':' + v.estado + ':' + Math.max(0, v.hp).toFixed(1); }), fila: fila.length,
       policias: policias.length, tirosMaus: tirosMaus.length,
       dentro: dentro ? dentro.tipo + ':' + (dentro.dorme ? (dentro.dorme.cheio ? 'acordou' : 'dorme') : dentro.fase) + ':comeu' + dentro.n : null,
-      porta: portaVis ? portaIcone : null, horn: hornIcone, piloto: piloto,
+      porta: portaVis ? portaIcone : null, horn: hornIcone, piloto: piloto, desliza: !!me.desliza,
       resultados: resultados.slice(-12), lutas: lutas.slice(-6)
     };
   };
@@ -2330,6 +2416,7 @@
     resultados: function () { return { corridas: resultados.slice(), lutas: lutas.slice() }; },
     obst: function () { return obst; },
     arco: function () { return eu() ? eu().puxar : null; },
+    desliza: function () { const h = eu(); return h ? comecaDesliza(h) : false; },
     dif: DIF, meta: META, partida: PARTIDA, arena: [ARENA0, ARENA1]
   };
 

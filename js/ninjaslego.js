@@ -8,6 +8,12 @@
      com capuz, máscara, fita branca na cabeça e cinto). Cores e elementos inventados por nós. ◀ ▶ corre, ⬆ salta (no ar dá para saltar outra vez),
      🔥 dispara bolas de fogo (segurar dispara sempre, vão ao mau mais perto à frente) e
      🌀 é o PODER GIGANTE: uma onda que acerta em todos os maus e a equipa dispara junta.
+   - DUAS ESPADAS (pedido do Isaac, 2026-11-29: "quero que lutemos com espadas, com duas espadas"):
+     o nosso ninja e os amigos têm duas katanas (às costas, cruzadas, ou uma em cada mão).
+     Com um mau perto, o 🔥 dá golpes de espada em vez da bola: carregar seguido faz o combo de
+     três (de cima, de baixo e o grande cruzado); no ar é o golpe em roda. As espadas desfazem os
+     tiros que vêm mesmo à frente. Para não ficar fácil: o golpe empurra o mau para longe e, de
+     perto, os maus disparam mais depressa.
    - Os ninjas das sombras (pretos, de olhos vermelhos) também disparam poderes, saltam
      para fugir às nossas bolas e vêm dos dois lados. Quando ficam sem energia NÃO morrem:
      o fumo preto sai, ficam de uma cor de elemento (raio, gelo, terra, vento, água...)
@@ -22,6 +28,7 @@
 
   const GRAV = 2300, SALTO = 900, VEL = 340, ARENA = 2200;
   const BOLA_V = 820, MAXC = 5, MAX_EQUIPA = 6, SUPER_CD = 12;
+  const ESPADA_ALC = 170;   // até aqui à frente o ⚡ dá golpes com as duas espadas; mais longe atira a bola de fogo
   const AMARELO = '#ffd23f';
   // os elementos (o fogo é o nosso; os outros são os que os amigos ganham)
   const EL = {
@@ -44,6 +51,7 @@
 
   let nj, ents, bolas, parts, textos, ondas, coracoesChao, camX, terra, ronda, tempo;
   let fase, faseT, superCd, onda, ondaT, conquistados, aneis, proximoAmigo;
+  let golpes = 0, golpesAcertam = 0, golpesRoda = 0, golpesAmigos = 0, tirosCortados = 0;
 
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function h01(n) { const v = Math.sin(n * 127.1 + 3.3) * 43758.5; return v - Math.floor(v); }
@@ -62,6 +70,7 @@
 
   S.enter = function () {
     ronda = 1; tempo = 0; conquistados = 0; proximoAmigo = 0;
+    golpes = 0; golpesAcertam = 0; golpesRoda = 0; golpesAmigos = 0; tirosCortados = 0;
     comecaTerra(0, []);
   };
 
@@ -70,7 +79,8 @@
     terra = i;
     camX = 0;
     bolas = []; parts = []; textos = []; aneis = []; coracoesChao = [];
-    nj = { x: 260, y: 0, vx: 0, vy: 0, dir: 1, noChao: true, saltos: 0, passo: 0, cd: 0, braco: 0, inv: 2, coracoes: MAXC, descansa: 0, anda: false };
+    nj = { x: 260, y: 0, vx: 0, vy: 0, dir: 1, noChao: true, saltos: 0, passo: 0, cd: 0, braco: 0, inv: 2, coracoes: MAXC, descansa: 0, anda: false,
+      golpe: null, combo: 0, comboT: 0 };
     ents = [];
     (levaEquipa || []).slice(0, MAX_EQUIPA).forEach(function (el, k) {
       const e = ninjaNovo('ninja', nj.x - 90 - k * 60, 'nosso');
@@ -90,7 +100,7 @@
     const hp = base + Math.floor((ronda - 1) / 2) * (tipo === 'ninja' ? 1 : 4) + (tipo === 'ninja' ? terra : 0);
     return { tipo: tipo, x: x, y: 0, vy: 0, vx: 0, dir: -1, equipa: equipa, hp: hp, max: hp, el: 'sombra',
       cd: rnd(1.4, 2.6), pisca: 0, passo: rnd(0, 6), braco: 0, festa: 0, noChao: true, quer: rnd(230, 430),
-      lado: Math.random() < 0.5 ? -1 : 1, mudaT: rnd(1, 3), fumo: 0 };
+      lado: Math.random() < 0.5 ? -1 : 1, mudaT: rnd(1, 3), fumo: 0, golpe: null };
   }
   function maus() { return ents.filter(function (e) { return e.equipa === 'mau'; }); }
   function equipa() { return ents.filter(function (e) { return e.equipa === 'nosso' && !e.vaiTreinar; }); }
@@ -169,6 +179,65 @@
     }
     G.banner('🌀 Poder gigante!', 1200);
     fala(['Poder gigante!', 'Todos juntos!', 'Poderes ninja!'][Math.floor(rnd(0, 3))]);
+  }
+
+  /* ---------- as duas espadas ----------
+     Com um mau perto (à frente, até ESPADA_ALC) o ⚡ dá um golpe com as duas katanas em vez da bola:
+     carregar seguido faz o combo (de cima para baixo, de baixo para cima e o grande, cruzado).
+     No ar é o golpe em roda, que apanha os que estão à volta. Tira mais energia do que a bola,
+     mas empurra o mau para trás (e eles fogem de quem está perto), por isso é preciso ir atrás dele. */
+  function aoAlcance(x, y, dir, alc, roda) {
+    return maus().filter(function (e) {
+      const b = caixa(e);
+      if (Math.abs(b.y - y) > b.ry + 60) return false;
+      if (roda) return Math.abs(b.x - x) < alc * 0.8 + b.rx;
+      const dx = (b.x - x) * dir;
+      return dx > -b.rx - 16 && dx < alc;
+    });
+  }
+  function maisPerto(x, lista) {
+    let m = null;
+    for (const e of lista) if (!m || Math.abs(e.x - x) < Math.abs(m.x - x)) m = e;
+    return m;
+  }
+  function acertaN(e, n) { for (let k = 0; k < n && e.equipa === 'mau'; k++) acerta(e); }
+  function espadada(alvos) {
+    const roda = !nj.noChao;
+    nj.combo = nj.comboT > 0 ? (nj.combo + 1) % 3 : 0;
+    const n = roda ? 0 : nj.combo;
+    nj.golpe = { t: 0, dur: roda ? 0.34 : (n === 2 ? 0.28 : 0.2), n: n, roda: roda };
+    nj.comboT = n === 2 ? 0 : 0.7;           // depois do golpe grande o combo começa outra vez
+    nj.cd = roda ? 0.55 : (n === 2 ? 0.85 : 0.56);
+    nj.braco = nj.golpe.dur;
+    golpes++; if (roda) golpesRoda++;
+    sfx('ninja');
+    if (!alvos.length) return;
+    golpesAcertam++;
+    if (roda) {
+      // em roda: um bocadinho a cada um que está à volta
+      for (const e of alvos) { const s = e.x > nj.x ? 1 : -1; acertaN(e, 1); e.vx = s * 320; }
+    } else {
+      // o mais perto leva o golpe todo (2, e 3 no golpe grande); no grande os outros ao lado levam 1
+      const m = maisPerto(nj.x, alvos);
+      acertaN(m, n === 2 ? 3 : 2); m.vx = nj.dir * (n === 2 ? 640 : 420);
+      if (n === 2) for (const e of alvos) if (e !== m) { acertaN(e, 1); e.vx = nj.dir * 420; }
+      G.shake = Math.max(G.shake || 0, n === 2 ? 0.25 : 0.12);
+    }
+    const b = caixa(maisPerto(nj.x, alvos));
+    faiscas(b.x, b.y - 6, n === 2 ? 12 : 7, '#ffd166');
+    faiscas(b.x, b.y - 6, 5, '#ff7b00');
+  }
+  // as espadas desfazem os tiros dos maus que estão mesmo à frente (ou à volta, no golpe em roda)
+  function cortaTiros(x, y, dir, roda) {
+    for (const s of bolas) {
+      if (s.nossa || s.morta) continue;
+      const dx = (s.x - x) * dir, dy = s.y - y;
+      const ok = roda ? (dx * dx + dy * dy < 95 * 95) : (dx > -10 && dx < 100 && Math.abs(dy) < 62);
+      if (!ok) continue;
+      s.morta = true; tirosCortados++;
+      faiscas(s.x, s.y, 6, '#ffffff'); faiscas(s.x, s.y, 4, '#ffd166');
+      sfx('escudo');
+    }
   }
 
   /* ---------- acertar: ficam da nossa equipa ---------- */
@@ -263,8 +332,19 @@
         nj.vy = nj.saltos ? -SALTO * 0.85 : -SALTO; nj.noChao = false; nj.saltos++; sfx('hop');
         if (nj.saltos === 2) faiscas(nj.x, nj.y - 10, 6, '#ffffff');
       }
-      if (I.isHeld('fire') && nj.cd <= 0) { njDispara(); nj.cd = 0.34; }
+      if (I.isHeld('fire') && nj.cd <= 0) {
+        // mau perto: golpe com as duas espadas; longe: a bola de fogo de sempre
+        const perto = aoAlcance(nj.x, nj.y - 55, nj.dir, ESPADA_ALC, !nj.noChao);
+        if (perto.length) espadada(perto);
+        else { njDispara(); nj.cd = 0.34; }
+      }
       if (I.justPressed('horn') && superCd <= 0) poderGigante();
+    }
+    nj.comboT = Math.max(0, nj.comboT - dt);
+    if (nj.golpe) {
+      nj.golpe.t += dt;
+      if (nj.golpe.t >= nj.golpe.dur || nj.descansa > 0) nj.golpe = null;
+      else if (nj.golpe.t < nj.golpe.dur * 0.6) cortaTiros(nj.x, nj.y - 55, nj.dir, nj.golpe.roda);
     }
     nj.vy += GRAV * dt; nj.y += nj.vy * dt;
     if (nj.y >= 0) { nj.y = 0; nj.vy = 0; nj.noChao = true; nj.saltos = 0; }
@@ -314,7 +394,8 @@
         }
         // disparam quando o ninja está perto (e a descansar ninguém lhe dispara)
         if (longe < 900 && nj.descansa <= 0 && Math.abs(e.x - camX - vw() / 2) < vw() * 0.6) {
-          e.cd -= dt;
+          // quem chega perto com as espadas arrisca: de perto os maus disparam mais depressa
+          e.cd -= dt * (longe < 240 ? 1.6 : 1);
           if (e.cd <= 0) {
             const v = 520 + terra * 30 + (ronda - 1) * 35;
             // apontam para onde o ninja vai estar (os maus são espertos)
@@ -346,9 +427,22 @@
         if (Math.abs(e.vx) > 20) e.dir = e.vx > 0 ? 1 : -1; else e.dir = nj.dir;
         if (e.noChao && nj.vy < -600 && Math.random() < dt * 8) { e.vy = -760; e.noChao = false; }
         e.cd -= dt;
+        if (e.golpe) { e.golpe.t += dt; if (e.golpe.t >= e.golpe.dur) e.golpe = null; }
         if (e.cd <= 0) {
           const alvo = alvoMaisPerto(b.x, b.y, vs, 800, 0);
-          if (alvo && Math.abs(b.x - camX - vw() / 2) < vw() * 0.7) {
+          const juntos = alvo ? vs.filter(function (m) { return m.equipa === 'mau' && Math.abs(m.x - e.x) < 135 && Math.abs(caixa(m).y - b.y) < 90; }) : [];
+          if (juntos.length) {
+            // os amigos também lutam com as duas espadas quando um mau está mesmo ao lado
+            const m = maisPerto(e.x, juntos);
+            e.dir = m.x > e.x ? 1 : -1;
+            e.golpe = { t: 0, dur: 0.22, n: Math.floor(rnd(0, 2)), roda: !e.noChao };
+            e.braco = 0.22;
+            acerta(m); m.vx = e.dir * 360;
+            faiscas(caixa(m).x, caixa(m).y - 6, 5, corEl(e.el).bola);
+            golpesAmigos++;
+            sfx('ninja');
+            e.cd = rnd(2.8, 4);
+          } else if (alvo && Math.abs(b.x - camX - vw() / 2) < vw() * 0.7) {
             e.dir = alvo.x > b.x ? 1 : -1;
             disparaBola(b.x + e.dir * 20, b.y - 10, alvo, 820, e.el, true, 0.05, 10);
             e.braco = 0.25;
@@ -395,6 +489,7 @@
 
   function terraConquistada() {
     conquistados++;
+    nj.golpe = null;
     sfx('tada'); G.addStars(5);
     if (T().chefe) {
       fase = 'festa'; faseT = 0;
@@ -577,12 +672,86 @@
       pernas: e.cor, ancas: e.escuro, pes: e.escuro, expr: mau ? 'mau' : 'feliz' };
     return defs[chave];
   }
-  // opts: { el, mau, t, passo, anda, braco, festa, noAr, sentado, tonto }
+  // uma katana: a origem é a guarda (na mão), o punho para trás e a lâmina prateada para a frente (x)
+  function katana(c, x, y, ang, el) {
+    const e = corEl(el), L = 30;
+    c.save(); c.translate(x, y); c.rotate(ang);
+    // o punho, da cor do elemento, com as voltas de fita
+    c.fillStyle = e.escuro; G.gfx.rr(c, -10, -1.7, 10, 3.4, 1.4); c.fill();
+    c.fillStyle = e.cor;
+    for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(-9 + k * 3, -1.7); c.lineTo(-7.6 + k * 3, 0); c.lineTo(-9 + k * 3, 1.7); c.lineTo(-10.4 + k * 3, 0); c.closePath(); c.fill(); }
+    c.fillStyle = e.escuro; c.beginPath(); c.arc(-10.4, 0, 1.6, 0, TAU); c.fill();
+    // a guarda dourada
+    c.fillStyle = '#ffd166'; c.beginPath(); c.ellipse(0, 0, 1.6, 3.8, 0, 0, TAU); c.fill();
+    c.strokeStyle = '#b07d00'; c.lineWidth = 0.6; c.stroke();
+    // a lâmina, um bocadinho curva como as katanas
+    c.fillStyle = '#dee2e6';
+    c.beginPath(); c.moveTo(1.4, -1.4); c.quadraticCurveTo(L * 0.55, -2.9, L, -3.2); c.lineTo(L - 5, 1); c.quadraticCurveTo(L * 0.5, 0.9, 1.4, 1.4); c.closePath(); c.fill();
+    c.strokeStyle = '#ffffff'; c.lineWidth = 0.9;
+    c.beginPath(); c.moveTo(2, 0.9); c.quadraticCurveTo(L * 0.5, 0.5, L - 4.6, 0.6); c.stroke();
+    c.strokeStyle = '#8d99ae'; c.lineWidth = 0.5;
+    c.beginPath(); c.moveTo(2, -1.3); c.quadraticCurveTo(L * 0.55, -2.7, L - 0.5, -3); c.stroke();
+    c.restore();
+  }
+  // os ângulos das duas espadas durante um golpe (0 = para a frente, positivo = para baixo)
+  const OMBRO_F = { x: 7, y: -47 }, OMBRO_T = { x: -5, y: -47 }, BRACO_L = 15;
+  function angEspadas(g) {
+    const p = clamp(g.t / g.dur, 0, 1), q = 1 - (1 - p) * (1 - p);
+    if (g.roda) { const a = -Math.PI / 2 + q * TAU * 1.25; return { f0: -Math.PI / 2, f: a, t: a + Math.PI, p: p }; }
+    if (g.n === 1) return { f0: 1.1, f: 1.1 - q * 2.8, t: 1.6 - q * 2.8, p: p };          // de baixo para cima
+    if (g.n === 2) return { f0: -1.7, f: -1.7 + q * 2.7, t: 1.0 - q * 2.7, p: p, grande: true };   // as duas cruzadas
+    return { f0: -2.0, f: -2.0 + q * 3.0, t: -2.5 + q * 3.0, p: p };                         // de cima para baixo
+  }
+  function maoDe(o, a) { return { x: o.x + Math.cos(a) * BRACO_L, y: o.y + Math.sin(a) * BRACO_L }; }
+  function rastoGolpe(c, A, el) {
+    const cor = el === 'fogo' ? '#ff7b00' : corEl(el).bola, luz = el === 'fogo' ? '#ffd166' : corEl(el).luz;
+    const r = BRACO_L + 26, a0 = A.f0, a1 = A.f, anti = a1 < a0;
+    c.save();
+    c.globalAlpha *= Math.max(0, 0.75 - A.p * 0.55);
+    c.lineCap = 'round';
+    c.strokeStyle = cor; c.lineWidth = A.grande ? 16 : 12;
+    c.beginPath(); c.arc(OMBRO_F.x, OMBRO_F.y, r, a0, a1, anti); c.stroke();
+    c.strokeStyle = luz; c.lineWidth = A.grande ? 6 : 4;
+    c.beginPath(); c.arc(OMBRO_F.x, OMBRO_F.y, r + 2, a0, a1, anti); c.stroke();
+    if (A.grande) {
+      const b0 = 1.0, b1 = A.t;
+      c.strokeStyle = cor; c.lineWidth = 12;
+      c.beginPath(); c.arc(OMBRO_T.x, OMBRO_T.y, r, b0, b1, b1 < b0); c.stroke();
+    }
+    c.restore();
+  }
+  // opts.espadas: { golpe } — sem golpe ficam às costas, cruzadas; na festa ficam no ar
+  function espadasAtras(c, opts) {
+    const s = opts.espadas;
+    if (!s) return;
+    if (opts.festa) { katana(c, OMBRO_T.x - 3, OMBRO_T.y - 14, -1.75, opts.el); return; }
+    if (!s.golpe) {
+      katana(c, -8, -52, Math.PI / 2 - 0.5, opts.el);
+      katana(c, 6, -52, Math.PI / 2 + 0.5, opts.el);
+      return;
+    }
+    const A = angEspadas(s.golpe), m = maoDe(OMBRO_T, A.t);
+    katana(c, m.x, m.y, A.t, opts.el);
+  }
+  function espadasFrente(c, opts) {
+    const s = opts.espadas;
+    if (!s) return;
+    if (opts.festa) { katana(c, OMBRO_F.x + 3, OMBRO_F.y - 14, -1.35, opts.el); return; }
+    if (!s.golpe) return;
+    const A = angEspadas(s.golpe), m = maoDe(OMBRO_F, A.f);
+    rastoGolpe(c, A, opts.el);
+    katana(c, m.x, m.y, A.f, opts.el);
+    c.fillStyle = corEl(opts.el).escuro; c.beginPath(); c.arc(m.x, m.y, 3.2, 0, TAU); c.fill();   // a mão a agarrar
+  }
+
+  // opts: { el, mau, t, passo, anda, braco, festa, noAr, sentado, tonto, espadas }
   function ninja(c, opts) {
     const B = G.scenes.marvel && G.scenes.marvel.api && G.scenes.marvel.api.boneco;
     const e = corEl(opts.el);
     const mau = !!opts.mau;
-    const braco = opts.festa ? 0 : (opts.braco > 0 ? 1 : 0);
+    const comEspada = !!(opts.espadas && opts.espadas.golpe);
+    const braco = opts.festa ? 0 : (opts.braco > 0 || comEspada ? 1 : 0);
+    espadasAtras(c, opts);
     // as pontas do nó da máscara, por trás da cabeça
     const ond = Math.sin(opts.t * 9 + (opts.passo || 0)) * 3 + (opts.anda ? 3 : 0);
     c.fillStyle = mau ? '#7b2cbf' : '#f8f9fa';
@@ -618,11 +787,12 @@
     c.fillStyle = mau ? '#14141f' : '#ffffff';
     c.beginPath(); c.arc(0, -42, 1.5, 0, TAU); c.fill();
     // a mão a brilhar com o poder quando dispara
-    if (braco > 0) {
+    if (braco > 0 && !comEspada) {
       const ang = -0.2 - 1.35, hx = 9.2 - Math.sin(ang) * 18.5, hy = -47 + Math.cos(ang) * 18.5;
       c.fillStyle = mau ? 'rgba(199,125,255,.75)' : e.luz;
       c.globalAlpha *= 0.8; c.beginPath(); c.arc(hx, hy, 7, 0, TAU); c.fill(); c.globalAlpha /= 0.8;
     }
+    espadasFrente(c, opts);
   }
 
   function desenhaNj(c, t) {
@@ -632,12 +802,12 @@
     if (nj.dir < 0) c.scale(-1, 1);
     c.scale(1.4, 1.4);
     if (nj.descansa > 0) {
-      ninja(c, { el: 'fogo', t: t, sentado: true, tonto: false, braco: 0 });
+      ninja(c, { el: 'fogo', t: t, sentado: true, tonto: false, braco: 0, espadas: {} });
       c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#000';
       c.fillText('💤', 14, -84 - (t * 20) % 20);
     } else {
       if (nj.saltos === 2 && !nj.noChao) c.rotate((nj.vy + SALTO) / SALTO * 3);
-      ninja(c, { el: 'fogo', t: t, passo: nj.passo, anda: nj.anda, braco: nj.braco, noAr: !nj.noChao });
+      ninja(c, { el: 'fogo', t: t, passo: nj.passo, anda: nj.anda, braco: nj.braco, noAr: !nj.noChao, espadas: { golpe: nj.golpe } });
     }
     c.restore();
     const y = nj.y - 140 + Math.sin(t * 6) * 4;
@@ -655,7 +825,7 @@
     if (e.dir < 0) c.scale(-1, 1);
     c.scale(k, k);
     ninja(c, { el: e.el, mau: e.equipa === 'mau', t: t, passo: e.passo, anda: Math.abs(e.vx) > 30 && e.noChao, braco: e.braco,
-      festa: e.festa > 0 || e.vaiTreinar, noAr: !e.noChao });
+      festa: e.festa > 0 || e.vaiTreinar, noAr: !e.noChao, espadas: e.equipa === 'nosso' ? { golpe: e.golpe } : null });
     if (e.tipo !== 'ninja') {      // os mestres têm um chapéu de palha / o chefe uns cornos
       if (e.tipo === 'chefe') {
         c.fillStyle = e.equipa === 'mau' ? '#c77dff' : '#ffd166';
@@ -709,7 +879,7 @@
   function desenhaFesta(c, W, H, t) {
     c.save(); c.translate(W / 2, H * 0.28 + Math.sin(t * 3) * 8); c.scale(2.6, 2.6);
     c.translate(0, 40);
-    ninja(c, { el: 'fogo', t: t, festa: true, braco: 0 });
+    ninja(c, { el: 'fogo', t: t, festa: true, braco: 0, espadas: {} });
     c.restore();
     G.gfx.label(c, 'GANHASTE!', W / 2, H * 0.28 + 80, 44, '#e63946', 'center');
   }
@@ -779,7 +949,9 @@
 
   S.debug = function () {
     return { terra: T().id, fase: fase, ronda: ronda, onda: onda, ondas: ondas.length, x: Math.round(nj.x), coracoes: nj.coracoes, descansa: nj.descansa > 0,
-      maus: maus().length, equipa: equipa().length, bolas: bolas.length, conquistados: conquistados, super: +superCd.toFixed(1) };
+      maus: maus().length, equipa: equipa().length, bolas: bolas.length, conquistados: conquistados, super: +superCd.toFixed(1),
+      golpes: golpes, golpesAcertam: golpesAcertam, golpesRoda: golpesRoda, golpesAmigos: golpesAmigos, tirosCortados: tirosCortados,
+      combo: nj.golpe ? nj.golpe.n + 1 : 0 };
   };
   S.api = {
     vaiPara: function (i) { comecaTerra(i, equipa().map(function (e) { return e.el; })); },

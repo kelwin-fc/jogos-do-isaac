@@ -346,6 +346,8 @@ body.scene-venom #btnHorn {
   background: rgba(40, 40, 60, 0.6);
 }
 body.scene-venom.vn-super-espera #btnHorn { opacity: 0.4; }
+/* a tampa do esgoto 🕳️ (btnDoor): só aparece com o Venom em cima de uma tampa da rua, ou ao pé da escada no esgoto */
+body.scene-venom.vn-tampa #btnDoor { display: block; }
 body.scene-venom.vn-esconde .ctl,
 body.scene-venom.vn-festa .ctl { display: none !important; }
 #btnPlayVenom { background: linear-gradient(#3a3a4a, #0b0b12); }
@@ -388,6 +390,19 @@ body.scene-cacadores.cc-mira #btnDoor {
 body.scene-cacadores.cc-apito-espera #btnHorn,
 body.scene-cacadores.cc-recarga #btnFire { opacity: 0.4; }
 body.scene-cacadores.cc-descansa .ctl { display: none !important; }
+/* 🌊 a água (btnChama, por cima do ▶; ao alto por cima do 📣): só aparece em cima da ponte de um lago ou lá dentro */
+body.scene-cacadores.cc-agua #btnChama {
+  display: block;
+  left: calc(122px + env(safe-area-inset-left));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(76, 201, 240, 0.65);
+}
+@media (max-width: 560px) {
+  body.scene-cacadores.cc-agua #btnChama {
+    left: calc(18px + env(safe-area-inset-left));
+    bottom: calc(232px + env(safe-area-inset-bottom));
+  }
+}
 /* AS HISTÓRIAS: ◀ ▶ mudam de página e 🔊 (btnFire) lê outra vez */
 body.scene-historias #btnLeft,
 body.scene-historias #btnRight,
@@ -885,3 +900,19 @@ body.menu-mosaico .play .nm { letter-spacing: 0.02em; }
   }
 }
 body.splash-on #banner { display: none; }
+
+/* 🦶 DESLIZAR no chão (pedido do Isaac, 2026-11-29): em todos os jogos da Marvel, por cima do ▶
+   (no Marvel em Lego o lugar é do 🙋, por isso sobe uma fila) */
+#btnDesliza {
+  left: calc(122px + env(safe-area-inset-left));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(255, 140, 66, 0.55);
+}
+body.scene-marvel #btnDesliza,
+body.scene-casamarvel #btnDesliza,
+body.scene-corridamarvel #btnDesliza,
+body.scene-venom #btnDesliza { display: block; }
+body.scene-marvel #btnDesliza { bottom: calc(232px + env(safe-area-inset-bottom)); }
+body.scene-marvel.marvel-dentro #btnDesliza,
+body.scene-corridamarvel.cm-dentro #btnDesliza,
+body.scene-corridamarvel.cm-carro #btnDesliza { display: none; }

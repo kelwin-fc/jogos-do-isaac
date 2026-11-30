@@ -46,6 +46,7 @@
   /* ---------- afinação: os números da dificuldade estão todos aqui ---------- */
   const DIF = {
     VEL: 290, VEL_MIRA: 0.45, SALTO: 880, GRAV: 2300, ESC: 1.3,          // o caçador
+    LAGO: 1700, LAGO_L: 180, AGUA_VEL: 0.5, AGUA_FUNDO: 38,              // os lagos com ponte (🌊 entra na água)
     TIRO_V: 900, TIRO_G: 480, BALAS: 3, RECARGA: 1.15, CD: 0.3,          // a espingarda
     DESVIO: 0.05,                                                         // desvio (rad) ao disparar com um toque
     MIRA_MIN: -0.2, MIRA_MAX: 1.15, MIRA_VEL: 2.6,                        // a mira que sobe e desce sozinha
@@ -136,7 +137,7 @@
   }
   function limpaClasses() {
     classes = {};
-    if (typeof document !== 'undefined' && document.body) document.body.classList.remove('cc-recarga', 'cc-apito-espera', 'cc-descansa', 'cc-mira');
+    if (typeof document !== 'undefined' && document.body) document.body.classList.remove('cc-recarga', 'cc-apito-espera', 'cc-descansa', 'cc-mira', 'cc-agua');
   }
 
   /* ---------- os animais de Lego: cada um é uma lista de tijolos (virado para a direita, pés em y=0) ----------
@@ -296,6 +297,8 @@
     // o botão da mira telescópica (o main.js põe 🚪 no btnDoor antes de entrarmos)
     const bd = typeof document !== 'undefined' && document.getElementById && document.getElementById('btnDoor');
     if (bd) bd.textContent = '🔭';
+    const bc = typeof document !== 'undefined' && document.getElementById && document.getElementById('btnChama');
+    if (bc) bc.textContent = '🌊';   // entrar e sair da água (nos lagos com ponte)
     stats = { tiros: 0, acertos: 0, toques: 0, descansos: 0, apitos: 0, apanhados: 0, bossAcertos: 0, porZona: [], quem: {} };
     tempos = [];
     comecaZona(0);
@@ -312,7 +315,7 @@
     cac = { x: 0, y: 0, vx: 0, vy: 0, dir: 1, noChao: true, passo: 0, anda: false, meios: meios || DIF.MEIOS, invul: 1.5,
       desmonta: 0, partes: null, empurra: 0, mira: 0.05, aMira: false, miraFase: 0, rolhas: DIF.BALAS, recarga: 0, cd: 0,
       apitoCd: 0, descansa: 0, cabanaX: 0, coice: 0, semRolhasT: 0,
-      lente: false, mx: 0, my: 0, lenteT: 0, lenteCoice: 0, alvoM: null, arrasto: null, agacha: 0 };
+      lente: false, mx: 0, my: 0, lenteT: 0, lenteCoice: 0, alvoM: null, arrasto: null, agacha: 0, agua: null };
     camX = cac.x + vw() * 0.15;
     spawnT = 0.5;
     for (let i = 0; i < 3; i++) nasce(true);
@@ -330,8 +333,57 @@
   const ARB = 460;
   function arbusto(i) {
     if (h01(i * 7.31 + zona * 101.7) > 0.55) return null;
-    return { i: i, x: i * ARB + 60 + h01(i * 3.17 + zona * 13.3) * 340, r: 38 + h01(i * 1.7 + zona) * 18 };
+    const x = i * ARB + 60 + h01(i * 3.17 + zona * 13.3) * 340;
+    if (lagoEm(x - 60) || lagoEm(x + 60)) return null;
+    return { i: i, x: x, r: 38 + h01(i * 1.7 + zona) * 18 };
   }
+  /* ---------- os lagos com ponte de Lego: com 🌊 o caçador salta para a água (pedido do Isaac, 2026-11-30) ---------- */
+  function lago(i) {
+    if (i === 0) return null;
+    const cx = i * DIF.LAGO + 500 + h01(i * 4.7 + zona * 31.1) * 500;
+    return { i: i, x0: cx - DIF.LAGO_L, x1: cx + DIF.LAGO_L, cx: cx };
+  }
+  function lagoEm(x) {
+    const i = Math.round((x - 750) / DIF.LAGO);
+    for (let k = i - 1; k <= i + 1; k++) { const l = lago(k); if (l && x > l.x0 + 20 && x < l.x1 - 20) return l; }
+    return null;
+  }
+  function entraAgua() {
+    const h = cac, l = lagoEm(h.x);
+    if (!l || h.agua || !h.noChao || h.lente || h.desmonta > 0 || h.descansa > 0) return;
+    h.agua = l; h.aMira = false; h.vy = 0;
+    sfx('splash');
+    for (let i = 0; i < 14; i++) parts.push({ x: h.x + rnd(-30, 30), y: 0, vx: rnd(-160, 160), vy: rnd(-420, -150), g: 1200, r: rnd(5, 9), t: 0, life: 0.8, cor: Z().neve ? '#caf0f8' : '#4cc9f0' });
+    texto(Z().neve ? 'Brrr! Que fria! 🥶' : 'Splash! Que fresquinha! 💦', h.x, -130, '#ffffff');
+    diz(Z().neve ? 'Brrr! A água está gelada! Mas aqui ninguém nos apanha!' : 'Splash! Estamos na água! Aqui os animais não nos conseguem atacar.', true);
+  }
+  function saiAgua() {
+    const h = cac;
+    if (!h.agua) return;
+    h.agua = null; h.vy = -DIF.SALTO * 0.85; h.noChao = false;
+    sfx('hop'); sfx('splash');
+    for (let i = 0; i < 8; i++) parts.push({ x: h.x + rnd(-20, 20), y: 0, vx: rnd(-120, 120), vy: rnd(-360, -120), g: 1200, r: rnd(4, 8), t: 0, life: 0.7, cor: '#4cc9f0' });
+  }
+  function desenhaLago(c, l, t, frente) {
+    const x0 = sx(l.x0), x1 = sx(l.x1), F = DIF.AGUA_FUNDO + 30, gelo = Z().neve;
+    if (!frente) {
+      // o buraco na placa de Lego, cheio de água
+      c.fillStyle = '#6b4f2a'; c.fillRect(x0 - 8, 0, x1 - x0 + 16, F + 10);
+      c.fillStyle = gelo ? '#90e0ef' : '#2a9df4'; c.fillRect(x0, 2, x1 - x0, F);
+      c.fillStyle = 'rgba(255,255,255,.55)';
+      for (let i = 0; i < 6; i++) { const x = x0 + ((i * 61 + t * 26) % (x1 - x0 - 30)); c.fillRect(x, 10 + (i % 3) * 12, 22, 3); }
+      // a ponte de tijolos castanhos, com postes
+      tijolo(c, x0 - 14, -10, x1 - x0 + 28, 12, '#a0522d', true);
+      for (let x = x0 + 30; x < x1 - 10; x += 90) tijolo(c, x - 5, 2, 10, F - 4, '#7f5539', false);
+    } else {
+      // a água da frente, por cima das pernas de quem está lá dentro
+      c.fillStyle = gelo ? 'rgba(144,224,239,.78)' : 'rgba(42,157,244,.72)'; c.fillRect(x0, 12, x1 - x0, F - 10);
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 3; c.beginPath();
+      for (let x = x0; x < x1; x += 24) { const y = 12 + Math.sin(t * 4 + x * 0.1) * 2.5; c.moveTo(x, y); c.lineTo(x + 14, y); }
+      c.stroke();
+    }
+  }
+
   function arbustoPara(x, dir, maxd) {
     const i0 = Math.floor(x / ARB);
     let melhor = null, md = 1e9;
@@ -399,7 +451,7 @@
     const baixo = I.justPressed('down');
     const sai = baixo && cac.lente && cac.my >= limitesLente().y1 - 1;
     const inp = { ax: I.axis().x, salta: I.justPressed('jump'), fogo: I.isHeld('fire'),
-      apito: I.justPressed('horn'), tap: I.tap ? paraMundo(I.tap.x, I.tap.y) : null, olha: 0,
+      apito: I.justPressed('horn'), agua: I.justPressed('chama'), tap: I.tap ? paraMundo(I.tap.x, I.tap.y) : null, olha: 0,
       mira: I.justPressed('door') || tecla || (baixo && !cac.lente) || sai };
     if (cac.lente) {
       // na mira: as setas mexem a mira (sem o arrasto do joystick, que vai à parte), o toque aponta
@@ -448,6 +500,7 @@
     classe('cc-recarga', cac.rolhas <= 0);
     classe('cc-apito-espera', cac.apitoCd > 0);
     classe('cc-descansa', cac.descansa > 0 || fase === 'festa' || fase === 'fim');
+    classe('cc-agua', !cac.lente && (!!cac.agua || (cac.noChao && cac.desmonta <= 0 && !!lagoEm(cac.x))));
   };
 
   /* ---------- o caçador ---------- */
@@ -469,7 +522,7 @@
     if (h.lente) h.lenteT = Math.min(1, h.lenteT + dt * 5);
     if (h.descansa > 0) {
       h.descansa -= dt;
-      h.vx = 0; h.aMira = false; saiLente();
+      h.vx = 0; h.aMira = false; saiLente(); h.agua = null;
       if (h.descansa <= 0) {
         h.descansa = 0; h.meios = DIF.MEIOS; h.invul = 3; h.rolhas = DIF.BALAS;
         sfx('heart'); texto('Já descansei!', h.x, -130, '#ffe066');
@@ -494,13 +547,20 @@
     if (inp.mira) { if (h.lente) saiLente(); else entraLente(); }
     if (h.lente) { atualizaLente(dt, inp); fogoAntes = !!inp.fogo; return; }
 
-    // andar (com a mira na mão anda-se devagar)
+    // 🌊 a água: entra (num lago, em cima da ponte) e sai (🌊 outra vez, ou ⬆)
+    if (inp.agua) { if (h.agua) saiAgua(); else entraAgua(); }
+    else if (h.agua && inp.salta) { saiAgua(); inp.salta = false; }
+    // andar (com a mira na mão anda-se devagar; na água ainda mais devagar)
     const ax = clamp(inp.ax || 0, -1, 1);
-    const v = DIF.VEL * (h.aMira ? DIF.VEL_MIRA : 1);
+    const v = DIF.VEL * (h.aMira ? DIF.VEL_MIRA : 1) * (h.agua ? DIF.AGUA_VEL : 1);
     h.vx = ax * v;
     if (Math.abs(ax) > 0.15) h.dir = ax > 0 ? 1 : -1;
     else if (inp.olha) h.dir = inp.olha;
     h.x += h.vx * dt;
+    if (h.agua) {
+      h.x = clamp(h.x, h.agua.x0 + 28, h.agua.x1 - 28);
+      if (Math.random() < dt * (Math.abs(h.vx) > 20 ? 9 : 2)) parts.push({ x: h.x + rnd(-24, 24), y: 10, vx: rnd(-30, 30), vy: rnd(-90, -40), r: rnd(3, 6), t: 0, life: 0.6, cor: 'rgba(255,255,255,.8)' });
+    }
     h.anda = Math.abs(h.vx) > 20 && h.noChao;
     if (h.anda) h.passo += dt * Math.abs(h.vx) / 26;
     if (inp.salta && h.noChao) { h.vy = -DIF.SALTO; h.noChao = false; sfx('hop'); }
@@ -697,6 +757,8 @@
   /* ---------- ai, apanharam o caçador: desmonta-se e volta a montar ---------- */
   function atingido(origemX, quem) {
     const h = cac;
+    // na água nenhum animal consegue atacar: nem os ursos, nem as bolas e as ondas do grande (pedido do Isaac, 2026-11-30)
+    if (h.agua) return false;
     if (h.invul > 0 || h.desmonta > 0 || h.descansa > 0 || fase !== 'jogo' && fase !== 'boss') return false;
     h.meios = Math.max(0, h.meios - 1);
     h.desmonta = DIF.DESMONTA; h.invul = DIF.DESMONTA + DIF.INVUL; h.aMira = false; saiLente();
@@ -873,7 +935,7 @@
       // tocar no caçador: só os que carregam (e o grande) desmontam o caçador
       if (an.estado === 'carga' || an.estado === 'salta' || an.boss) {
         const cx = caixa(an);
-        if (h.x + 13 > cx.x0 && h.x - 13 < cx.x1 && h.y - 88 < cx.y1 && h.y > cx.y0 + 6) atingido(an.x, an.boss ? 'grande' : an.tipo);
+        if (!h.agua && h.x + 13 > cx.x0 && h.x - 13 < cx.x1 && h.y - 88 < cx.y1 && h.y > cx.y0 + 6) atingido(an.x, an.boss ? 'grande' : an.tipo);
       }
     }
     // os que ficaram muito longe vão-se embora (nascem outros)
@@ -1305,11 +1367,17 @@
     c.save(); c.translate(0, cy);
     // arbustos
     const i0 = Math.floor((camX - W / 2 - 100) / ARB), i1 = Math.floor((camX + W / 2 + 100) / ARB);
+    const l0 = Math.round((camX - W / 2 - 750) / DIF.LAGO) - 1, l1 = Math.round((camX + W / 2 - 750) / DIF.LAGO) + 1, lagos = [];
+    for (let i = l0; i <= l1; i++) { const l = lago(i); if (l && sx(l.x1) > -40 && sx(l.x0) < W + 40) { lagos.push(l); desenhaLago(c, l, t, false); } }
     for (let i = i0; i <= i1; i++) { const a = arbusto(i); if (a) desenhaArbusto(c, a, t); }
     if (cac.descansa > 0) cabana(c, sx(cac.cabanaX), t);
     for (const o of ondas) desenhaOnda(c, o, t);
     for (const an of animais) desenhaAnimal(c, an, t);
-    if (cac.descansa <= 0 && fase !== 'fim') desenhaCacador(c, t);
+    if (cac.descansa <= 0 && fase !== 'fim') {
+      if (cac.agua) { c.save(); c.translate(0, DIF.AGUA_FUNDO); desenhaCacador(c, t); c.restore(); }
+      else desenhaCacador(c, t);
+    }
+    for (const l of lagos) desenhaLago(c, l, t, true);
     for (const p of pecas) {
       c.save(); c.translate(sx(p.x), p.y); c.rotate(p.r);
       tijolo(c, -p.w / 2, -p.h / 2, p.w, p.h, p.c, p.w >= 9 && p.h >= 6);
@@ -1712,7 +1780,7 @@
     for (const it of Z().lista) lista[it[0]] = (apanhou[it[0]] || 0) + '/' + it[1];
     return { zona: zona, nomeZona: Z().nome, ronda: ronda, fase: fase, lista: lista,
       boss: boss ? { tipo: boss.tipo, vida: boss.vida, vidaMax: boss.vidaMax, estado: boss.estado } : null,
-      meios: cac.meios, desmontado: cac.desmonta > 0, aDescansar: cac.descansa > 0, rolhas: cac.rolhas, aMira: cac.aMira,
+      meios: cac.meios, naAgua: !!cac.agua, lago: !!lagoEm(cac.x), desmontado: cac.desmonta > 0, aDescansar: cac.descansa > 0, rolhas: cac.rolhas, aMira: cac.aMira,
       anguloMira: +cac.mira.toFixed(2),
       mira: { on: !!cac.lente, x: Math.round(cac.mx), y: Math.round(cac.my), dist: Math.round((cac.mx - cac.x) * cac.dir),
         zoom: DIF.LENTE_ZOOM, agachado: +cac.agacha.toFixed(2), tiros: stats.lente || 0 }, apitoCd: +cac.apitoCd.toFixed(1), x: Math.round(cac.x), y: Math.round(cac.y),
@@ -1732,6 +1800,7 @@
     completa: function () { for (const it of Z().lista) apanhou[it[0]] = it[1]; if (fase === 'jogo') chamaBoss(); },
     boss: function () { if (fase === 'jogo') { for (const it of Z().lista) apanhou[it[0]] = it[1]; chamaBoss(); } return animais.find(function (a) { return a.boss; }); },
     poe: function (tipo, dist) { return novoAnimal(tipo, cac.x + cac.dir * (dist || 400), tipo === 'pato' ? -220 : 0, -cac.dir); },
+    agua: function () { if (cac.agua) saiAgua(); else { const l = lagoEm(cac.x) || lago(1); if (!lagoEm(cac.x)) cac.x = l.cx; cac.y = 0; cac.noChao = true; entraAgua(); } return !!cac.agua; },
     coracoes: function (m) { if (m !== undefined) cac.meios = m; return cac.meios; },
     // a mira telescópica: mira(true) entra, mira(false) sai, mira() troca; mira(true, x, y) aponta para (x, y) no mundo
     mira: function (on, x, y) {

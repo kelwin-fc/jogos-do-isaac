@@ -650,6 +650,15 @@
       pele: '#f2c6a0', tronco: '#4a1a6b', bracos: '#2b2b2b', maos: '#2b2b2b', pernas: '#2b2b2b', ancas: '#4a1a6b', pes: '#1b1b1b' }
   ];
   const ARCO_PEGA = 0.12, ARCO_PUXA = 0.3, SETA_V = 1100;   // tirar a seta, puxar a corda (s) e a velocidade da seta
+  // DESLIZAR no chão, como um carrinho no futebol (pedido do Isaac, 2026-11-29: "em todos os jogos da
+  // Marvel dá para deslizar"). Vai rente ao chão: os tiros passam por cima e quem leva com ele cai
+  const DESLIZA_V = 2.3;               // velocidade do deslize, em vezes a velocidade a andar do herói
+  const DESLIZA_T = 0.55;              // quanto dura (s); vai travando até ao fim
+  const DESLIZA_CD = 0.7;              // tempo até se poder deslizar outra vez (s)
+  const DESLIZA_FILA = 0.35;           // carregar no ar: desliza mal toque no chão, se aterrar até lá (s)
+  const DESLIZA_TOMBO = 1.4;           // quanto tempo o mau fica caído, tonto, a ver estrelas (s)
+  const DESLIZA_ALTO = 0.32;           // a deslizar, o herói só tem esta parte da altura (os tiros passam por cima)
+  const DESLIZA_INCL = 1.15, DESLIZA_PERNA = -0.4;   // deitado para trás (rad) e a perna esticada em frente
   const VILOES = [
     { id: 'loki', nome: 'Loki', tiro: 'magia', cor: '#52b788', expr: 'mau', capa: '#2e7d32',
       tronco: '#1b5e20', bracos: '#1b5e20', maos: '#111', pernas: '#111', ancas: '#111' },
@@ -752,6 +761,7 @@
   let dentro;                          // dentro do restaurante (o mundo lá fora fica parado)
   let equipa, chamada, campo, campoCd, campoEspera;
   let arranhoes;                       // as marcas roxas das garras da Pantera Negra
+  let poeira;                          // as nuvenzinhas de pó que o deslize levanta
 
   /* as medalhas ficam guardadas: ganhar com os cinco heróis é para sempre */
   function carregaMedalhas() {
@@ -816,7 +826,8 @@
     hi = 0; ronda = 1; contaPinos = 0; tempo = 0;
     heroi = {
       x: PRISAO_X - 380, y: 0, vx: 0, vy: 0, dir: 1, noChao: true, saltos: 0, cd: 0, fase: 0, braco: 0,
-      carrega: null, desmonta: null, invul: 1, jato: 0, trocaT: 0, conduz: false
+      carrega: null, desmonta: null, invul: 1, jato: 0, trocaT: 0, conduz: false,
+      desliza: null, deslizaCd: 0, deslizaFila: 0
     };
     // o carro de corrida está estacionado logo ali, ao pé de onde se começa
     corrida = { x: heroi.x - 240, y: 0, vx: 0, vy: 0, dir: 1, noChao: true, roda: 0, fogo: 0, bate: 0 };
@@ -825,7 +836,7 @@
     const bp = document.getElementById('btnDoor'); if (bp) bp.textContent = '🚪';
     equipa = null; chamada = null; campo = null; campoCd = 0; campoEspera = false;
     document.body.classList.remove('marvel-campo-espera');
-    tiros = []; tirosMaus = []; carros = []; fx = []; raios = []; ondas = []; banners = []; arranhoes = [];
+    tiros = []; tirosMaus = []; carros = []; fx = []; raios = []; ondas = []; banners = []; arranhoes = []; poeira = [];
     transito = []; baloes = []; comidas = []; coracoes = [];
     ladroes = []; civis = []; avisoLadrao = 0;
     vidas = MAX_VIDAS; descanso = null;
@@ -1839,6 +1850,12 @@
       l.fase += Math.abs(l.vx) * dt * 0.05;
       const longe = Math.abs(l.x - h.x) > vw + 1700;
       if (longe && (l.estado === 'bom' || l.estado === 'anda')) { ladroes.splice(i, 1); continue; }
+      if (l.tombo > 0 && l.estado !== 'apanhado' && l.estado !== 'bom') {   // caiu com o deslize
+        l.tombo -= dt;
+        l.vx *= Math.max(0, 1 - dt * 5);
+        l.x = clamp(l.x + l.vx * dt, 40, MUNDO - 40);
+        continue;
+      }
 
       if (l.estado === 'apanhado') {
         l.vx = 0;
@@ -2108,20 +2125,80 @@
     return null;
   }
 
+  /* ---------- deslizar no chão (o carrinho do futebol, mas não é futebol) ---------- */
+  function podeDeslizar() {
+    const h = heroi;
+    return !dentro && !descanso && !h.conduz && !h.balanco && !h.desmonta && !h.carrega && !h.desliza && h.deslizaCd <= 0 && h.noChao;
+  }
+  function comecaDesliza() {
+    const h = heroi, d = defHeroi();
+    if (!podeDeslizar()) return false;
+    h.desliza = { t: 0, dir: h.dir, v: d.vel * DESLIZA_V, acertou: [], po: 0 };
+    h.deslizaFila = 0; h.impulso = 0; h.puxar = null; h.jato = 0;
+    h.vx = h.dir * h.desliza.v;
+    sfx('whoosh');
+    for (let k = 0; k < 4; k++) poeira.push({ x: h.x - h.dir * rnd(0, 30), y: h.y - rnd(2, 10), vx: -h.dir * rnd(30, 110), t: 0, vida: rnd(0.4, 0.7), r: rnd(8, 14) });
+    return true;
+  }
+  function acabaDesliza() {
+    const h = heroi;
+    if (!h.desliza) return;
+    h.desliza = null;
+    h.deslizaCd = DESLIZA_CD;
+  }
+  // quem está com os pés no chão à frente dos pés do herói tropeça e cai: fica tonto um bocadinho
+  // (e leva um toque, como um tiro). Os que voam passam por cima; o carro de um mau só leva o toque
+  function deslizaAcerta() {
+    const h = heroi, sl = h.desliza;
+    const pe = h.x + sl.dir * 20 * (defHeroi().grande || 1);
+    for (const v of inimigos()) {
+      if (!atacavel(v) || sl.acertou.indexOf(v) >= 0) continue;
+      const k = v.veiculo ? (v.veiculo.def.grande || 1) : (v.def.grande || 1);
+      const larg = v.veiculo ? 84 * k : 22 * k + 18;
+      if (Math.abs(v.x - pe) > larg || Math.abs(v.y - h.y) > 36) continue;
+      sl.acertou.push(v);
+      if (v.veiculo) { acerta(v, sl.dir); continue; }
+      acerta(v, sl.dir);
+      if (atacavel(v)) {               // ainda não foi apanhado: cai de pernas para o ar
+        v.tombo = DESLIZA_TOMBO; v.tomboDir = sl.dir; v.vx = sl.dir * 240;
+        sfx('boing');
+        faisca(v.x, v.y - 20, '#ffd166', 5, 160);
+      }
+    }
+  }
+  function updateDesliza(dt) {
+    const h = heroi, sl = h.desliza;
+    sl.t += dt;
+    const k = Math.min(1, sl.t / DESLIZA_T);
+    h.vx = sl.dir * sl.v * (1 - 0.7 * k);            // vai travando
+    h.dir = sl.dir;
+    sl.po -= dt;
+    if (sl.po <= 0) {                                 // pó a sair por trás
+      sl.po = 0.045;
+      poeira.push({ x: h.x - sl.dir * rnd(4, 22), y: h.y - rnd(2, 8), vx: -sl.dir * rnd(20, 90), t: 0, vida: rnd(0.35, 0.6), r: rnd(6, 11) });
+    }
+    if (k >= 1) acabaDesliza();
+  }
+
   function andaAPe(dt) {
     const h = heroi, d = defHeroi(), I = G.input;
     let mv = 0;
     if (I.isHeld('left')) mv -= 1;
     if (I.isHeld('right')) mv += 1;
     const vel = d.vel * (h.carrega ? 0.88 : 1);
+    // 🦶 deslizar: no chão começa já; no ar fica à espera de aterrar (um mergulho para o chão)
+    if (I.justPressed('desliza') && !h.desliza) { if (h.noChao) comecaDesliza(); else h.deslizaFila = DESLIZA_FILA; }
+    if (h.deslizaFila > 0) { h.deslizaFila -= dt; if (h.noChao) comecaDesliza(); }
+    // a deslizar não se vira nem se trava: vai até ao fim
+    if (h.desliza) updateDesliza(dt);
     // a meio de um salto da teia ou das garras não se trava: vai até ao fim
-    if (h.impulso > 0) h.impulso -= dt;
+    else if (h.impulso > 0) h.impulso -= dt;
     else {
       h.vx += (mv * vel - h.vx) * Math.min(1, dt * (h.noChao ? 14 : 7));
       if (mv) h.dir = mv;
     }
     if (I.justPressed('up') || I.justPressed('jump')) {
-      if (h.noChao) { h.vy = -d.salto; h.noChao = false; h.saltos = 1; h.carroApoio = null; sfx('hop'); }
+      if (h.noChao) { acabaDesliza(); h.vy = -d.salto; h.noChao = false; h.saltos = 1; h.carroApoio = null; sfx('hop'); }
       else if (h.saltos < 2) { h.vy = -d.salto * 0.85; h.saltos = 2; sfx('hop'); faisca(h.x, h.y, '#fff', 5, 140); }
     }
     // o Homem de Ferro VOA: segurar o ⬆ no ar liga os jatos
@@ -2155,12 +2232,17 @@
       h.saltos = 0;
       if (h.pisao) { h.pisao = false; smash(); }
     }
+    if (h.desliza) {
+      if (!h.noChao) acabaDesliza();                  // saiu da ponta de uma plataforma
+      else deslizaAcerta();
+    }
     h.fase += Math.abs(h.vx) * dt * 0.045;
   }
 
   function updateHeroi(dt) {
     const h = heroi, d = defHeroi(), I = G.input;
     if (descanso) {                    // a dormir na nossa cama até os corações voltarem
+      h.desliza = null; h.deslizaFila = 0;
       descanso.t += dt;
       if (descanso.t > 2.5 && !descanso.cheio) {
         descanso.cheio = true; vidas = MAX_VIDAS; sfx('tada');
@@ -2180,6 +2262,8 @@
     h.braco = Math.max(0, h.braco - dt * 4);
     h.trocaT = Math.max(0, h.trocaT - dt);
     h.garraT = Math.max(0, (h.garraT || 0) - dt);
+    h.deslizaCd = Math.max(0, h.deslizaCd - dt);
+    if (h.desliza && (h.desmonta || h.conduz || h.balanco)) acabaDesliza();
     if (h.desmonta) {
       const dm = h.desmonta;
       dm.t += dt;
@@ -2304,6 +2388,14 @@
       const dx = h.x - v.x, perto = Math.abs(dx) < 380 && !h.desmonta;
       const ve = v.veiculo;
       if (ve) ve.hitT = Math.max(0, ve.hitT - dt);
+      if (v.tombo > 0) {               // caiu com o deslize: fica deitado, tonto, e depois levanta-se
+        v.tombo -= dt;
+        v.vx *= Math.max(0, 1 - dt * 5);
+        v.x = clamp(v.x + v.vx * dt, 40, MUNDO - 40);
+        v.tiroCd = Math.max(v.tiroCd, 0.8);           // a ver estrelas ninguém atira
+        v.atira = 0;
+        continue;
+      }
       const vv = ve ? vel * 1.7 : vel;                              // de carro vão mais depressa
       v.mudaT -= dt;
       if (v.mudaT <= 0) { v.dir = Math.random() < 0.5 ? -1 : 1; v.mudaT = rnd(1.5, 3.5); }
@@ -2433,6 +2525,9 @@
         continue;
       }
       const hy = h.y - altura(defHeroi()) * 0.5;
+      // a deslizar vai rente ao chão: só conta a parte de baixo, e os tiros passam-lhe por cima
+      const meiaA = altura(defHeroi()) * (h.desliza ? DESLIZA_ALTO / 2 : 0.5);
+      const centroA = h.desliza ? h.y - meiaA : hy;
       if (h.conduz) {                  // de carro, o alvo é o carro todo
         if (h.invul <= 0 && !vitoria && Math.abs(t.x - corrida.x) < CORRIDA_W / 2 && t.y > corrida.y - 78 && t.y < corrida.y + 4) {
           tirosMaus.splice(i, 1);
@@ -2440,7 +2535,7 @@
           continue;
         }
       } else if (!h.desmonta && h.invul <= 0 && Math.abs(t.x - h.x) < 22 * (defHeroi().grande || 1) + 10 &&
-          Math.abs(t.y - hy) < altura(defHeroi()) * 0.5) {
+          Math.abs(t.y - centroA) < meiaA) {
         faisca(t.x, t.y, t.cor, 10);
         tirosMaus.splice(i, 1);
         desmonta();
@@ -2499,7 +2594,7 @@
   /* ---------- update ---------- */
   S.update = function (dt) {
     // dentro do restaurante o mundo lá fora fica parado (ninguém ataca, nada de tiros)
-    if (dentro) { updateDentro(dt); return; }
+    if (dentro) { heroi.desliza = null; heroi.deslizaFila = 0; updateDentro(dt); return; }
     tempo += dt;
     for (let i = agenda.length - 1; i >= 0; i--) {
       if (agenda[i].t <= tempo) { const f = agenda[i].fn; agenda.splice(i, 1); f(); }
@@ -2565,6 +2660,11 @@
     for (let i = raios.length - 1; i >= 0; i--) { raios[i].t += dt; if (raios[i].t > 0.28) raios.splice(i, 1); }
     for (let i = ondas.length - 1; i >= 0; i--) { ondas[i].t += dt; if (ondas[i].t > 0.5) ondas.splice(i, 1); }
     for (let i = arranhoes.length - 1; i >= 0; i--) { arranhoes[i].t += dt; if (arranhoes[i].t > 0.4) arranhoes.splice(i, 1); }
+    for (let i = poeira.length - 1; i >= 0; i--) {
+      const p = poeira[i];
+      p.t += dt; p.x += p.vx * dt; p.vx *= Math.max(0, 1 - dt * 4); p.y -= 18 * dt;
+      if (p.t > p.vida) poeira.splice(i, 1);
+    }
 
     if (vitoria) {
       vitoria.t += dt;
@@ -3033,12 +3133,15 @@
     const bom = l.estado === 'bom';
     c.save(); c.translate(l.x, l.y); c.scale(FIG, FIG);
     if (l.hitT > 0 && Math.floor(t * 30) % 2) c.globalAlpha = 0.6;
+    const tomb = l.tombo > 0 && !apanhado && !bom;
+    if (tomb) caido(c, l.tombo, l.tomboDir);
     boneco(c, l.def, {
-      t: t, dir: l.dirV || 1, fase: l.fase, anda: Math.abs(l.vx) > 25,
+      t: t, dir: l.dirV || 1, fase: l.fase, anda: !tomb && Math.abs(l.vx) > 25,
       braco: parte ? (0.55 + Math.sin(t * 26) * 0.45) : (bom && l.t < 1.6 ? 0 : 0),
-      cima: apanhado || (bom && l.t < 1.6), tonto: apanhado, noAr: !l.noChao
+      cima: apanhado || (bom && l.t < 1.6), tonto: apanhado || tomb, noAr: !l.noChao && !tomb
     });
     c.restore();
+    if (tomb) ai(c, l.x, l.y - 70, l.tombo);
     if (l.levados.length && !apanhado && !bom) saco(c, l);
     if (!apanhado && !bom) {                     // bolinhas: quantos toques faltam
       const y = l.y - 100 * FIG;
@@ -3426,6 +3529,27 @@
     }
   }
 
+  // caído com o deslize: deitado de costas no chão (roda pelos pés) e com o "Ai!" por cima
+  function caido(c, tombo, dir) {
+    const k = Math.min(1, (DESLIZA_TOMBO - tombo) / 0.15, tombo / 0.3);
+    c.translate(0, -6 * k);
+    c.rotate(-(dir || 1) * Math.PI / 2 * k);
+  }
+  function ai(c, x, y, tombo) {
+    const a = DESLIZA_TOMBO - tombo;
+    if (a > 0.8) return;
+    c.globalAlpha = Math.max(0, 1 - a / 0.8);
+    G.gfx.label(c, 'Ai!', x, y - a * 30, 24, '#ff006e', 'center');
+    c.globalAlpha = 1;
+  }
+  function desenhaPoeira(c) {
+    for (const p of poeira) {
+      const k = p.t / p.vida;
+      c.fillStyle = 'rgba(214,204,194,' + (0.75 * (1 - k)) + ')';
+      c.beginPath(); c.arc(p.x, p.y, p.r * (0.6 + k * 0.8), 0, TAU); c.fill();
+    }
+  }
+
   function desenhaVilao(c, v, t) {
     if (v.veiculo && v.estado === 'livre') { veiculoMau(c, v, t); return; }
     if (v.estado === 'preso' || v.estado === 'carro' || v.estado === 'levado') return;
@@ -3433,9 +3557,11 @@
     c.save(); c.translate(v.x, v.y); c.scale(FIG, FIG);
     if (v.hitT > 0 && Math.floor(t * 30) % 2) c.globalAlpha = 0.55;
     const livre = v.estado === 'livre';
+    const tomb = livre && v.tombo > 0;
+    if (tomb) caido(c, v.tombo, v.tomboDir);
     boneco(c, d, {
-      t: t, dir: v.dirV || v.dir, fase: v.fase, anda: livre && Math.abs(v.vx) > 20 && !d.voa, braco: v.atira ? 1 : 0,
-      tonto: !livre, algemas: !livre, noAr: livre && !v.noChao && !d.voa,
+      t: t, dir: v.dirV || v.dir, fase: v.fase, anda: livre && !tomb && Math.abs(v.vx) > 20 && !d.voa, braco: v.atira ? 1 : 0,
+      tonto: !livre || tomb, algemas: !livre, noAr: livre && !v.noChao && !d.voa,
       prancha: d.prancha && livre, jato: d.jato && livre ? 0.8 : 0, brilho: d.id === 'thanos' && v.atira > 0
     });
     if (v.teia > 0 && livre) {              // teia do Homem-Aranha agarrada
@@ -3445,6 +3571,7 @@
       c.beginPath(); c.moveTo(12, -60); c.lineTo(-10, -12); c.stroke();
     }
     c.restore();
+    if (tomb) ai(c, v.x, v.y - 70, v.tombo);
     // bolinhas de energia por cima (quantos toques faltam)
     if (livre) {
       const k = d.grande || 1, y = v.y - 98 * FIG * k;
@@ -3482,6 +3609,11 @@
     }
   }
 
+  // a perna esticada em frente: roda as pernas pela anca (0, -22), não pelo meio (0, -14)
+  function partesDesliza() {
+    const r = DESLIZA_PERNA;
+    return { pernas: { dx: -8 * Math.sin(r), dy: -8 + 8 * Math.cos(r), r: r } };
+  }
   function desenhaHeroi(c, t) {
     const h = heroi, d = defHeroi();
     if (h.conduz) return;              // vai dentro do carro de corrida (desenhado lá)
@@ -3506,7 +3638,18 @@
       return;
     }
     if (h.balanco) desenhaFio(c);
+    if (poeira.length) desenhaPoeira(c);
     c.save(); c.translate(h.x, h.y); c.scale(FIG, FIG);
+    const sl = h.desliza && !h.desmonta ? h.desliza : null;
+    if (sl) {                          // a deslizar: deitado para trás, pela anca, rente ao chão
+      const kg = d.grande || 1;
+      const ent = Math.min(1, sl.t / 0.08);        // deita-se num instante
+      c.fillStyle = 'rgba(255,255,255,.55)';       // riscos de velocidade por trás
+      for (let k = 0; k < 3; k++) { rr(c, -h.dir * (34 + k * 16) * kg - 9, (-12 - k * 9) * kg, 18, 3, 1.5); c.fill(); }
+      c.translate(0, -8 * kg * ent);
+      c.rotate(-h.dir * DESLIZA_INCL * ent);
+      c.translate(0, 22 * kg * ent);
+    }
     if (h.invul > 0 && !h.desmonta && Math.floor(t * 14) % 2) c.globalAlpha = 0.45;
     if (h.trocaT > 0) {
       const k = h.trocaT / 0.45;
@@ -3522,9 +3665,10 @@
     const escudoFora = tiros.some(function (x) { return x.tipo === 'escudo'; });
     const arco = d.poder === 'arco' && !h.desmonta ? arcoDesenho(h) : { o: null, bracoT: undefined };
     boneco(c, d, {
-      t: t, dir: h.dir, fase: h.fase, anda: h.noChao && Math.abs(h.vx) > 30, braco: h.braco,
-      arco: arco.o, bracoT: arco.bracoT,
-      noAr: !h.noChao, cima: !!h.carrega || (h.balanco && h.balanco.fase === 'pendura'), partes: h.desmonta ? h.desmonta.partes : null,
+      t: t, dir: h.dir, fase: h.fase, anda: h.noChao && !sl && Math.abs(h.vx) > 30, braco: h.braco,
+      arco: arco.o, bracoT: sl ? 2.3 : arco.bracoT,
+      noAr: !h.noChao, cima: !!h.carrega || (h.balanco && h.balanco.fase === 'pendura'),
+      partes: h.desmonta ? h.desmonta.partes : (sl ? partesDesliza() : null),
       jato: h.jato, semEscudo: escudoFora,
       aceno: chamada ? Math.min(1, chamada.t / CHAMA_BRACO) : 0
     });
@@ -4059,7 +4203,9 @@
       equipa: equipa ? equipa.map(function (a) { return HEROIS[a.k].id + (a.vai ? ':vai' : ''); }) : null,
       chamada: !!chamada, campo: campo ? +campo.t.toFixed(1) : null, campoCd: +campoCd.toFixed(1), camX: Math.round(cam.x), camY: Math.round(cam.y),
       dentro: dentro ? dentro.fase + ':' + dentro.chef.fase + (dentro.prato ? '+' + dentro.prato.tipo : '') + ':comeu' + dentro.n : null,
-      aDormir: !!(descanso && descanso.cama), porta: portaVisivel ? iconePorta : null
+      aDormir: !!(descanso && descanso.cama), porta: portaVisivel ? iconePorta : null,
+      desliza: heroi.desliza ? +heroi.desliza.t.toFixed(2) : null, deslizaCd: +heroi.deslizaCd.toFixed(2),
+      caidos: inimigos().filter(function (v) { return v.tombo > 0 && atacavel(v); }).length
     };
   };
   // para testes: pôr o herói num sítio e mexer nos vilões
@@ -4086,7 +4232,9 @@
     saiRestaurante: function () { saiRestaurante(); },
     vaiDormir: function () { deitaNaCama(false); },
     comePrato: function () { if (dentro && dentro.prato && !dentro.come && dentro.fase === 'sentado') { dentro.come = { t: 0 }; sfx('nham'); } },
-    portaRestX: PORTA_REST_X, camaX: CAMA_X, camaY: CAMA_Y
+    portaRestX: PORTA_REST_X, camaX: CAMA_X, camaY: CAMA_Y,
+    // deslizar no chão: começa já (se puder: no chão, a pé, sem estar a dormir nem lá dentro)
+    desliza: function () { return comecaDesliza(); }
   };
 
   G.scenes = G.scenes || {};

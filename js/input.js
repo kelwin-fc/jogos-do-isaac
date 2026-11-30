@@ -13,7 +13,8 @@
     ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right',
     ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down',
     ' ': 'fire', b: 'horn', B: 'horn', '9': 'debug9',
-    v: 'chama', V: 'chama', f: 'campo', F: 'campo'
+    v: 'chama', V: 'chama', f: 'campo', F: 'campo',
+    c: 'desliza', C: 'desliza', Shift: 'desliza'   // 🦶 deslizar no chão (jogos da Marvel)
   };
 
   // A seta ↑ do teclado (e o W) também é o botão ⬆ de saltar: em todos os jogos com
@@ -51,6 +52,7 @@
     bindBtn('btnRoad', 'road');
     bindBtn('btnChama', 'chama');
     bindBtn('btnCampo', 'campo');
+    bindBtn('btnDesliza', 'desliza');
 
     const cv = document.getElementById('game');
     cv.addEventListener('pointerdown', function (e) {

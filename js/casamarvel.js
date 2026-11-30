@@ -50,6 +50,8 @@
     ESPECIAL_T: 14, ESPECIAL_DANO: 3, TONTO: 3, LUZ: 4,
     CHEFE_HP: 95, CHEFE_RONDA: 30, CHEFE_CD: 1.2,
     RAIO_LUZ: 270, RELAMPAGO: [5, 11],
+    // deslizar no chão 🦶 (pedido do Isaac): velocidade, duração e espera (s); os monstros tropeçam
+    DESLIZA_V: 780, DESLIZA_T: 0.55, DESLIZA_CD: 0.7, DESLIZA_DANO: 1, DESLIZA_TONTO: 1.6, DESLIZA_EMPURRA: 70,
     PODER_CD: { pantera: 1.8, aranha: 2.0, capitao: 1.9, thor: 3.2, hulk: 3.6, ferro: 1.4 }
   };
   const GRAV = 2200, SALTO = 860, SALTO2 = 760, VEL = 330, SALA = 1300;
@@ -153,7 +155,7 @@
     camX = 0;
     ents = []; setas = []; balas = []; fx = []; parts = []; textos = []; presos = []; plataformas = []; janelas = [];
     heroi = { x: 160, y: 0, vy: 0, dir: 1, noChao: true, saltos: 0, sobre: null, passo: 0, anda: false, cd: 0, tiro: 0, armada: false, puxa: 0, pegaT: 0, avisoT: -9,
-      coracoes: DIF.MAXC, inv: 2, descansa: 0 };
+      coracoes: DIF.MAXC, inv: 2, descansa: 0, desliza: 0, deslizaCd: 0, deslizaN: 0 };
     especial = 0.5; luz = 0; relampago = 0; relT = rnd(2, 4);
     // varandas, estantes e mesas onde se pode saltar
     for (let s = 0; s * SALA < LEN; s++) {
@@ -225,7 +227,8 @@
     }
   }
   function dentro(b, x, y, m) { const dx = (x - b.x) / (b.rx + (m || 0)), dy = (y - b.y) / (b.ry + (m || 0)); return dx * dx + dy * dy < 1; }
-  function toca(b) {   // o monstro toca no Gavião?
+  function toca(b) {   // o monstro toca no Gavião? (a deslizar vai por baixo de tudo)
+    if (heroi.desliza > 0) return false;
     const hy = heroi.y - 46;
     return Math.abs(b.x - heroi.x) < b.rx + 16 && Math.abs(b.y - hy) < b.ry + 44;
   }
@@ -277,7 +280,8 @@
   function leInput() {
     if (piloto) return autopiloto();
     const I = G.input;
-    return { ax: I.axis().x, salta: I.justPressed('jump'), puxa: I.justPressed('fire'), solta: I.justPressed('door') || I.justPressed('down'), especial: I.justPressed('horn') };
+    return { ax: I.axis().x, salta: I.justPressed('jump'), puxa: I.justPressed('fire'), solta: I.justPressed('door') || I.justPressed('down'), especial: I.justPressed('horn'),
+      desliza: I.justPressed('desliza') };
   }
   function limite() { return chefe && chefe.estado === 'mau' ? chefe.x - 260 : LEN - 60; }
 
@@ -363,7 +367,7 @@
 
   function atualizaHeroi(dt, inp) {
     const h = heroi;
-    h.inv = Math.max(0, h.inv - dt); h.tiro = Math.max(0, h.tiro - dt); h.cd -= dt;
+    h.inv = Math.max(0, h.inv - dt); h.tiro = Math.max(0, h.tiro - dt); h.cd -= dt; h.deslizaCd -= dt;
     especial = Math.min(1, especial + dt / DIF.ESPECIAL_T);
     if (h.descansa > 0) {             // escondido no armário
       h.descansa -= dt; h.anda = false;
@@ -374,9 +378,19 @@
       return;
     }
     const ax = inp.ax;
-    h.anda = Math.abs(ax) > 0.1;
-    if (h.anda) { h.dir = ax > 0 ? 1 : -1; h.passo += dt * 12 * Math.abs(ax); }
-    h.x = clamp(h.x + ax * VEL * dt, 40, limite());
+    if (inp.desliza) comecaDesliza();
+    if (h.desliza > 0) {               // a deslizar: vai a direito para a frente e trava aos poucos
+      h.desliza -= dt; h.anda = false;
+      const u = Math.max(0, h.desliza) / DIF.DESLIZA_T;
+      h.x = clamp(h.x + h.dir * DIF.DESLIZA_V * (0.3 + 0.7 * u) * dt, 40, limite());
+      if (Math.random() < dt * 40) parts.push({ x: h.x - h.dir * rnd(6, 26), y: h.y - 4, vx: -h.dir * rnd(40, 140), vy: rnd(-140, -40), t: 0, life: rnd(0.3, 0.5), cor: escolhe(['#8d7b68', '#a1907c', '#6f6050']), r: rnd(4, 8) });
+      rasteira();
+      if (h.desliza <= 0 || inp.salta || !h.noChao) h.desliza = 0;
+    } else {
+      h.anda = Math.abs(ax) > 0.1;
+      if (h.anda) { h.dir = ax > 0 ? 1 : -1; h.passo += dt * 12 * Math.abs(ax); }
+      h.x = clamp(h.x + ax * VEL * dt, 40, limite());
+    }
     if (inp.salta) {
       if (h.noChao) { h.vy = -SALTO; h.noChao = false; h.sobre = null; h.saltos = 1; sfx('hop'); }
       else if (h.saltos < 2) { h.vy = -SALTO2; h.saltos = 2; sfx('whoosh'); }
@@ -392,7 +406,7 @@
     if (h.y >= 0) { h.y = 0; h.vy = 0; h.noChao = true; h.sobre = null; h.saltos = 0; }
     // o arco em dois toques (pedido do Isaac): ✋ o Gavião tira uma seta da aljava com a mão
     // e puxa a corda; 🏹 solta e a seta voa. Puxada até ao fim, a seta vale por duas
-    if (inp.puxa && !h.armada && h.cd <= 0) { h.armada = true; h.puxa = 0; h.pegaT = DIF.PEGA; sfx('whoosh'); }
+    if (inp.puxa && !h.armada && h.cd <= 0 && h.desliza <= 0) { h.armada = true; h.puxa = 0; h.pegaT = DIF.PEGA; sfx('whoosh'); }
     if (h.armada) {
       if (h.pegaT > 0) h.pegaT -= dt;
       else h.puxa = Math.min(1, h.puxa + dt / DIF.PUXA);
@@ -405,6 +419,33 @@
       }
     }
     if (inp.especial && especial >= 1) setaDeLuz();
+  }
+
+  // 🦶 deslizar no chão como um carrinho no futebol (mas não é futebol): só no chão,
+  // vai baixinho (as balas passam por cima e os monstros não lhe tocam) e faz tropeçar os maus
+  function comecaDesliza() {
+    const h = heroi;
+    if (!h || h.descansa > 0 || !h.noChao || h.desliza > 0 || h.deslizaCd > 0) return false;
+    h.desliza = DIF.DESLIZA_T; h.deslizaCd = DIF.DESLIZA_T + DIF.DESLIZA_CD; h.deslizaN++;
+    h.armada = false; h.puxa = 0; h.pegaT = 0;     // se estava a puxar o arco, larga a corda
+    sfx('whoosh');
+    for (let i = 0; i < 6; i++) parts.push({ x: h.x - h.dir * 10, y: h.y - 4, vx: -h.dir * rnd(60, 200), vy: rnd(-160, -40), t: 0, life: 0.45, cor: '#8d7b68', r: rnd(4, 8) });
+    return true;
+  }
+  function rasteira() {             // os monstros no chão que o pé apanha caem e ficam tontos
+    const h = heroi;
+    for (const e of ents) {
+      if (!atingivel(e) || e.chefe || e.rasteira === h.deslizaN) continue;
+      const b = caixa(e);
+      if (b.y + b.ry < h.y - 40 || b.y - b.ry > h.y + 4) continue;     // só os que estão cá em baixo
+      if (Math.abs(b.x - (h.x + h.dir * 20)) > b.rx + 30) continue;
+      e.rasteira = h.deslizaN;
+      e.tonto = Math.max(e.tonto, DIF.DESLIZA_TONTO); e.cai = 0.7; e.caiDir = h.dir;
+      e.x += h.dir * DIF.DESLIZA_EMPURRA;
+      texto(escolhe(['Ai!', 'Upa!', 'Oops!']), e.x, b.y - b.ry - 20, '#ffd166');
+      sfx('pop');
+      feri(e, DIF.DESLIZA_DANO);
+    }
   }
 
   // o Gavião dispara: a seta vai ao monstro mais perto à frente (ou vira-se se só os há atrás)
@@ -470,7 +511,7 @@
   function atualizaMonstros(dt) {
     const h = heroi, f = forca(), escondido = h.descansa > 0;
     for (const e of ents) {
-      e.t += dt; e.pisca = Math.max(0, e.pisca - dt); e.tonto = Math.max(0, e.tonto - dt);
+      e.t += dt; e.pisca = Math.max(0, e.pisca - dt); e.tonto = Math.max(0, e.tonto - dt); if (e.cai) e.cai = Math.max(0, e.cai - dt);
       if (e.estado === 'bom') { saida(e, dt); continue; }
       if (e.chefe) { rei(e, dt); continue; }
       const v = (DIF.VEL[e.tipo] || 100) * f * (e.tonto > 0 ? 0 : 1);
@@ -591,7 +632,7 @@
       if (!b) continue;               // (magoa() pode limpar as balas a meio)
       b.t += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt;
       let fora = b.t > 4 || b.y > 0;
-      if (!fora && heroi.descansa <= 0 && heroi.inv <= 0 && Math.abs(b.x - heroi.x) < 22 && b.y > heroi.y - 92 && b.y < heroi.y + 4) { magoa(); fora = true; }
+      if (!fora && heroi.descansa <= 0 && heroi.inv <= 0 && Math.abs(b.x - heroi.x) < 22 && b.y > heroi.y - (heroi.desliza > 0 ? 26 : 92) && b.y < heroi.y + 4) { magoa(); fora = true; }
       if (fora && balas[i] === b) balas.splice(i, 1);
     }
   }
@@ -827,8 +868,15 @@
     if (h.inv > 0 && Math.floor(t * 14) % 2 === 0) c.globalAlpha = 0.45;
     const K = 1.3;
     c.scale(h.dir * K, K);
+    const dz = h.desliza > 0;
+    if (dz) {                          // a deslizar: deitado para trás, com a perna esticada à frente
+      c.translate(14, -3); c.rotate(-1.15);
+      c.strokeStyle = GAVIAO.pernas; c.lineWidth = 7; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, -20); c.lineTo(12, -2); c.stroke();
+      c.lineCap = 'butt';
+    }
     const braco = h.tiro > 0 || (h.armada && h.pegaT <= 0) ? 1 : 0.88;
-    figura(c, GAVIAO, { t: t, dir: 1, fase: h.passo, anda: h.anda && h.noChao, braco: braco, noAr: !h.noChao });
+    figura(c, GAVIAO, { t: t, dir: 1, fase: h.passo, anda: h.anda && h.noChao && !dz, braco: dz ? 0.3 : braco, noAr: !h.noChao });
     // o cabelo curto e a máscara roxa
     c.fillStyle = '#6b4a2b'; G.gfx.rr(c, -8.6, -71.5, 17.2, 6.5, 3); c.fill(); c.fillRect(-8.6, -68, 3, 5);
     c.fillStyle = '#5a189a'; G.gfx.rr(c, -6.5, -63.4, 14, 4.6, 2); c.fill();
@@ -910,6 +958,7 @@
     const bom = e.estado !== 'mau';
     c.save(); c.translate(e.x, e.y);
     c.globalAlpha = e.alpha * (e.transp ? 0.25 : 1) * (e.pisca > 0 ? 0.6 : 1);
+    if (e.cai > 0 && !bom) c.rotate(e.caiDir * Math.sin(Math.PI * (1 - e.cai / 0.7)) * 1.2);   // tropeçou na rasteira
     if (e.tipo === 'zombie' || e.tipo === 'mumia' || e.tipo === 'armadura') {
       c.scale(e.dir * 1.3, 1.3);
       if (e.saida === 'acena' && e.st > 0.3) c.scale(-1, 1);
@@ -1152,7 +1201,7 @@
       descansa: heroi.descansa > 0, descansos: descansos, maus: maus().length, livres: livres.slice(), equipa: equipa.length,
       presos: presos.filter(function (p) { return !p.livre; }).length, especial: +especial.toFixed(2), luz: +luz.toFixed(1),
       chefe: chefe ? { ativo: chefe.ativo, hp: Math.round(chefe.hp), max: chefe.max, bom: chefe.estado === 'bom' } : null,
-      setas: setas.length, balas: balas.length, piloto: piloto, len: LEN, camX: Math.round(camX), ganhos: ganhos };
+      setas: setas.length, balas: balas.length, desliza: +Math.max(0, heroi.desliza).toFixed(2), piloto: piloto, len: LEN, camX: Math.round(camX), ganhos: ganhos };
   };
   S.api = {
     vaiPara: function (i) { comecaAndar(clamp(i | 0, 0, ANDARES.length - 1)); },
@@ -1160,7 +1209,7 @@
     heroi: function () { return heroi; }, ents: function () { return ents; }, chefe: function () { return chefe; },
     equipa: function () { return equipa; }, presos: function () { return presos; }, balas: function () { return balas; },
     liberta: function (ids) { (ids || ['pantera', 'aranha', 'capitao', 'thor', 'hulk', 'ferro']).forEach(function (id) { if (livres.indexOf(id) < 0) { livres.push(id); equipa.push(aliado(id, heroi.x - 80)); } }); },
-    enche: function () { especial = 1; }, chefeQuase: function () { if (chefe) chefe.hp = 1; },
+    enche: function () { especial = 1; }, desliza: function () { return comecaDesliza(); }, chefeQuase: function () { if (chefe) chefe.hp = 1; },
     dif: DIF, andares: ANDARES, gaviao: GAVIAO
   };
 
