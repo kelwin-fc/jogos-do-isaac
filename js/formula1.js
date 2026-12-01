@@ -19,7 +19,7 @@
    trava, espaço é o turbo.
 
    3 voltas contra 5 carros com cores (desenhos nossos, sem equipas a sério). Luzes de
-   partida (5 vermelhas que se apagam). Tocar nos outros dá "boing" com faíscas. No fim
+   partida (5 vermelhas que se apagam). Passa-se pelos outros sem bater (encostam-se e deixam passar). No fim
    há SEMPRE pódio com confetes; ganhar dá mais estrelas. Nunca há derrota. */
 (function () {
   window.G = window.G || {};
@@ -529,15 +529,15 @@
     for (const r of rivais) {
       if (r.bumpCd > 0 || r.fimT != null) continue;
       const d = dist(r) - dc;
-      if (d > 0 && d < 70 && car.v > r.v + 120) {
-        car.v = Math.max(r.v - 40, car.v - 220);
-        r.v += 60;
+      // pedido do Isaac: "não posso bater nos carros; não os consigo passar". Já não há choque:
+      // o nosso carro passa por fora (o rival encosta-se) sem perder velocidade, e ainda ganha um empurrãozinho
+      if (d > -10 && d < 40) {
         r.bumpCd = 2.5;
         stats.toques++;
-        const p = amostra(car.s + 55);
-        faisca(p.x, p.y - 20, 14);
-        sfx('boing');
-        texto('💥', p.x, p.y - 70, '#ffd166');
+        car.v += 40;
+        const p = amostra(car.s + 30);
+        sfx('whoosh');
+        texto('Passei! 💨', p.x, p.y - 80, '#ffffff');
       }
     }
   }
