@@ -22,7 +22,7 @@
           deitar fogo aos robôs maus. Depois tem de carregar (o anel 🐉 no canto).
        🦾 Robô Gigante: do tamanho do Hulk do Venom (1,75), lento, com SEIS espadas em leque;
           ⚔️ varre tudo à frente, e quando cai de um salto a terra treme.
-       🏍️ A mota: rápida, empina quando salta, também atropela os robôs pequenos; ⚔️ é o turbo.
+       🏍️ A mota de corrida: o leopardo vai deitado para a frente; não dispara, segurar ⏩ acelera muito e faz o cavalinho no chão; atropela os robôs pequenos.
    - O MAR: na Praia e o Mar o chão acaba numa falésia e caímos no mar: ao tocar na água
      ficamos uma MOTA DE ÁGUA (🌊, com um leopardinho robô a conduzir), a saltar nas ondas.
      ⚔️ atira jatos de água. Lá dentro não se transforma. Ao chegar à praia do outro lado
@@ -55,6 +55,7 @@
     TIRO_V: 920, TIRO_DANO: 0.8, TIRO_FOGO_DANO: 1.3, TIRO_CD: 0.26, MIRA_R: 900,
     GIGANTE_K: 1.75, LEQUE_T: 0.55, LEQUE_ALC: 380, LEQUE_DANO: 2.5, LEQUE_CD: 0.75, PISAO_R: 290, PISAO_DANO: 1.5,
     // atropelar (carro, mota, mota de água) e o turbo
+    MOTA_VMAX: 1080, MOTA_ACEL: 1.5, CAV_MAX: 0.5,                         // a mota de corrida: segurar ⏩ acelera e faz o cavalinho no chão
     ATROPELA_V: 300, ATROPELA: { carro: 2, mota: 1.5, jet: 1.5 }, TURBO_T: 0.7, TURBO_CD: 1.4, TURBO_MULT: 1.7, GIRA_T: 1.3,
     JATO_V: 820, JATO_DANO: 1, JATO_CD: 0.28,
     // o Robô Dragão
@@ -76,7 +77,7 @@
     { id: 'carro', ic: '🏎️', nome: 'o carro vermelho', vel: 640, acel: 3.2, salto: 640, fire: '💨' },
     { id: 'ninja', ic: '🥷', nome: 'Robô Ninja', vel: 360, acel: 10, salto: 900, fire: '⚔️' },
     { id: 'gigante', ic: '🦾', nome: 'Robô Gigante', vel: 215, acel: 5, salto: 640, fire: '⚔️' },
-    { id: 'mota', ic: '🏍️', nome: 'a mota', vel: 590, acel: 4, salto: 880, fire: '💨' },
+    { id: 'mota', ic: '🏍️', nome: 'a mota de corrida', vel: 590, acel: 4, salto: 880, fire: '⏩' },
     { id: 'jet', ic: '🌊', nome: 'a mota de água', vel: 520, acel: 4, salto: 820, fire: '💦' }
   ];
   const CICLO = [0, 1, 2, 3, 4];   // leopardo → carro → ninja → gigante → mota → leopardo
@@ -325,6 +326,7 @@
       ax: Math.abs(ax) < 0.2 ? 0 : ax,
       salta: I.justPressed('jump'),
       fogo: I.justPressed('fire'),
+      acel: I.isHeld ? I.isHeld('fire') : false,
       dragao: I.justPressed('horn'),
       chama: I.justPressed('chama'),
       trans: I.justPressed('desliza') || I.justPressed('door')
@@ -403,7 +405,14 @@
     const ax = inp.ax || 0;
     let alvoVx = ax * Fm.vel;
     if (vn.turbo > 0) alvoVx = vn.dir * Fm.vel * DIF.TURBO_MULT;
-    const ac = vn.noChao || vn.naAgua ? Fm.acel : Fm.acel * 0.6;
+    let ac = vn.noChao || vn.naAgua ? Fm.acel : Fm.acel * 0.6;
+    // 🏍️ a mota de corrida não dispara: segurar ⏩ acelera muito, e no chão faz o cavalinho
+    if (fid() === 'mota') {
+      if (inp.acel) { alvoVx = (ax ? sgn(ax) : vn.dir) * DIF.MOTA_VMAX; ac = DIF.MOTA_ACEL; if (!vn.acelou) { sfx('vroom'); vn.acelou = true; } }
+      else vn.acelou = false;
+      const sobe = inp.acel && vn.noChao && Math.abs(vn.vx) < DIF.MOTA_VMAX * 0.8;
+      vn.cav = (vn.cav || 0) + ((sobe ? DIF.CAV_MAX : 0) - (vn.cav || 0)) * Math.min(1, dt * (sobe ? 4 : 2.5));
+    } else vn.cav = 0;
     vn.vx += (alvoVx - vn.vx) * Math.min(1, dt * ac);
     if (ax) vn.dir = sgn(ax);
     vn.anda = Math.abs(vn.vx) > 30;
@@ -545,7 +554,8 @@
 
   function ataca() {
     const f = fid();
-    if (f === 'carro' || f === 'mota') {
+    if (f === 'mota') return;   // a mota só acelera (segurar ⏩)
+    if (f === 'carro') {
       if (vn.turboCd > 0) return;
       vn.turbo = DIF.TURBO_T; vn.turboCd = DIF.TURBO_CD; vn.vx = vn.dir * F().vel * DIF.TURBO_MULT;
       sfx('vroom'); texto('Turbo!', vn.x, vn.y - 90, '#ff7b00');
@@ -1099,7 +1109,7 @@
      O PILOTO AUTOMÁTICO (para testar)
      ===================================================================== */
   function autopiloto(dt) {
-    const inp = { ax: 0, salta: false, fogo: false, trans: false, chama: false, dragao: false };
+    const inp = { ax: 0, salta: false, fogo: false, acel: false, trans: false, chama: false, dragao: false };
     PI.cad -= dt; PI.tcd -= dt;
     if (vn.descansa > 0 || vn.trans) return inp;
     const lista = maus();
@@ -1152,7 +1162,8 @@
     if (alvo && PI.cad <= 0) {
       const d = Math.abs(alvo.x - vn.x);
       let vai = false;
-      if (f === 'carro' || f === 'mota') vai = d < 380 && vn.turboCd <= 0 && sgn(alvo.x - vn.x) === vn.dir;
+      if (f === 'mota') { if (sgn(alvo.x - vn.x) === vn.dir) inp.acel = true; }
+      else if (f === 'carro') vai = d < 380 && vn.turboCd <= 0 && sgn(alvo.x - vn.x) === vn.dir;
       else if (f === 'gigante') vai = haPerto(DIF.LEQUE_ALC, true);
       else if (f === 'leo') { vai = haPerto(DIF.GARRA_ALC[0], false); if (!vai && TIPOS[alvo.base].voa && d < 120 && vn.noChao) inp.salta = true; if (!vn.noChao && TIPOS[alvo.base].voa) vai = true; }
       else vai = d < DIF.MIRA_R * 0.9;
@@ -1444,7 +1455,7 @@
   }
   // desenha a forma n já virada para a direita, com os pés na origem
   function desenhaForma(c, n, t, jogador) {
-    const st = jogador ? { passo: vn.passo, anda: vn.anda, noChao: vn.noChao, atk: vn.atk, fogo: vn.fogo, turbo: vn.turbo, vy: vn.vy, t: t }
+    const st = jogador ? { passo: vn.passo, anda: vn.anda, noChao: vn.noChao, atk: vn.atk, fogo: vn.fogo, turbo: vn.turbo, vy: vn.vy, t: t, cav: vn.cav || 0, vel: Math.abs(vn.vx) }
       : { passo: t * 8, anda: true, noChao: true, atk: null, fogo: false, turbo: 0, vy: 0, t: t };
     if (n === 0) leopardo(c, st);
     else if (n === 1) carroVermelho(c, st);
@@ -1584,21 +1595,45 @@
     c.restore();
   }
   function mota(c, st) {
-    const t = st.t, rot = vn ? vn.x / 15 : t * 8;
+    // mota de corrida: carenagem vermelha, o leopardo deitado para a frente; empina no chão (cavalinho) e a saltar
+    const t = st.t, rot = vn ? vn.x / 15 : t * 8, vel = st.vel || 0;
     c.save();
-    if (!st.noChao) { c.translate(-38, -16); c.rotate(-0.35); c.translate(38, 16); }   // empina a saltar
-    if (st.turbo > 0) chamas(c, -56, -30, 40, t);
-    c.strokeStyle = VERM; c.lineWidth = 7; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(-38, -16); c.lineTo(-10, -40); c.lineTo(24, -40); c.lineTo(38, -16); c.stroke();
-    c.beginPath(); c.moveTo(24, -40); c.lineTo(30, -58); c.stroke();
-    c.fillStyle = VERM; G.gfx.rr(c, -12, -54, 40, 18, 8); c.fill();
-    c.fillStyle = OURO; G.gfx.rr(c, -4, -50, 18, 6, 3); c.fill();
-    c.fillStyle = '#212529'; G.gfx.rr(c, -32, -50, 24, 8, 4); c.fill();
-    c.fillStyle = METAL; G.gfx.rr(c, -30, -26, 30, 8, 4); c.fill();
-    c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(34, -54, 5, 0, TAU); c.fill();
-    riderLeo(c, -12, -64, t);
-    roda2(c, -38, -16, 16, rot, OURO);
-    roda2(c, 38, -16, 16, rot, OURO);
+    const ang = Math.max(st.cav || 0, st.noChao ? 0 : 0.3);
+    if (ang > 0.01) { c.translate(-40, -16); c.rotate(-ang); c.translate(40, 16); }
+    if (vel > 700) {   // riscos de velocidade
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 3; c.lineCap = 'round';
+      for (let i = 0; i < 4; i++) { const yy = -70 + i * 16, ll = 30 + ((t * 600 + i * 37) % 50); c.beginPath(); c.moveTo(-70 - ll, yy); c.lineTo(-70, yy); c.stroke(); }
+      chamas(c, -58, -28, 26 + (vel - 700) / 12, t);
+    }
+    // quadro e escape
+    c.strokeStyle = '#343a40'; c.lineWidth = 6; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-40, -16); c.lineTo(-8, -30); c.stroke();
+    c.beginPath(); c.moveTo(40, -16); c.lineTo(26, -50); c.stroke();
+    c.fillStyle = METAL2; G.gfx.rr(c, -46, -34, 26, 7, 3); c.fill();
+    // carenagem
+    c.fillStyle = VERM;
+    c.beginPath(); c.moveTo(-34, -38); c.lineTo(-6, -44); c.lineTo(26, -52); c.quadraticCurveTo(46, -50, 44, -34); c.lineTo(26, -22); c.lineTo(-10, -22); c.closePath(); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-8, -32); c.lineTo(30, -40); c.lineTo(30, -36); c.lineTo(-8, -28); c.fill();
+    c.fillStyle = OURO; c.fillRect(-4, -38, 18, 3);
+    c.font = 'bold 13px sans-serif'; c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.fillText('1', 6, -25);
+    // vidro e farol
+    c.fillStyle = 'rgba(76,242,255,.6)'; c.beginPath(); c.moveTo(22, -52); c.lineTo(34, -64); c.lineTo(38, -50); c.fill();
+    c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(42, -40, 4, 0, TAU); c.fill();
+    // banco e cauda
+    c.fillStyle = '#212529'; G.gfx.rr(c, -38, -46, 28, 7, 3); c.fill();
+    c.fillStyle = VERM; c.beginPath(); c.moveTo(-42, -46); c.lineTo(-14, -46); c.lineTo(-20, -38); c.lineTo(-44, -40); c.fill();
+    // o leopardo deitado para a frente, agarrado ao guiador
+    c.save(); c.translate(-14, -54);
+    c.fillStyle = OURO; c.save(); c.rotate(-0.25); G.gfx.rr(c, -14, -9, 36, 18, 8); c.fill();
+    c.fillStyle = MANCHA; G.gfx.rr(c, -6, -5, 6, 5, 2); c.fill(); G.gfx.rr(c, 8, -3, 6, 5, 2); c.fill(); c.restore();
+    c.strokeStyle = OURO2; c.lineWidth = 7; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(20, -6); c.lineTo(38, 6); c.stroke();   // braço ao guiador
+    c.beginPath(); c.moveTo(-8, 4); c.lineTo(4, 22); c.stroke();    // perna dobrada
+    junta(c, 20, -6, 4);
+    cabecaLeo(c, 30, -16, 0.55, 0.05, t);
+    c.restore();
+    roda2(c, -40, -16, 16, rot, OURO);
+    roda2(c, 40, -16, 16, rot, OURO);
     c.restore();
   }
   function jetski(c, st) {
