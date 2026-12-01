@@ -957,8 +957,8 @@ body.scene-drone.dn-acao #btnChama {
   }
 }
 /* 🔄 TRANSFORMAR (pedido do Isaac, 2026-12-01): no drone o 🦶 (btnDesliza) mostra a próxima forma
-   (🚙 carro do gelo, 🤖 robô de luta, 🛸 drone). Fica à esquerda do 📸; ao alto por cima do ⬆.
-   No carro e no robô não se sobe, por isso o ⬆ esconde-se. */
+   (🚙 carro do gelo, 🏍️ mota, 🤖 robô de luta, 🌊 mota de água, 🛸 drone). Fica à esquerda do 📸; ao alto por cima do ⬆.
+   No carro, na mota, na mota de água e no robô não se sobe, por isso o ⬆ esconde-se. */
 body.scene-drone.dn-trans #btnDesliza {
   display: block;
   left: auto;
@@ -973,9 +973,14 @@ body.scene-drone.dn-trans #btnDesliza {
   }
 }
 body.scene-drone.dn-carro #btnJump,
-body.scene-drone.dn-robo #btnJump { display: none; }
+body.scene-drone.dn-robo #btnJump,
+body.scene-drone.dn-mota #btnJump,
+body.scene-drone.dn-jet #btnJump { display: none; }
 body.scene-drone.dn-carro #btnFire { background: rgba(76, 201, 240, 0.6); }
 body.scene-drone.dn-robo #btnFire { background: rgba(255, 140, 66, 0.6); }
+/* 4.ª ronda: 🏍️ a mota de corrida (⏩ segurar acelera e faz o cavalinho) e 🌊 a mota de água (💦 jato) */
+body.scene-drone.dn-mota #btnFire { background: rgba(230, 57, 70, 0.65); }
+body.scene-drone.dn-jet #btnFire { background: rgba(0, 150, 199, 0.65); }
 
 /* OS LEOPARDOS ROBÔ: ◀ ▶ ⬆, ⚔️ ataque (btnFire: 🐾 garra, 💨 turbo, ⚔️ espadas/leque, 💦 jato de água),
    🔄 transformar (btnDesliza, por cima do ▶; mostra a próxima forma; escondido no mar e a transformar)

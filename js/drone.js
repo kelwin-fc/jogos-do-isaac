@@ -42,7 +42,10 @@
     GELO_V: 560, GELO_CD: 0.32, GELO_VIDA: 1.0,                // as bolas de gelo ❄️
     CONGELA_T: 6, BAT_CARRO: 0.15, BAT_GELO: 0.02,             // carro congelado ≈6 s; +15% de bateria (+2% se acertar noutra coisa)
     ESPERA_FILA: 3, SOCO_CD: 0.3, ESCUDO_T: 1.6, ESCUDO_CD: 3, // a fila das lutas, o soco 👊 e o escudo 🛡️
-    ENERGIA_MIN: 0.12                                          // com menos do que isto o robô é empurrado para fora (nunca perde)
+    ENERGIA_MIN: 0.12,                                         // com menos do que isto o robô é empurrado para fora (nunca perde)
+    // 4.ª ronda: a mota de corrida (segurar ⏩ acelera muito e faz o cavalinho) e a mota de água
+    VMOTA: 330, MOTA_VMAX: 640, MOTA_ACEL: 1.5, CAV_MAX: 0.5,
+    VJET: 360, JATO_CD: 0.12, JATO_V: 520, JATO_VIDA: 0.6
   };
   const KF = 'isaac-drone-fotos', KV = 'isaac-drone-videos';
   // as fotos ficam guardadas no telemóvel (até 30). Os vídeos ficam na memória durante a
@@ -206,6 +209,7 @@
   // 3.ª ronda: o carro do gelo e o robô de luta
   let gelos = [], parts = [], arena = null, gelCd = 0, socoCd = 0, transPend = false, transBtnHeld = false, fireIc = null, transIc = null, transOrig = null;
   let ouveBtn = null, ouveTecla = null;
+  let jatos = [], rasto = [], jatoCd = 0, rastoT = 0, cavT = 0, chamaOrig = null;   // 4.ª ronda: a mota e a mota de água
   let VX0 = 0, VY0 = 0, VX1 = 0, VY1 = 0;   // o retângulo do mundo que se está a desenhar
 
   /* ---------- ajudas ---------- */
@@ -524,6 +528,9 @@
     }
     // 3.ª ronda: o botão 🔄 de transformar é o 🦶 (btnDesliza) com outra cara; a tecla T também serve
     drone.energia = 1; drone.kx = 0; drone.ky = 0; drone.soco = 0; drone.escudo = 0; drone.escudoCd = 0; drone.semGolpe = 9;
+    drone.cav = 0; drone.vel = 0; drone.terra = 'carro'; drone.trocaCd = 0; drone.acelou = false;
+    jatos = []; rasto = []; jatoCd = 0; rastoT = 0; cavT = 0;
+    if (typeof document !== 'undefined' && document.getElementById) { const bc = document.getElementById('btnChama'); if (bc && chamaOrig === null) chamaOrig = bc.textContent; }
     gelos = []; parts = []; gelCd = 0; socoCd = 0; transPend = false; transBtnHeld = false;
     acaoIc = null; fireIc = null; transIc = null;
     criaArena();
@@ -541,7 +548,10 @@
     if (typeof document !== 'undefined' && document.getElementById) {
       const bF = document.getElementById('btnFire');
       if (bF && fireIc && fireIc !== '📸') bF.textContent = '📸';
+      const bc = document.getElementById('btnChama');
+      if (bc && chamaOrig !== null) bc.textContent = chamaOrig;
     }
+    chamaOrig = null;
     fireIc = null; transIc = null; acaoIc = null;
     tiraClasses();
   };
@@ -580,7 +590,7 @@
   }
   function tiraClasses() {
     if (typeof document === 'undefined' || !document.body) return;
-    document.body.classList.remove('dn-album', 'dn-rec', 'dn-carrega', 'dn-volta', 'dn-acao', 'dn-trans', 'dn-carro', 'dn-robo');
+    document.body.classList.remove('dn-album', 'dn-rec', 'dn-carrega', 'dn-volta', 'dn-acao', 'dn-trans', 'dn-carro', 'dn-robo', 'dn-mota', 'dn-jet');
   }
   function classes() {
     if (typeof document === 'undefined' || !document.body) return;
@@ -596,11 +606,14 @@
     // 3.ª ronda: o carro do gelo e o robô de luta
     b.toggle('dn-carro', !!drone && drone.modo === 'carro');
     b.toggle('dn-robo', !!drone && drone.modo === 'robo');
+    b.toggle('dn-mota', !!drone && drone.modo === 'mota');
+    b.toggle('dn-jet', !!drone && drone.modo === 'jet');
     const ti = !al.on && podeTransformar() ? proximaForma() : null;
     b.toggle('dn-trans', !!ti);
     if (ti && ti !== transIc) { const bt = document.getElementById('btnDesliza'); if (bt) bt.textContent = ti; }
     transIc = ti;
-    const fi = drone && drone.modo === 'carro' ? '❄️' : (drone && drone.modo === 'robo' ? '👊' : '📸');
+    const FI = { carro: '❄️', robo: '👊', mota: '⏩', jet: '💦' };
+    const fi = (drone && FI[drone.modo]) || '📸';
     if (fi !== fireIc) { const bf = document.getElementById('btnFire'); if (bf) bf.textContent = fi; }
     fireIc = fi;
   }
@@ -853,7 +866,8 @@
     // (o 🦶 / C / Shift sobe, mas o 🦶 no ecrã agora é o 🔄 de transformar: esse não sobe)
     let subir = !!I && ((I.isHeld('jump') && !I.isHeld('up')) || (I.isHeld('desliza') && !transBtnHeld));
     if (drone && noChao()) subir = false;
-    const inp = { ax: ax, ay: ay, subir: subir, foto: !!I && I.justPressed('fire'), grava: !!I && I.justPressed('horn') };
+    const inp = { ax: ax, ay: ay, subir: subir, foto: !!I && I.justPressed('fire'), grava: !!I && I.justPressed('horn'),
+      acel: !!I && !!I.isHeld && I.isHeld('fire') };   // 4.ª ronda: segurar ⏩ na mota, segurar 💦 na mota de água
     if (piloto) autopiloto(inp);
     return inp;
   }
@@ -887,15 +901,17 @@
     const inp = leInput();
     if (transPend) { transPend = false; transforma(); }
     if (I && I.justPressed('chama')) fazAcao();
-    if (inp.foto) {   // o 📸 é ❄️ no carro do gelo e 👊 no robô de luta
-      if (drone.modo === 'carro') disparaGelo();
-      else if (drone.modo === 'robo') soco();
-      else tirarFoto();
+    if (inp.foto || (inp.acel && drone.modo === 'jet')) {   // o 📸 é ❄️ no carro do gelo, 👊 no robô, ⏩ na mota (segurar) e 💦 na mota de água
+      if (drone.modo === 'carro') { if (inp.foto) disparaGelo(); }
+      else if (drone.modo === 'robo') { if (inp.foto) soco(); }
+      else if (drone.modo === 'jet') jatoAgua(inp.foto);
+      else if (drone.modo !== 'mota') { if (inp.foto) tirarFoto(); }
     }
     if (inp.grava) alternaGravar();
     gelCd = Math.max(0, gelCd - dt); socoCd = Math.max(0, socoCd - dt);
     atualizaDrone(dt, inp);
     atualizaGelos(dt);
+    atualizaJatos(dt);
     atualizaArena(dt);
     atualizaParts(dt);
     atualizaVento(dt);
@@ -933,7 +949,9 @@
     d.cascCd = Math.max(0, d.cascCd - dt);
     if (d.modo === 'toca') { atualizaToca(dt, inp); return; }
     if (d.modo === 'cai') { atualizaCai(dt); return; }
-    if (d.modo === 'carro' || d.modo === 'robo') { atualizaChao(dt, inp); return; }
+    d.trocaCd = Math.max(0, (d.trocaCd || 0) - dt);
+    if (d.modo === 'carro' || d.modo === 'robo' || d.modo === 'mota') { atualizaChao(dt, inp); return; }
+    if (d.modo === 'jet') { atualizaJet(dt, inp); return; }
     if (d.modo === 'agua' && inp.subir) saiAgua();
     d.alt = clamp(d.alt + (inp.subir && d.estado !== 'carrega' ? 1 : -1) * dt * 1.1, 0, 1);
     if (d.modo === 'agua') d.alt = 0;
@@ -1032,10 +1050,10 @@
   function acaoDisponivel() {
     const d = drone;
     if (!d || d.estado !== 'voa') return null;
-    if (d.modo === 'agua') return '🚁';
+    if (d.modo === 'agua' || d.modo === 'jet') return '🚁';
     if (d.modo === 'toca') return '⬆️';
     if (d.modo === 'robo') return arena && arena.estado === 'luta' ? '🛡️' : null;
-    if (d.modo === 'carro') return pertoArena() ? '🤖' : null;
+    if (d.modo === 'carro' || d.modo === 'mota') return pertoArena() ? '🤖' : null;
     if (d.modo !== 'ar') return null;
     if (pertoToca()) return '🦊';
     if (naAgua(d.x, d.y)) return '🌊';
@@ -1045,10 +1063,10 @@
   function fazAcao() {
     const d = drone;
     if (!d || d.estado !== 'voa') return;
-    if (d.modo === 'agua') saiAgua();
+    if (d.modo === 'agua' || d.modo === 'jet') saiAgua();
     else if (d.modo === 'toca') saiToca();
     else if (d.modo === 'robo') escudo();
-    else if (d.modo === 'carro') { if (pertoArena()) viraRobo(); }
+    else if (d.modo === 'carro' || d.modo === 'mota') { if (pertoArena()) viraRobo(); }
     else if (d.modo === 'ar') { if (pertoToca()) entraToca(); else if (naAgua(d.x, d.y)) entraAgua(); else if (pertoArena()) viraRobo(); }
   }
   function salpicos(x, y, n) {
@@ -1066,8 +1084,8 @@
   }
   function saiAgua() {
     const d = drone;
-    if (d.modo !== 'agua') return;
-    d.modo = 'ar'; d.alt = 0.55; d.cascCd = 1.5;
+    if (d.modo !== 'agua' && d.modo !== 'jet') return;
+    d.modo = 'ar'; d.alt = 0.55; d.cascCd = 1.5; d.cav = 0;
     salpicos(d.x, d.y, 8);
     sfx('whoosh');
     texto('A voar outra vez!', d.x, d.y - 50);
@@ -1124,7 +1142,8 @@
       f.a += rnd(-1.5, 1.5) * dt;
       const nx = f.x + Math.cos(f.a) * f.v * dt, ny = f.y + Math.sin(f.a) * f.v * dt;
       if (naAgua(nx, ny)) { f.x = nx; f.y = ny; } else f.a += Math.PI * 0.7;
-      if (drone.modo === 'agua' && dist(f.x, f.y, drone.x, drone.y) < 60) f.a = Math.atan2(f.y - drone.y, f.x - drone.x);   // fogem um bocadinho
+      if (f.salto > 0) { f.salto += dt; if (f.salto > 0.9) { f.salto = 0; salpicos(f.x, f.y, 4); } }
+      if ((drone.modo === 'agua' || drone.modo === 'jet') && dist(f.x, f.y, drone.x, drone.y) < 60) f.a = Math.atan2(f.y - drone.y, f.x - drone.x);   // fogem um bocadinho
     }
     if (drone.modo === 'agua') {
       ondaT -= dt;
@@ -1136,8 +1155,10 @@
   function desenhaPeixes(c) {
     for (const f of peixes) {
       if (!vis(f.x, f.y, 30)) continue;
-      c.save(); c.translate(f.x, f.y); c.rotate(f.a); c.scale(f.k, f.k);
-      c.globalAlpha = 0.85;
+      const h = f.salto > 0 ? Math.sin(Math.PI * Math.min(1, f.salto / 0.9)) : 0;   // o peixe a saltar fora de água
+      if (h > 0) { c.fillStyle = 'rgba(0,40,80,0.25)'; elipse(c, f.x, f.y, 12 * f.k, 5 * f.k); c.fill(); }
+      c.save(); c.translate(f.x, f.y - h * 42); c.rotate(f.a + (f.salto > 0 ? f.salto * 7 : 0)); c.scale(f.k * (1 + 0.6 * h), f.k * (1 + 0.6 * h));
+      c.globalAlpha = h > 0 ? 1 : 0.85;
       c.fillStyle = f.cor; elipse(c, 0, 0, 13, 6); c.fill();
       c.beginPath(); c.moveTo(-10, 0); c.lineTo(-20, -7); c.lineTo(-20, 7); c.closePath(); c.fill();
       c.fillStyle = '#1d3557'; circ(c, 7, -2, 1.6); c.fill();
@@ -1260,29 +1281,34 @@
        Os socos deles só nos fazem abanar e gastam um bocadinho de energia (que volta a encher); com
        pouca energia somos empurrados para fora e podemos voltar. Nunca se perde.
      ===================================================================== */
-  function noChao() { return !!drone && (drone.modo === 'carro' || drone.modo === 'robo'); }
+  // (a mota e a mota de água também contam: não se sobe, a bateria nunca acaba e não se volta a casa)
+  function noChao() { return !!drone && (drone.modo === 'carro' || drone.modo === 'robo' || drone.modo === 'mota' || drone.modo === 'jet'); }
+  function aguaJet(x, y) { return naAgua(x, y) || noLago(x, y, 10); }   // onde a mota de água anda (também debaixo da ponte)
   function pertoArena() { return !!drone && noRect(drone.x, drone.y, CIDADE, 200); }   // perto da cidade dos robôs
   function molhado(x, y) { return (naAgua(x, y) || noLago(x, y, 10)) && dist(x, y, PONTE.x, PONTE.y) > 75; }
   function podeTransformar() {
     const d = drone;
-    if (!d || (d.modo !== 'ar' && d.modo !== 'carro' && d.modo !== 'robo')) return false;
+    if (!d || ['ar', 'carro', 'mota', 'robo', 'agua', 'jet'].indexOf(d.modo) < 0) return false;
+    if (d.modo === 'agua' || d.modo === 'jet') return d.estado === 'voa';
     return d.estado === 'voa' || (d.estado === 'carrega' && !d.auto);
   }
   function proximaForma() {
     const m = drone.modo;
     if (m === 'ar') return '🚙';
-    if (m === 'carro') return pertoArena() ? '🤖' : '🛸';
+    if (m === 'carro') return '🏍️';
+    if (m === 'mota') return pertoArena() ? '🤖' : '🛸';
+    if (m === 'agua') return '🌊';
     return '🛸';
   }
   function transforma() {
     const d = drone;
     if (!d) return null;
-    if (!podeTransformar()) {
-      if (d.modo === 'agua') texto('Primeiro sai da água!', d.x, d.y - 50, '#caf0f8');
-      return d.modo;
-    }
+    if (!podeTransformar()) return d.modo;
     if (d.modo === 'ar') viraCarro();
-    else if (d.modo === 'carro') { if (pertoArena()) viraRobo(); else viraDrone(); }
+    else if (d.modo === 'carro') viraMota();
+    else if (d.modo === 'mota') { if (pertoArena()) viraRobo(); else viraDrone(); }
+    else if (d.modo === 'agua') viraJet();
+    else if (d.modo === 'jet') { if (naAgua(d.x, d.y)) { prepTrans(); d.cav = 0; entraAgua(); } else viraDrone(); }
     else viraDrone();
     return d.modo;
   }
@@ -1295,14 +1321,134 @@
   }
   function viraCarro() {
     const d = drone;
-    if (molhado(d.x, d.y)) { texto('Aqui é água!', d.x, d.y - 50, '#caf0f8'); diz('Aqui é água! O carro só anda na terra.'); return false; }
+    if (molhado(d.x, d.y)) { d.terra = 'carro'; return viraJet(); }   // em cima da água o carro vira logo mota de água
     prepTrans(); pausaArena();
-    d.modo = 'carro'; d.alt = 0;
+    d.modo = 'carro'; d.alt = 0; d.cav = 0; d.terra = 'carro';
     if (stats) stats.carro = (stats.carro || 0) + 1;
     if (G.banner) G.banner('🚙❄️ Carro do gelo!', 2400);
     diz('Somos um carro que dispara gelo! Carrega no gelo para congelar os carros!', true);
     popup = { txt: '❄️ dispara gelo   🔄 transforma', t: 3 };
     return true;
+  }
+  // 4.ª ronda (Isaac, 2026-12-01): "o carro do gelo faz uma mota igual à do jogo dos leopardos, que pode
+  // fazer o cavalinho. E também transformar numa mota de água, mas na água."
+  function viraMota() {
+    const d = drone;
+    if (molhado(d.x, d.y)) { d.terra = 'mota'; return viraJet(); }
+    prepTrans(); pausaArena();
+    d.modo = 'mota'; d.alt = 0; d.cav = 0; d.terra = 'mota'; d.acelou = false;
+    d.vel = Math.hypot(d.vx, d.vy);
+    if (stats) stats.mota = (stats.mota || 0) + 1;
+    if (G.banner) G.banner('🏍️ Mota de corrida!', 2400);
+    diz('Somos uma mota de corrida! Segura o botão para acelerar e fazer o cavalinho!', true);
+    popup = { txt: '⏩ segura: acelera e cavalinho   🔄 transforma', t: 3.2 };
+    return true;
+  }
+  // a mota de água: o carro ou a mota entram na água (splash!) ou o drone de água transforma-se
+  function viraJet() {
+    const d = drone;
+    if (d.modo === 'carro' || d.modo === 'mota') d.terra = d.modo;
+    const v = Math.hypot(d.vx, d.vy);
+    if (d.estado === 'carrega') { d.estado = 'voa'; d.inicio = false; d.padT = 0; }
+    pausaArena();
+    d.modo = 'jet'; d.alt = 0; d.hgt = 0; d.cav = 0; d.kx = 0; d.ky = 0; d.soco = 0; d.escudo = 0;
+    d.vel = Math.min(DIF.VJET, v * 0.7); d.trocaCd = 0.7; d.wob = 0.5;
+    if (v > 1) d.ang = Math.atan2(d.vy, d.vx);
+    salpicos(d.x, d.y, 18);
+    for (let i = 0; i < 12; i++) parts.push({ x: d.x + rnd(-20, 20), y: d.y + rnd(-14, 14), vx: rnd(-120, 120), vy: rnd(-120, 120), t: 0, life: 0.7, tipo: 'gota', cor: '#caf0f8' });
+    sfx('splash');
+    const primeira = !(stats && stats.jet);
+    if (stats) stats.jet = (stats.jet || 0) + 1;
+    if (primeira && G.banner) G.banner('🌊 Mota de água!', 2400);
+    texto('Splash! 🌊', d.x, d.y - 50, '#caf0f8');
+    diz(primeira ? 'Splash! Somos uma mota de água! O botão da água dá jatos de água!' : escolhe(['Splash!', 'Mota de água!', 'Para a água!']), primeira);
+    if (primeira) popup = { txt: '💦 jato de água   🔄 transforma   🚁 voa', t: 3.2 };
+    return true;
+  }
+  // sair da água para a terra: volta a ser o carro ou a mota que era
+  function saiJet() {
+    const d = drone, f = d.terra === 'mota' ? 'mota' : 'carro';
+    salpicos(d.x, d.y, 10);
+    sfx('splash');
+    d.modo = f; d.trocaCd = 0.7; d.cav = 0; d.acelou = false;
+    if (f === 'carro') { d.vx = Math.cos(d.ang) * d.vel * 0.7; d.vy = Math.sin(d.ang) * d.vel * 0.7; }
+    texto(f === 'mota' ? '🏍️ Mota outra vez!' : '🚙 Carro outra vez!', d.x, d.y - 50);
+    diz(f === 'mota' ? 'Mota de corrida outra vez!' : 'Carro do gelo outra vez!');
+  }
+  function atualizaJet(dt, inp) {
+    const d = drone, ax = inp.ax, ay = inp.ay, mag = Math.hypot(ax, ay);
+    if (mag > 0.2) d.ang += difAng(d.ang, Math.atan2(ay, ax)) * Math.min(1, dt * 4.5);
+    const alvo = mag > 0.05 ? DIF.VJET * Math.min(1, mag) : 0;
+    d.vel += (alvo - d.vel) * Math.min(1, dt * (mag > 0.05 ? 2.2 : 1.1));
+    d.vx = Math.cos(d.ang) * d.vel; d.vy = Math.sin(d.ang) * d.vel;
+    const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt;
+    if (aguaJet(nx, ny) || !aguaJet(d.x, d.y)) { d.x = nx; d.y = ny; }
+    else if (d.trocaCd <= 0 && !noPredio(nx, ny, 16) && d.vel > 30) { d.x = nx; d.y = ny; saiJet(); return; }
+    else d.vel *= 0.3;   // (logo a seguir a entrar fica-se um bocadinho na água)
+    d.x = clamp(d.x, 100, WW - 100); d.y = clamp(d.y, 100, WH - 100);
+    d.alt = 0; d.hgt = 0; d.prop += d.vel * dt;
+    d.wob = Math.max(0, d.wob - dt * 1.2);
+    // a esteira: espuma branca atrás e ondinhas
+    rastoT -= dt;
+    if (d.vel > 40 && rastoT <= 0) {
+      rastoT = 0.04;
+      rasto.push({ x: d.x - Math.cos(d.ang) * 30, y: d.y - Math.sin(d.ang) * 30, t: 0, ang: d.ang });
+      if (Math.random() < 0.35) ondinhas.push({ x: d.x - Math.cos(d.ang) * 34, y: d.y - Math.sin(d.ang) * 34, t: 0 });
+      if (d.vel > 200 && Math.random() < 0.5) {
+        const lado = Math.random() < 0.5 ? 1 : -1, pa = d.ang + lado * Math.PI / 2;
+        parts.push({ x: d.x + Math.cos(d.ang) * 20, y: d.y + Math.sin(d.ang) * 20, vx: Math.cos(pa) * rnd(60, 130) - Math.cos(d.ang) * 40, vy: Math.sin(pa) * rnd(60, 130) - Math.sin(d.ang) * 40, t: 0, life: 0.5, tipo: 'gota', cor: '#ffffff' });
+      }
+    }
+    // a bateria gasta pouquinho e nunca acaba (como no carro)
+    d.bat = Math.max(0.02, d.bat - DIF.GASTO_CARRO * 0.5 * dt);
+    if (d.bat > DIF.FRACA + 0.05) d.avisou = false;
+  }
+  // 💦 o jato de água: molha os barcos (riem-se) e os peixes saltam. É só a brincar.
+  function jatoAgua(som) {
+    const d = drone;
+    if (jatoCd > 0) return null;
+    jatoCd = DIF.JATO_CD;
+    const ca = Math.cos(d.ang), sa = Math.sin(d.ang), fv = Math.max(0, d.vel || 0);
+    jatos.push({ x: d.x + ca * 36, y: d.y + sa * 36, vx: ca * (DIF.JATO_V + fv) + rnd(-25, 25), vy: sa * (DIF.JATO_V + fv) + rnd(-25, 25), t: 0 });
+    if (som) sfx('whoosh');
+    if (stats) stats.jatos = (stats.jatos || 0) + 1;
+    return jatos.length;
+  }
+  function atualizaJatos(dt) {
+    jatoCd = Math.max(0, jatoCd - dt);
+    for (const r of rasto) r.t += dt;
+    rasto = rasto.filter(function (r) { return r.t < 1.3; });
+    for (const b of barcos) { b.molha = Math.max(0, (b.molha || 0) - dt); b.risoT = Math.max(0, (b.risoT || 0) - dt); }
+    for (const j of jatos) {
+      j.x += j.vx * dt; j.y += j.vy * dt; j.t += dt;
+      let bateu = false;
+      for (const b of barcos) {
+        if (b.x === undefined || dist(j.x, j.y, b.x, b.y) > 30) continue;
+        bateu = true; b.molha = 1.2;
+        salpicos(b.x, b.y, 5);
+        if (b.risoT <= 0) {
+          b.risoT = 1.6;
+          texto(escolhe(['Splash! 😄', 'Que fresquinho! 😂', 'Ahah! 💦']), b.x, b.y - 32, '#caf0f8');
+          sfx('splash');
+          if (stats) stats.molhados = (stats.molhados || 0) + 1;
+        }
+        break;
+      }
+      if (!bateu) for (const f of peixes) {
+        if (f.salto > 0 || dist(j.x, j.y, f.x, f.y) > 26) continue;
+        bateu = true; f.salto = 0.001;
+        salpicos(f.x, f.y, 4);
+        texto(escolhe(['🐟 Hop!', 'Salta peixinho!', '🐠 Hop!']), f.x, f.y - 30, '#caf0f8');
+        sfx('boing');
+        if (stats) stats.peixesSaltam = (stats.peixesSaltam || 0) + 1;
+        break;
+      }
+      if (bateu || j.t > DIF.JATO_VIDA) {
+        j.morto = true;
+        for (let i = 0; i < 3; i++) parts.push({ x: j.x, y: j.y, vx: rnd(-60, 60), vy: rnd(-60, 60), t: 0, life: 0.45, tipo: 'gota', cor: '#90e0ef' });
+      }
+    }
+    jatos = jatos.filter(function (j) { return !j.morto; });
   }
   function viraRobo() {
     const d = drone;
@@ -1318,7 +1464,7 @@
   function viraDrone(calado) {
     const d = drone;
     prepTrans(); pausaArena();
-    d.modo = 'ar'; d.alt = 0.45; d.cascCd = 1.5;
+    d.modo = 'ar'; d.alt = 0.45; d.cascCd = 1.5; d.cav = 0;
     if (!calado) { texto('🛸 Drone outra vez!', d.x, d.y - 50); diz('Somos um drone outra vez!'); }
     return true;
   }
@@ -1329,17 +1475,46 @@
     const est = arena ? arena.estado : 'livre';
     const noRingue = robo && (est === 'luta' || est === 'festa');
     const ax = inp.ax, ay = inp.ay;
-    const vmax = (robo ? DIF.VROBO : DIF.VCARRO) * (d.bat < 0.05 ? 0.6 : 1);
+    const mota = d.modo === 'mota';
+    const vmax = (robo ? DIF.VROBO : (mota ? (inp.acel ? DIF.MOTA_VMAX : DIF.VMOTA) : DIF.VCARRO)) * (d.bat < 0.05 ? 0.6 : 1);
     const mag = Math.hypot(ax, ay);
-    const k = Math.min(1, dt * (mag > 0.05 ? 3.2 : 2.6));
-    d.vx += (ax * vmax - d.vx) * k; d.vy += (ay * vmax - d.vy) * k;
+    cavT = Math.max(0, cavT - dt);
+    if (mota) {
+      // 🏍️ a mota de corrida: vira para onde se aponta; segurar ⏩ acelera muito e empina (o cavalinho)
+      if (mag > 0.2) d.ang += difAng(d.ang, Math.atan2(ay, ax)) * Math.min(1, dt * 6);
+      const alvo = inp.acel ? vmax : vmax * Math.min(1, mag);
+      const ra = inp.acel ? DIF.MOTA_ACEL : (mag > 0.05 ? 3 : 2.2);
+      d.vel += (alvo - d.vel) * Math.min(1, dt * ra);
+      d.vx = Math.cos(d.ang) * d.vel; d.vy = Math.sin(d.ang) * d.vel;
+      if (inp.acel) { if (!d.acelou) { sfx('vroom'); d.acelou = true; } } else d.acelou = false;
+      const cavAlvo = inp.acel ? (d.vel < DIF.MOTA_VMAX * 0.8 ? DIF.CAV_MAX : DIF.CAV_MAX * 0.6) : 0;
+      d.cav += (cavAlvo - d.cav) * Math.min(1, dt * (cavAlvo > d.cav ? 4 : 2.5));
+      if (d.cav > 0.3 && cavT <= 0) {
+        cavT = 4;
+        texto('Cavalinho! 🤸', d.x, d.y - 50, '#ffd60a');
+        if (stats) stats.cavalinhos = (stats.cavalinhos || 0) + 1;
+      }
+      // pó da roda de trás
+      if ((d.cav > 0.1 || d.vel > 300) && Math.random() < dt * 30) {
+        const rx = d.x - Math.cos(d.ang) * 28, ry = d.y - Math.sin(d.ang) * 28;
+        parts.push({ x: rx + rnd(-4, 4), y: ry + rnd(-4, 4), vx: -Math.cos(d.ang) * rnd(30, 80) + rnd(-30, 30), vy: -Math.sin(d.ang) * rnd(30, 80) + rnd(-30, 30), t: 0, life: rnd(0.4, 0.7), tipo: 'po' });
+      }
+    } else {
+      d.cav = 0;
+      const k = Math.min(1, dt * (mag > 0.05 ? 3.2 : 2.6));
+      d.vx += (ax * vmax - d.vx) * k; d.vy += (ay * vmax - d.vy) * k;
+    }
     const e = Math.exp(-6 * dt); d.kx *= e; d.ky *= e;
     const mx = (d.vx + d.kx) * dt, my = (d.vy + d.ky) * dt;
-    // a água e as casas da cidade dos robôs não deixam passar (a água deixa na ponte); se já lá estiver deixa sair
+    // 4.ª ronda: o carro e a mota que entram no lago ou no rio viram mota de água (splash!)
+    if (!robo && d.trocaCd <= 0 && !molhado(d.x, d.y) && molhado(d.x + mx, d.y + my)) { d.x += mx; d.y += my; viraJet(); return; }
+    // a água (logo a seguir a sair dela) e as casas da cidade dos robôs não deixam passar; se já lá estiver deixa sair
     const trava = function (x, y) { return molhado(x, y) || noPredio(x, y, 16); };
     const ja = trava(d.x, d.y);
-    if (ja || !trava(d.x + mx, d.y)) d.x += mx; else { d.vx *= -0.2; d.kx = 0; }
-    if (ja || !trava(d.x, d.y + my)) d.y += my; else { d.vy *= -0.2; d.ky = 0; }
+    let bloq = false;
+    if (ja || !trava(d.x + mx, d.y)) d.x += mx; else { d.vx *= -0.2; d.kx = 0; bloq = true; }
+    if (ja || !trava(d.x, d.y + my)) d.y += my; else { d.vy *= -0.2; d.ky = 0; bloq = true; }
+    if (mota && bloq) d.vel *= 0.3;
     // o ringue: lá dentro fica-se a lutar; o carro (e o robô a descansar) não entra
     const dd = dist(d.x, d.y, A.x, A.y);
     if (noRingue) {
@@ -1353,7 +1528,7 @@
     const spd = Math.hypot(d.vx, d.vy);
     const op = arena && arena.op;
     if (robo && est === 'luta' && op) d.ang += difAng(d.ang, Math.atan2(op.y - d.y, op.x - d.x)) * Math.min(1, dt * 8);
-    else if (spd > 20) d.ang += difAng(d.ang, Math.atan2(d.vy, d.vx)) * Math.min(1, dt * 6);
+    else if (!mota && spd > 20) d.ang += difAng(d.ang, Math.atan2(d.vy, d.vx)) * Math.min(1, dt * 6);
     d.alt = 0; d.hgt += (0 - d.hgt) * Math.min(1, dt * 4);
     d.prop += spd * dt;
     d.wob = Math.max(0, d.wob - dt * 1.2);
@@ -1370,7 +1545,7 @@
     if (d.bat < DIF.FRACA && !d.avisou) {
       d.avisou = true;
       if (G.banner) G.banner('🔋 Pouca bateria!', 2400);
-      diz(robo ? 'Pouca bateria! Vira carro do gelo e congela os carros!' : 'Pouca bateria! Congela os carros para ganhar bateria!', true);
+      diz(d.modo !== 'carro' ? 'Pouca bateria! Vira carro do gelo e congela os carros!' : 'Pouca bateria! Congela os carros para ganhar bateria!', true);
       sfx('beep');
     }
   }
@@ -1954,7 +2129,9 @@
       p.acena = perto ? 1 : Math.max(0, p.acena - dt);
       if (perto && olaT <= 0) {
         olaT = 4;
-        const ola = drone.modo === 'carro' ? ['Olá carro do gelo!', 'Que fresquinho!', 'Olá!'] : (drone.modo === 'robo' ? ['Olá robô!', 'Que robô grande!', 'Olá!'] : ['Olá drone!', 'Olá!', 'Que giro!']);
+        const OLA = { carro: ['Olá carro do gelo!', 'Que fresquinho!', 'Olá!'], robo: ['Olá robô!', 'Que robô grande!', 'Olá!'],
+          mota: ['Olá mota!', 'Que rápida!', 'Uau, o cavalinho!', 'Vrum vrum!'], jet: ['Olá mota de água!', 'Splash!', 'Olá!'] };
+        const ola = OLA[drone.modo] || ['Olá drone!', 'Olá!', 'Que giro!'];
         texto(escolhe(ola), p.x, p.y - 22);
       }
     }
@@ -2178,7 +2355,8 @@
     quinta(c);
     estradas(c);
     agua(c);
-    if (drone && drone.modo === 'agua') desenhaPeixes(c);
+    if (drone && (drone.modo === 'agua' || drone.modo === 'jet')) desenhaPeixes(c);
+    if (rasto.length) desenhaRasto(c);
     if (vis(CASCATA.x, CASCATA.y, 300)) cascata(c);
     if (vis(PONTE.x, PONTE.y, 120)) ponte(c);
     if (vis(CAMPO.x + 180, CAMPO.y + 120, 260)) campoFutebol(c);
@@ -2198,6 +2376,7 @@
     for (const k of carros) if (vis(k.x, k.y, 50)) carro(c, k);
     if (veArena) arenaGente(c);
     desenhaGelos(c);
+    if (jatos.length) desenhaJatos(c);
     for (const a of animais) if (a.tipo !== 'pato' && a.tipo !== 'patinho' && a.estado !== 'toca' && !a.naToca && vis(a.x, a.y, 50)) bicho(c, a);
     for (const p of pessoas) if (vis(p.x, p.y, 40)) pessoa(c, p.x, p.y, p.ang, p.cor, p.cab, p.pele, p.acena, p.passo, 1);
     if (vis(CAMPO.x + 180, CAMPO.y + 120, 260)) {
@@ -2745,6 +2924,10 @@
   }
 
   function barco(c, b) {
+    if (b.molha > 0) {   // molhado pelo jato da mota de água: gotinhas à volta
+      c.fillStyle = 'rgba(202,240,248,' + Math.min(1, b.molha) + ')';
+      for (let i = 0; i < 7; i++) { const a = i * 0.9 + tempo * 3; circ(c, b.x + Math.cos(a) * (22 + (i % 3) * 5), b.y + Math.sin(a) * (16 + (i % 2) * 5), 2.6); c.fill(); }
+    }
     c.save(); c.translate(b.x, b.y); c.rotate(b.ang);
     c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(-16, -6); c.lineTo(-40, -14); c.moveTo(-16, 6); c.lineTo(-40, 14); c.stroke();
@@ -2780,6 +2963,8 @@
   function desenhaDrone(c, t) {
     const d = drone;
     if (d.modo === 'carro') { carroGelo(c, d, t); return; }
+    if (d.modo === 'mota') { motaCima(c, d, t); return; }
+    if (d.modo === 'jet') { jetCima(c, d, t); return; }
     if (d.modo === 'robo') { roboLuta(c, d.x, d.y, d.ang, 1.15, '#4895ef', '#ffd60a', { soco: d.soco, lado: d.lado, wob: d.wob, escudo: d.escudo > 0, passo: d.prop, estrela: true }); return; }
     const spd = Math.hypot(d.vx, d.vy), tilt = clamp(spd / DIF.VMAX_ALTO, 0, 1);
     const k = 1 + 0.45 * d.hgt;
@@ -2845,6 +3030,108 @@
     c.fillStyle = '#1b1b1b'; circ(c, 23.5, -8, 2); c.fill(); circ(c, 23.5, 8, 2); c.fill();
     c.restore();
   }
+  /* ---------- 4.ª ronda: a mota de corrida e a mota de água (vistas de cima; a frente é para +x) ---------- */
+  // o piloto: pequenino, fato cor de laranja como o drone e capacete branco, deitado para a frente
+  function pilotoCima(c, x, k) {
+    c.save(); c.translate(x, 0); c.scale(k, k);
+    c.strokeStyle = '#ff8c42'; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-2, -5); c.lineTo(12, -10); c.moveTo(-2, 5); c.lineTo(12, 10); c.stroke();   // braços ao guiador
+    c.fillStyle = '#212529'; circ(c, 12, -10, 2.4); c.fill(); circ(c, 12, 10, 2.4); c.fill();          // luvas
+    c.fillStyle = '#ff8c42'; elipse(c, -6, 0, 11, 7.5); c.fill();                                    // costas
+    c.fillStyle = '#e76f51'; rr(c, -14, -2, 14, 4, 2); c.fill();                                     // a risca do fato
+    c.fillStyle = '#ffffff'; circ(c, 5, 0, 7); c.fill();                                             // capacete
+    c.strokeStyle = '#adb5bd'; c.lineWidth = 1.2; circ(c, 5, 0, 7); c.stroke();
+    c.fillStyle = '#ff8c42'; rr(c, -1, -1.6, 10, 3.2, 1.6); c.fill();
+    c.fillStyle = '#1d3557'; c.beginPath(); c.arc(5, 0, 7, -0.9, 0.9); c.closePath(); c.fill();     // viseira
+    c.fillStyle = 'rgba(255,255,255,0.7)'; circ(c, 9.5, -2.5, 1.3); c.fill();
+    c.restore();
+  }
+  function motaCima(c, d, t) {
+    const cav = d.cav || 0, sp = Math.hypot(d.vx, d.vy), ang = d.ang + d.wob * Math.sin(t * 22) * 0.2;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    // as sombras: a de trás fica colada; a da frente afasta-se quando a roda da frente sobe (o cavalinho)
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    c.save(); c.translate(d.x + 3, d.y + 4); c.rotate(ang); elipse(c, -12, 0, 20, 8); c.fill(); c.restore();
+    const so = cav * 30;
+    c.save(); c.translate(d.x + 3 + so * 0.6, d.y + 4 + so * 0.8); c.rotate(ang);
+    c.fillStyle = 'rgba(0,0,0,' + (0.25 - 0.1 * cav) + ')'; elipse(c, 16, 0, 16 - cav * 4, 7 - cav * 2); c.fill(); c.restore();
+    c.save(); c.translate(d.x, d.y); c.rotate(ang);
+    // riscos de velocidade
+    if (sp > 420) {
+      c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 2.4; c.lineCap = 'round';
+      for (let i = 0; i < 4; i++) { const yy = -12 + i * 8, ll = 18 + ((t * 500 + i * 37) % 30); c.beginPath(); c.moveTo(-36 - ll, yy); c.lineTo(-36, yy); c.stroke(); }
+    }
+    // a parte de trás (fica no chão): roda de trás, escape e cauda
+    c.fillStyle = '#212529'; rr(c, -34, -4.5, 18, 9, 4.5); c.fill();
+    c.fillStyle = '#6c757d'; rr(c, -30, -1, 10, 2, 1); c.fill();
+    c.fillStyle = '#adb5bd'; rr(c, -30, 6, 16, 4, 2); c.fill();                       // escape
+    c.fillStyle = '#e63946'; c.beginPath(); c.moveTo(-28, -6); c.lineTo(-6, -8); c.lineTo(-6, 8); c.lineTo(-28, 6); c.quadraticCurveTo(-32, 0, -28, -6); c.fill();
+    c.fillStyle = '#ffffff'; rr(c, -26, -1.5, 14, 3, 1.5); c.fill();
+    c.fillStyle = '#ff4d6d'; circ(c, -29, 0, 2); c.fill();                            // farolim
+    // a parte da frente: no cavalinho sobe para a câmara (maior e mais clara)
+    c.save();
+    c.translate(-20, 0); c.scale(1 + 0.45 * cav, 1 + 0.35 * cav); c.translate(20, 0);
+    c.fillStyle = '#212529'; rr(c, 14, -4, 18, 8, 4); c.fill();                         // roda da frente
+    c.fillStyle = '#6c757d'; rr(c, 18, -1, 10, 2, 1); c.fill();
+    c.fillStyle = cav > 0.15 ? '#ff5a66' : '#e63946';                                 // carenagem
+    c.beginPath(); c.moveTo(-8, -9); c.lineTo(14, -8); c.quadraticCurveTo(28, -4, 30, 0); c.quadraticCurveTo(28, 4, 14, 8); c.lineTo(-8, 9); c.closePath(); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-4, -4); c.lineTo(22, -3); c.lineTo(22, 3); c.lineTo(-4, 4); c.closePath(); c.fill();
+    c.fillStyle = '#e63946'; rr(c, 0, -1.5, 18, 3, 1.5); c.fill();
+    c.fillStyle = '#ffd60a'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('1', 6, -5.5);
+    c.fillStyle = 'rgba(76,201,240,0.7)'; c.beginPath(); c.moveTo(16, -6); c.quadraticCurveTo(24, 0, 16, 6); c.lineTo(13, 0); c.closePath(); c.fill();   // vidro
+    c.fillStyle = '#fff3b0'; circ(c, 29, 0, 2.6); c.fill();                           // farol
+    c.strokeStyle = '#343a40'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(11, -11); c.lineTo(11, 11); c.stroke();   // guiador
+    pilotoCima(c, -4, 0.9);
+    if (cav > 0.05) { c.fillStyle = 'rgba(255,255,255,' + (0.25 * cav / DIF.CAV_MAX) + ')'; elipse(c, 8, 0, 22, 11); c.fill(); }
+    c.restore();
+    c.restore();
+    // o pó a sair da roda de trás no cavalinho
+    if (cav > 0.25) emoji(c, '💨', d.x - ca * 44, d.y - sa * 44, 18);
+  }
+  function jetCima(c, d, t) {
+    const ang = d.ang + Math.sin(t * 3) * 0.04 + d.wob * Math.sin(t * 22) * 0.15, v = d.vel || 0;
+    c.save(); c.translate(d.x, d.y + Math.sin(t * 4) * 1.2); c.rotate(ang);
+    c.fillStyle = 'rgba(0,40,80,0.28)'; elipse(c, 2, 4, 36, 15); c.fill();
+    // a espuma à frente
+    if (v > 60) {
+      c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 3; c.lineCap = 'round';
+      const s = clamp(v / DIF.VJET, 0, 1) * 10;
+      c.beginPath(); c.moveTo(34, -2); c.quadraticCurveTo(26, -16 - s, 8, -18 - s); c.moveTo(34, 2); c.quadraticCurveTo(26, 16 + s, 8, 18 + s); c.stroke();
+    }
+    // o casco vermelho e branco
+    c.fillStyle = '#e63946';
+    c.beginPath(); c.moveTo(38, 0); c.quadraticCurveTo(28, -15, 6, -15); c.lineTo(-28, -13); c.quadraticCurveTo(-35, 0, -28, 13); c.lineTo(6, 15); c.quadraticCurveTo(28, 15, 38, 0); c.closePath(); c.fill();
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.moveTo(32, 0); c.quadraticCurveTo(24, -10, 6, -10); c.lineTo(-24, -9); c.quadraticCurveTo(-29, 0, -24, 9); c.lineTo(6, 10); c.quadraticCurveTo(24, 10, 32, 0); c.closePath(); c.fill();
+    c.fillStyle = '#e63946'; c.beginPath(); c.moveTo(30, 0); c.lineTo(14, -5); c.lineTo(14, 5); c.closePath(); c.fill();
+    c.fillStyle = '#1d3557'; rr(c, -22, -12.5, 30, 2.5, 1.2); c.fill(); rr(c, -22, 10, 30, 2.5, 1.2); c.fill();
+    c.fillStyle = '#212529'; rr(c, -24, -5.5, 26, 11, 5.5); c.fill();                // banco
+    c.fillStyle = '#495057'; rr(c, -34, -4, 6, 8, 2); c.fill();                        // o jato de trás
+    c.strokeStyle = '#343a40'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(12, -11); c.lineTo(12, 11); c.stroke();
+    pilotoCima(c, -4, 0.9);
+    c.restore();
+  }
+  function desenhaRasto(c) {
+    for (const r of rasto) {
+      if (!vis(r.x, r.y, 40)) continue;
+      const f = r.t / 1.3, w = 8 + f * 26;
+      c.fillStyle = 'rgba(255,255,255,' + (0.55 * (1 - f)) + ')';
+      const px = -Math.sin(r.ang), py = Math.cos(r.ang);
+      circ(c, r.x + px * w * 0.5, r.y + py * w * 0.5, 5 + f * 5); c.fill();
+      circ(c, r.x - px * w * 0.5, r.y - py * w * 0.5, 5 + f * 5); c.fill();
+      if (f < 0.4) { c.fillStyle = 'rgba(255,255,255,' + (0.5 * (1 - f / 0.4)) + ')'; circ(c, r.x, r.y, 6); c.fill(); }
+    }
+  }
+  function desenhaJatos(c) {
+    for (const j of jatos) {
+      if (!vis(j.x, j.y, 20)) continue;
+      const a = 1 - j.t / DIF.JATO_VIDA;
+      c.fillStyle = 'rgba(144,224,239,' + (0.5 + 0.5 * a) + ')'; circ(c, j.x, j.y, 6); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.9)'; circ(c, j.x - 1.5, j.y - 1.5, 2.4); c.fill();
+      c.fillStyle = 'rgba(144,224,239,0.45)'; circ(c, j.x - j.vx * 0.02, j.y - j.vy * 0.02, 4); c.fill();
+    }
+  }
   function roboLuta(c, x, y, ang, k, cor, cor2, o) {
     o = o || {};
     const t = tempo;
@@ -2904,6 +3191,7 @@
       const a = 1 - p.t / p.life;
       c.globalAlpha = Math.max(0, a);
       if (p.tipo === 'neve') { c.fillStyle = '#e0fbfc'; circ(c, p.x, p.y, 3.5); c.fill(); }
+      else if (p.tipo === 'po') { c.fillStyle = 'rgba(181,160,128,' + (0.7 * a) + ')'; circ(c, p.x, p.y, 4 + 9 * (1 - a)); c.fill(); }
       else if (p.tipo === 'gota') { c.fillStyle = p.cor || '#90e0ef'; circ(c, p.x, p.y, 3); c.fill(); }
       else if (p.tipo === 'confete') { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillStyle = p.cor; c.fillRect(-4, -2, 8, 4); c.restore(); }
       else {   // faíscas e brilhos: estrelinhas de 4 pontas
@@ -3103,7 +3391,7 @@
   function setaCasa(c, sx, sy, u, t) {
     if (noChao()) {   // no chão não se volta a casa: o gelo dá bateria
       if (drone.bat < DIF.FRACA && Math.sin(t * 6) > -0.5) {
-        const txt = drone.modo === 'carro' ? '❄️ Congela carros = ⚡ bateria!' : '🔄 Vira carro do gelo para ter ⚡';
+        const txt = drone.modo === 'carro' ? '❄️ Congela carros = ⚡ bateria!' : (drone.modo === 'jet' ? '🏖️ Na terra, vira carro do gelo para ter ⚡' : '🔄 Vira carro do gelo para ter ⚡');
         label(c, txt, sx, sy + 66 * u, 22 * u, '#caf0f8', 'center', 'rgba(0,0,0,.65)');
       }
       return;
@@ -3198,6 +3486,8 @@
     c.fillStyle = (t * 2) % 1 < 0.5 ? '#ff4d6d' : '#ffffff';
     circ(c, dx, dy, 4.5 * u); c.fill();
     c.strokeStyle = '#1b1b1b'; c.lineWidth = 1.2; circ(c, dx, dy, 4.5 * u); c.stroke();
+    const MI = { carro: '🚙', mota: '🏍️', jet: '🌊', robo: '🤖' };   // a forma de agora, por cima do ponto
+    if (MI[drone.modo]) emoji(c, MI[drone.modo], dx, dy - 11 * u, 12 * u);
   }
 
   function fotoAVoar(c, u, sx, sy, vs) {
@@ -3311,7 +3601,10 @@
       arena: arena ? arena.estado : null, adversario: arena ? arena.adv : 0, adversarioNome: arena && arena.op ? arena.op.def.nome : null,
       golpes: arena && arena.op ? arena.op.golpes : 0, energia: +(drone.energia || 0).toFixed(2), escudo: drone.escudo > 0,
       filaT: 0, opChega: !!(arena && arena.op && arena.op.chega), naCidade: !!(arena && arena.dentro), vitorias: arena ? arena.vitorias : 0, campeao: arena ? arena.campeao : 0,
-      fans: arena ? arena.fans.length : 0, pertoArena: pertoArena(), botaoAcao: acaoIc, botaoTransforma: transIc, botaoFoto: fireIc
+      fans: arena ? arena.fans.length : 0, pertoArena: pertoArena(), botaoAcao: acaoIc, botaoTransforma: transIc, botaoFoto: fireIc,
+      // 4.ª ronda
+      cav: +(drone.cav || 0).toFixed(2), vel: Math.round(drone.vel || 0), terra: drone.terra, jatos: jatos.length, rasto: rasto.length,
+      trocaCd: +(drone.trocaCd || 0).toFixed(2)
     };
   };
   S.api = {
@@ -3387,6 +3680,26 @@
     escudo: function () { return escudo(); },
     energia: function (v) { if (drone && v !== undefined) drone.energia = clamp(+v, 0, 1); return drone ? drone.energia : null; },
     arena: function () { return arena ? { estado: arena.estado, adv: arena.adv, op: arena.op ? { nome: arena.op.def.nome, golpes: arena.op.golpes, precisa: arena.op.def.golpes, tonto: arena.op.tonto > 0, chega: arena.op.chega } : null, vitorias: arena.vitorias, campeao: arena.campeao, fans: arena.fans.length } : null; },
+    // 4.ª ronda: a mota de corrida e a mota de água
+    mota: function () {   // vira mota de corrida na estrada grande
+      if (!drone) return null;
+      S.api.carro();
+      if (drone.modo === 'carro') viraMota();
+      return { modo: drone.modo, x: Math.round(drone.x), y: Math.round(drone.y) };
+    },
+    jet: function () {   // vira mota de água no meio do lago
+      if (!drone) return null;
+      if (noChao()) viraDrone(true);
+      if (drone.modo !== 'ar') drone.modo = 'ar';
+      drone.estado = 'voa'; drone.auto = false; drone.alt = 0;
+      S.api.voa(LAGO.x, LAGO.y);
+      if (drone.terra !== 'mota') drone.terra = 'carro';
+      viraJet();
+      return drone.modo;
+    },
+    jato: function (x, y) { if (!drone) return null; if (x !== undefined) drone.ang = Math.atan2(y - drone.y, x - drone.x); jatoCd = 0; return jatoAgua(true); },   // (x, y): apontar primeiro
+    peixes: function () { return peixes.map(function (f) { return { x: Math.round(f.x), y: Math.round(f.y), salto: f.salto || 0 }; }); },
+    barcos: function () { return barcos.map(function (b) { return { x: Math.round(b.x || 0), y: Math.round(b.y || 0), molha: b.molha || 0 }; }); },
     limpa: function () { album = []; try { localStorage.removeItem(KF); localStorage.removeItem(KV); } catch (e) { /* nada */ } return 0; },
     dif: DIF
   };
