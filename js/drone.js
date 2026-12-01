@@ -3004,30 +3004,41 @@
   }
 
   /* ---------- 3.ª ronda: o carro do gelo, os robôs e as lutas (vistos de cima; a frente é para +x) ---------- */
+  // o carro de gelo é um carro de Fórmula 1 (pedido do Isaac: "igual à corrida da Fórmula 1", com uma pessoa lá dentro),
+  // visto de cima: rodas grandes de fora, asa à frente e atrás, o piloto de capacete amarelo e o canhão de gelo no nariz
   function carroGelo(c, d, t) {
     c.save(); c.translate(d.x, d.y);
     c.rotate(d.ang + d.wob * Math.sin(t * 22) * 0.2);
-    c.fillStyle = 'rgba(0,0,0,0.22)'; rr(c, -22, -12, 54, 32, 10); c.fill();
-    // rodas
+    c.fillStyle = 'rgba(0,0,0,0.22)'; rr(c, -34, -16, 76, 36, 12); c.fill();
+    // asa de trás
+    c.fillStyle = '#1d3557'; rr(c, -38, -17, 9, 34, 3); c.fill();
+    c.fillStyle = '#e63946'; rr(c, -36, -15, 5, 30, 2); c.fill();
+    // rodas grandes, de fora (como os carros de F1)
     c.fillStyle = '#212529';
-    [[10, -18], [10, 13], [-20, -18], [-20, 13]].forEach(function (p) { rr(c, p[0], p[1], 13, 5, 2); c.fill(); });
-    // corpo azul do gelo
-    c.fillStyle = '#4cc9f0'; rr(c, -26, -14, 52, 28, 10); c.fill();
-    c.strokeStyle = '#168aad'; c.lineWidth = 2; rr(c, -26, -14, 52, 28, 10); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.55)'; rr(c, -24, -3, 48, 6, 3); c.fill();
-    // vidros
-    c.fillStyle = '#caf0f8'; rr(c, 7, -11, 8, 22, 3); c.fill(); rr(c, -21, -10, 5, 20, 2); c.fill();
-    // o canhão de gelo no tejadilho
+    [[-28, -21], [-28, 12], [14, -19], [14, 11]].forEach(function (p, i) { rr(c, p[0], p[1], i < 2 ? 15 : 12, i < 2 ? 9 : 8, 3); c.fill(); });
+    c.strokeStyle = '#495057'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-21, -12); c.lineTo(-21, 12); c.moveTo(20, -11); c.lineTo(20, 11); c.stroke();   // braços das rodas
+    // o corpo: vermelho com riscas azuis de gelo
+    c.fillStyle = '#e63946';
+    c.beginPath(); c.moveTo(-30, -10); c.lineTo(-6, -11); c.quadraticCurveTo(8, -7, 34, -3); c.lineTo(36, 0); c.lineTo(34, 3); c.quadraticCurveTo(8, 7, -6, 11); c.lineTo(-30, 10); c.closePath(); c.fill();
+    c.fillStyle = '#4cc9f0'; c.beginPath(); c.moveTo(-28, -2); c.lineTo(30, -1); c.lineTo(30, 1); c.lineTo(-28, 2); c.closePath(); c.fill();
+    c.fillStyle = '#ffffff'; circ(c, -16, 0, 6); c.fill();
+    c.fillStyle = '#1b1b1b'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('5', -16, 0.5);
+    // asa da frente
+    c.fillStyle = '#1d3557'; rr(c, 30, -16, 7, 32, 3); c.fill();
+    c.fillStyle = '#4cc9f0'; rr(c, 32, -14, 3, 28, 1.5); c.fill();
+    // o canhão de gelo no nariz
     const rc = d.soco * 5;
-    c.fillStyle = '#e0fbfc'; circ(c, -4, 0, 9); c.fill();
-    c.strokeStyle = '#90e0ef'; c.lineWidth = 2; circ(c, -4, 0, 9); c.stroke();
-    c.fillStyle = '#90e0ef'; rr(c, -2 - rc, -3.5, 28, 7, 3); c.fill();
-    c.fillStyle = '#ffffff'; circ(c, 26 - rc, 0, 4.5); c.fill();
-    c.strokeStyle = '#48cae4'; c.lineWidth = 1.2;
-    for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; c.beginPath(); c.moveTo(-4 - Math.cos(a) * 6, -Math.sin(a) * 6); c.lineTo(-4 + Math.cos(a) * 6, Math.sin(a) * 6); c.stroke(); }
-    // olhinhos (os faróis)
-    c.fillStyle = '#ffffff'; circ(c, 22, -8, 4); c.fill(); circ(c, 22, 8, 4); c.fill();
-    c.fillStyle = '#1b1b1b'; circ(c, 23.5, -8, 2); c.fill(); circ(c, 23.5, 8, 2); c.fill();
+    c.fillStyle = '#90e0ef'; rr(c, 22 - rc, -3, 20, 6, 3); c.fill();
+    c.fillStyle = '#ffffff'; circ(c, 42 - rc, 0, 4); c.fill();
+    // o piloto lá dentro: capacete amarelo com viseira, bem à vista
+    c.fillStyle = '#1b1b1b'; elipse(c, 2, 0, 11, 8); c.fill();                 // o buraco do cockpit
+    c.fillStyle = '#ffd60a'; circ(c, 3, 0, 7.5); c.fill();                     // capacete
+    c.strokeStyle = '#e09f3e'; c.lineWidth = 1.2; circ(c, 3, 0, 7.5); c.stroke();
+    c.fillStyle = '#1d3557'; c.beginPath(); c.arc(3, 0, 7.5, -0.8, 0.8); c.closePath(); c.fill();   // viseira
+    c.fillStyle = 'rgba(255,255,255,0.75)'; circ(c, 7.5, -2.5, 1.4); c.fill();
+    c.fillStyle = '#e63946'; rr(c, -4, -1.2, 6, 2.4, 1.2); c.fill();
+    c.strokeStyle = '#adb5bd'; c.lineWidth = 2; c.beginPath(); c.arc(3, 0, 11, -1.2, 1.2); c.stroke();   // o arco de proteção
     c.restore();
   }
   /* ---------- 4.ª ronda: a mota de corrida e a mota de água (vistas de cima; a frente é para +x) ---------- */
@@ -3082,7 +3093,7 @@
     c.fillStyle = 'rgba(76,201,240,0.7)'; c.beginPath(); c.moveTo(16, -6); c.quadraticCurveTo(24, 0, 16, 6); c.lineTo(13, 0); c.closePath(); c.fill();   // vidro
     c.fillStyle = '#fff3b0'; circ(c, 29, 0, 2.6); c.fill();                           // farol
     c.strokeStyle = '#343a40'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(11, -11); c.lineTo(11, 11); c.stroke();   // guiador
-    pilotoCima(c, -4, 0.9);
+    pilotoCima(c, -4, 1.3);
     if (cav > 0.05) { c.fillStyle = 'rgba(255,255,255,' + (0.25 * cav / DIF.CAV_MAX) + ')'; elipse(c, 8, 0, 22, 11); c.fill(); }
     c.restore();
     c.restore();
@@ -3109,7 +3120,7 @@
     c.fillStyle = '#212529'; rr(c, -24, -5.5, 26, 11, 5.5); c.fill();                // banco
     c.fillStyle = '#495057'; rr(c, -34, -4, 6, 8, 2); c.fill();                        // o jato de trás
     c.strokeStyle = '#343a40'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(12, -11); c.lineTo(12, 11); c.stroke();
-    pilotoCima(c, -4, 0.9);
+    pilotoCima(c, -4, 1.3);
     c.restore();
   }
   function desenhaRasto(c) {
