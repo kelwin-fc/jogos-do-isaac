@@ -799,6 +799,7 @@ body.menu-mosaico #splash .categorias {
   display: flex;
   flex-flow: row wrap;
   justify-content: center;
+  align-items: stretch;
   --gap: min(2.4vh, 22px);
   gap: var(--gap);
   --cols: 2;
@@ -827,6 +828,7 @@ body.menu-mosaico #splash .jogos {
   display: flex;
   flex-flow: row wrap;
   justify-content: center;
+  align-items: stretch;                 /* todas as caixas de uma linha com a mesma altura */
   --gap: min(2vh, 18px);
   gap: var(--gap);
   --cols: 3;
