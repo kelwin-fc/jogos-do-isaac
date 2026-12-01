@@ -27,6 +27,7 @@ const JOGO = [
   'js/drone.js',
   'js/ninjavermelho.js',
   'js/venom.js',
+  'js/leopardos.js',
   'js/historias.js',
   'js/historias/tutankamon.js',
   'js/bulbasaur.js',

@@ -971,3 +971,45 @@ body.scene-drone.dn-carro #btnJump,
 body.scene-drone.dn-robo #btnJump { display: none; }
 body.scene-drone.dn-carro #btnFire { background: rgba(76, 201, 240, 0.6); }
 body.scene-drone.dn-robo #btnFire { background: rgba(255, 140, 66, 0.6); }
+
+/* OS LEOPARDOS ROBÔ: ◀ ▶ ⬆, ⚔️ ataque (btnFire: 🐾 garra, 💨 turbo, ⚔️ espadas/leque, 💦 jato de água),
+   🔄 transformar (btnDesliza, por cima do ▶; mostra a próxima forma; escondido no mar e a transformar)
+   e, só no Robô Ninja, 🐉 o Robô Dragão (btnHorn, por cima do ◀) e 🔥 espadas de fogo
+   (btnChama, à esquerda do ⬆; ao alto por cima do ⬆) */
+body.scene-leopardos #btnLeft,
+body.scene-leopardos #btnRight,
+body.scene-leopardos #btnJump,
+body.scene-leopardos #btnFire { display: block; }
+body.scene-leopardos #btnFire { background: rgba(233, 185, 73, 0.6); }
+body.scene-leopardos #btnDesliza {
+  display: block;
+  left: calc(122px + env(safe-area-inset-left));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(155, 93, 229, 0.6);
+}
+body.scene-leopardos.lp-mar #btnDesliza,
+body.scene-leopardos.lp-trans #btnDesliza { display: none; }
+body.scene-leopardos.lp-ninja #btnHorn {
+  display: block;
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(193, 18, 31, 0.55);
+}
+body.scene-leopardos.lp-ninja.lp-dragao-espera #btnHorn { opacity: 0.4; }
+body.scene-leopardos.lp-ninja #btnChama {
+  display: block;
+  left: auto;
+  right: calc(116px + env(safe-area-inset-right));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.4);
+}
+body.scene-leopardos.lp-ninja.lp-fogo #btnChama { background: rgba(255, 123, 0, 0.85); border-color: #ffd60a; }
+@media (max-width: 560px) {
+  body.scene-leopardos.lp-ninja #btnChama {
+    right: calc(18px + env(safe-area-inset-right));
+    bottom: calc(232px + env(safe-area-inset-bottom));
+  }
+}
+body.scene-leopardos.lp-mar #btnFire { background: rgba(72, 202, 228, 0.65); }
+body.scene-leopardos.lp-descansa .ctl,
+body.scene-leopardos.lp-festa .ctl { display: none !important; }
+#btnPlayLeopardos { background: linear-gradient(#e9b949, #8a5a12); }
