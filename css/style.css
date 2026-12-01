@@ -1046,3 +1046,26 @@ body.scene-aranha.ar-festa .ctl { display: none !important; }
   body.scene-aranha #btnDesliza { left: calc(18px + env(safe-area-inset-left)); }
 }
 #btnPlayAranha { background: linear-gradient(#c77dff, #6a0dad); }
+/* FÓRMULA 1 NA MONTANHA-RUSSA: os pedais dos CARROS (acelerador azul e travão 🛑, à direita)
+   e o 🚀 turbo (btnFire) do lado esquerdo, para a outra mão; apagadinho enquanto carrega.
+   No pódio só fica o 🔄 (btnFire) para correr outra vez. */
+body.scene-formula1 #btnGas,
+body.scene-formula1 #btnBrake,
+body.scene-formula1 #btnFire { display: block; }
+body.scene-formula1 #btnFire {
+  right: auto;
+  left: calc(18px + env(safe-area-inset-left));
+  background: rgba(255, 120, 40, 0.6);
+}
+body.scene-formula1.f1-turbo-vazio #btnFire { opacity: 0.4; }
+body.scene-formula1.f1-turbo #btnFire { background: rgba(255, 190, 11, 0.9); border-color: #ffd60a; }
+body.scene-formula1.f1-podio #btnGas,
+body.scene-formula1.f1-podio #btnBrake { display: none; }
+body.scene-formula1.f1-podio #btnFire { opacity: 1; background: rgba(6, 214, 160, 0.7); }
+/* ao alto (telemóvel em pé) os pedais encolhem um bocadinho para não taparem a pista */
+@media (max-width: 560px) {
+  body.scene-formula1 #btnGas { width: 68px; height: 136px; }
+  body.scene-formula1 #btnBrake { right: calc(98px + env(safe-area-inset-right)); width: 54px; height: 80px; }
+  body.scene-formula1 #btnFire { width: 84px; height: 84px; font-size: 40px; }
+}
+#btnPlayF1 { background: linear-gradient(#ff4d5a, #9d0208); }
