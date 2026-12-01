@@ -36,7 +36,13 @@
     VENTO_ESPERA: [14, 26], VENTO_DUR: [3.5, 5.2], VENTO_F: [100, 160],
     PASSARO_ESPERA: [11, 20], SUSTO_V: 150,                  // os animais só se assustam se o drone vier depressa
     FOTO_CD: 0.55, REC_DT: 0.5, REC_MAX: 20,
-    FOTO_W: 240, FOTO_H: 160, VID_W: 150, VID_H: 100
+    FOTO_W: 240, FOTO_H: 160, VID_W: 150, VID_H: 100,
+    // 3.ª ronda: o carro do gelo e o robô de luta
+    VCARRO: 240, VROBO: 170, GASTO_CARRO: 1 / 700,             // no chão anda mais devagar e gasta pouquinho
+    GELO_V: 560, GELO_CD: 0.32, GELO_VIDA: 1.0,                // as bolas de gelo ❄️
+    CONGELA_T: 6, BAT_CARRO: 0.15, BAT_GELO: 0.02,             // carro congelado ≈6 s; +15% de bateria (+2% se acertar noutra coisa)
+    ESPERA_FILA: 3, SOCO_CD: 0.3, ESCUDO_T: 1.6, ESCUDO_CD: 3, // a fila das lutas, o soco 👊 e o escudo 🛡️
+    ENERGIA_MIN: 0.12                                          // com menos do que isto o robô é empurrado para fora (nunca perde)
   };
   const KF = 'isaac-drone-fotos', KV = 'isaac-drone-videos';
   // as fotos ficam guardadas no telemóvel (até 30). Os vídeos ficam na memória durante a
@@ -68,6 +74,33 @@
   const CORUJA_ARV = { x: 4080, y: 2750 };
   const ESCURO = { x: 4080, y: 2750, r: 430 };
   const CASA_ARV = { x: 3500, y: 2350 };
+  // a CIDADE DOS ROBÔS: no bosque, entre o rio e a cascata, em terra. Na praça está o ringue (R = raio).
+  // Os lutadores vivem lá, cada um à porta da sua garagem; nós é que vamos lá lutar.
+  const ARENA = { x: 3420, y: 740, R: 105 };
+  const CIDADE = { x: 3180, y: 590, w: 410, h: 550 };
+  const RUA = { x: 3180, y: 930, w: 410, h: 60 };               // a rua principal, de chapas de metal
+  const GARAGENS = [{ x: 3200, y: 1005, w: 110, h: 100 }, { x: 3330, y: 1005, w: 110, h: 100 }, { x: 3460, y: 1005, w: 110, h: 100 }];
+  const PREDIOS = [
+    { x: 3190, y: 600, w: 70, h: 120, tipo: 'fabrica', cor: '#8d99ae' },
+    { x: 3188, y: 770, w: 56, h: 60, tipo: 'casa', cor: '#4cc9f0' },
+    { x: 3188, y: 845, w: 56, h: 55, tipo: 'casa', cor: '#f15bb5' },
+    { x: 3548, y: 880, w: 30, h: 30, tipo: 'torre', cor: '#adb5bd' },
+    { x: 3540, y: 1112, w: 30, h: 26, tipo: 'torre', cor: '#adb5bd' }
+  ];
+  function noPredio(x, y, m) {
+    m = m || 0;
+    for (const p of PREDIOS) if (noRect(x, y, p, m)) return true;
+    for (const g of GARAGENS) if (noRect(x, y, g, m)) return true;
+    return false;
+  }
+  function lugarLutador(i) { const g = GARAGENS[i]; return { x: g.x + g.w / 2, y: g.y - 12 }; }   // à porta da garagem
+  const ESPERA_RINGUE = { x: ARENA.x + 50, y: ARENA.y };                                            // onde o próximo espera no ringue
+  const LUTADORES = [
+    { nome: 'Robô Parafuso', cor: '#f4a261', cor2: '#e76f51', k: 0.9, golpes: 5, v: 70, cd: [1.6, 2.4], forca: 0.10 },
+    { nome: 'Robô Mola', cor: '#90be6d', cor2: '#43aa8b', k: 1.05, golpes: 7, v: 85, cd: [1.3, 2.0], forca: 0.12 },
+    { nome: 'Robô Trovão', cor: '#9b5de5', cor2: '#f15bb5', k: 1.25, golpes: 9, v: 95, cd: [1.1, 1.7], forca: 0.14 }
+  ];
+  function noArena(x, y, m) { return noRect(x, y, CIDADE, m || 0); }   // dentro da cidade dos robôs
   const CLAREIRAS = [
     { x: 3150, y: 900, r: 170 }, { x: 3950, y: 1550, r: 170 }, { x: 3500, y: 2350, r: 160 },
     { x: 3250, y: 1350, r: 125 }, { x: 4000, y: 900, r: 160 }, { x: 4080, y: 2750, r: 115 },
@@ -93,6 +126,8 @@
     raposinho: { ic: '🦊', s: 'raposinho', p: 'raposinhos', pri: 9 },
     raposa: { ic: '🦊', s: 'raposa', p: 'raposas', f: true, pri: 8 },
     cascata: { ic: '🌊', lugar: 'A cascata!', pri: 8 },
+    arena: { ic: '🤖', lugar: 'A cidade dos robôs!', pri: 8 },
+    gelo: { ic: '🧊', s: 'carro congelado', p: 'carros congelados', pri: 7 },
     casaarvore: { ic: '🛖', lugar: 'A casa da árvore!', pri: 8 },
     javali: { ic: '🐗', s: 'javali', p: 'javalis', pri: 7 },
     veado: { ic: '🦌', s: 'veado', p: 'veados', pri: 7 },
@@ -168,6 +203,9 @@
   const al = { on: false, ver: -1, scroll: 0, play: 0 };
   let dPrev = false, dNova = false, dMax = 0, dSX = 0, dSY = 0, dLX = 0, dLY = 0, dScroll0 = 0, joyOK = false, cliquePend = null;
   let canvFoto = null, canvVid = null;
+  // 3.ª ronda: o carro do gelo e o robô de luta
+  let gelos = [], parts = [], arena = null, gelCd = 0, socoCd = 0, transPend = false, transBtnHeld = false, fireIc = null, transIc = null, transOrig = null;
+  let ouveBtn = null, ouveTecla = null;
   let VX0 = 0, VY0 = 0, VX1 = 0, VY1 = 0;   // o retângulo do mundo que se está a desenhar
 
   /* ---------- ajudas ---------- */
@@ -354,6 +392,9 @@
       meio: prepLinha([[1500, 950], [2400, 950]]),
       grande: prepLinha([[1030, 1600], [2860, 1600]])
     };
+    // as lutas de robôs precisam de espaço: tiram-se as árvores dali (o resto do bosque fica igual)
+    arvores = arvores.filter(function (a) { return a.especial || !noArena(a.x, a.y, a.r + 40); });
+    arvGrid = new Map(); arvores.forEach(poeGrid);
     geraMini();
     mundoFeito = true;
   }
@@ -387,6 +428,8 @@
       c.fillStyle = '#5cb85c'; c.fillRect(CAMPO.x * s, CAMPO.y * s, CAMPO.w * s, CAMPO.h * s);
       c.fillStyle = '#c2f0a8'; c.fillRect(JARDIM.x * s, JARDIM.y * s, JARDIM.w * s, JARDIM.h * s);
       c.fillStyle = '#e76f51'; c.fillRect(CASA.x * s, CASA.y * s, CASA.w * s, CASA.h * s);
+      c.fillStyle = '#9aa5b1'; c.fillRect(CIDADE.x * s, CIDADE.y * s, CIDADE.w * s, CIDADE.h * s);
+      c.fillStyle = '#4361ee'; circ(c, ARENA.x * s, ARENA.y * s, Math.max(1.5, ARENA.R * s)); c.fill();
       mini = cv;
     } catch (e) { mini = null; }
   }
@@ -479,6 +522,12 @@
       if (bH) bH.textContent = '🎥';
       if (bD) bD.textContent = '🖼️';
     }
+    // 3.ª ronda: o botão 🔄 de transformar é o 🦶 (btnDesliza) com outra cara; a tecla T também serve
+    drone.energia = 1; drone.kx = 0; drone.ky = 0; drone.soco = 0; drone.escudo = 0; drone.escudoCd = 0; drone.semGolpe = 9;
+    gelos = []; parts = []; gelCd = 0; socoCd = 0; transPend = false; transBtnHeld = false;
+    acaoIc = null; fireIc = null; transIc = null;
+    criaArena();
+    ligaTransforma(true);
     tiraClasses();
     if (G.banner) G.banner('🚁 O drone do Isaac', 2600);
     diz('Vamos voar com o drone! Tira fotos aos animais do bosque!', true);
@@ -488,11 +537,50 @@
     if (rec) paraGravar();
     al.on = false; piloto = false;
     hum(0);
+    ligaTransforma(false);
+    if (typeof document !== 'undefined' && document.getElementById) {
+      const bF = document.getElementById('btnFire');
+      if (bF && fireIc && fireIc !== '📸') bF.textContent = '📸';
+    }
+    fireIc = null; transIc = null; acaoIc = null;
     tiraClasses();
   };
+  // o botão 🔄 (btnDesliza) e a tecla T: ouvidos só enquanto se está no drone
+  function ligaTransforma(on) {
+    if (typeof document === 'undefined' || !document.getElementById) return;
+    const b = document.getElementById('btnDesliza');
+    if (on) {
+      if (b && !ouveBtn) {
+        transOrig = b.textContent;
+        ouveBtn = {
+          down: function () { transBtnHeld = true; transPend = true; },
+          up: function () { transBtnHeld = false; }
+        };
+        b.addEventListener('pointerdown', ouveBtn.down);
+        b.addEventListener('pointerup', ouveBtn.up);
+        b.addEventListener('pointercancel', ouveBtn.up);
+        b.addEventListener('pointerleave', ouveBtn.up);
+      }
+      if (!ouveTecla && typeof window !== 'undefined' && window.addEventListener) {
+        ouveTecla = function (e) { if ((e.key === 't' || e.key === 'T') && !e.repeat) transPend = true; };
+        window.addEventListener('keydown', ouveTecla);
+      }
+    } else {
+      if (b && ouveBtn) {
+        b.removeEventListener('pointerdown', ouveBtn.down);
+        b.removeEventListener('pointerup', ouveBtn.up);
+        b.removeEventListener('pointercancel', ouveBtn.up);
+        b.removeEventListener('pointerleave', ouveBtn.up);
+        b.textContent = transOrig || '🦶';
+      }
+      ouveBtn = null;
+      if (ouveTecla && typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('keydown', ouveTecla);
+      ouveTecla = null; transBtnHeld = false; transPend = false;
+    }
+  }
   function tiraClasses() {
     if (typeof document === 'undefined' || !document.body) return;
-    document.body.classList.remove('dn-album', 'dn-rec', 'dn-carrega', 'dn-volta', 'dn-acao');
+    document.body.classList.remove('dn-album', 'dn-rec', 'dn-carrega', 'dn-volta', 'dn-acao', 'dn-trans', 'dn-carro', 'dn-robo');
   }
   function classes() {
     if (typeof document === 'undefined' || !document.body) return;
@@ -505,6 +593,16 @@
     b.toggle('dn-acao', !!ic);
     if (ic && ic !== acaoIc) { const bc = document.getElementById('btnChama'); if (bc) bc.textContent = ic; }
     acaoIc = ic;
+    // 3.ª ronda: o carro do gelo e o robô de luta
+    b.toggle('dn-carro', !!drone && drone.modo === 'carro');
+    b.toggle('dn-robo', !!drone && drone.modo === 'robo');
+    const ti = !al.on && podeTransformar() ? proximaForma() : null;
+    b.toggle('dn-trans', !!ti);
+    if (ti && ti !== transIc) { const bt = document.getElementById('btnDesliza'); if (bt) bt.textContent = ti; }
+    transIc = ti;
+    const fi = drone && drone.modo === 'carro' ? '❄️' : (drone && drone.modo === 'robo' ? '👊' : '📸');
+    if (fi !== fireIc) { const bf = document.getElementById('btnFire'); if (bf) bf.textContent = fi; }
+    fireIc = fi;
   }
 
   /* ---------- o álbum: guardar e ler do telemóvel ---------- */
@@ -597,7 +695,8 @@
     for (const p of passaros) if (dentro(p.x, p.y, 0)) add('passaro');
     if (drone && drone.modo === 'agua') for (const f of peixes) if (dentro(f.x, f.y, -2)) add('peixe');
     for (const b of barcos) if (dentro(b.x, b.y, 8)) add('barco');
-    for (const k of carros) if (dentro(k.x, k.y, 8)) add('carro');
+    for (const k of carros) if (dentro(k.x, k.y, 8)) add(k.gelo > 0 ? 'gelo' : 'carro');
+    if (dentro(ARENA.x, ARENA.y, 40) || dentro(CIDADE.x + CIDADE.w / 2, CIDADE.y + CIDADE.h / 2, 0)) add('arena');
     for (const p of pessoas) if (dentro(p.x, p.y, 0)) add('pessoa');
     for (const p of criancas) if (dentro(p.x, p.y, 0)) add('pessoa');
     if (dentro(CASA.x + CASA.w / 2, CASA.y + CASA.h / 2, 50)) add('casa');
@@ -751,7 +850,9 @@
     }
     const m = Math.hypot(ax, ay);
     if (m > 1) { ax /= m; ay /= m; }
-    const subir = !!I && ((I.isHeld('jump') && !I.isHeld('up')) || I.isHeld('desliza'));
+    // (o 🦶 / C / Shift sobe, mas o 🦶 no ecrã agora é o 🔄 de transformar: esse não sobe)
+    let subir = !!I && ((I.isHeld('jump') && !I.isHeld('up')) || (I.isHeld('desliza') && !transBtnHeld));
+    if (drone && noChao()) subir = false;
     const inp = { ax: ax, ay: ay, subir: subir, foto: !!I && I.justPressed('fire'), grava: !!I && I.justPressed('horn') };
     if (piloto) autopiloto(inp);
     return inp;
@@ -760,6 +861,7 @@
   /* ---------- o piloto automático (para testar): voa pelo bosque a tirar fotos ---------- */
   function autopiloto(inp) {
     inp.subir = false;
+    if (noChao()) viraDrone(true);   // o piloto automático só sabe voar
     if (drone.estado !== 'voa' && !(drone.estado === 'carrega' && drone.bat >= 0.99)) { inp.ax = 0; inp.ay = 0; return; }
     const p = PONTOS_PILOTO[pil.i % PONTOS_PILOTO.length];
     const dx = p.x - drone.x, dy = p.y - drone.y, d = Math.hypot(dx, dy) || 1;
@@ -780,13 +882,22 @@
     const I = G.input;
     const pt = ponteiro();
     if (I && (I.justPressed('door') || I.justPressed('campo'))) alternaAlbum();
-    if (al.on) { atualizaAlbum(dt, pt); hum(0); classes(); return; }
+    if (al.on) { transPend = false; atualizaAlbum(dt, pt); hum(0); classes(); return; }
     tempo += dt;
     const inp = leInput();
+    if (transPend) { transPend = false; transforma(); }
     if (I && I.justPressed('chama')) fazAcao();
-    if (inp.foto) tirarFoto();
+    if (inp.foto) {   // o 📸 é ❄️ no carro do gelo e 👊 no robô de luta
+      if (drone.modo === 'carro') disparaGelo();
+      else if (drone.modo === 'robo') soco();
+      else tirarFoto();
+    }
     if (inp.grava) alternaGravar();
+    gelCd = Math.max(0, gelCd - dt); socoCd = Math.max(0, socoCd - dt);
     atualizaDrone(dt, inp);
+    atualizaGelos(dt);
+    atualizaArena(dt);
+    atualizaParts(dt);
     atualizaVento(dt);
     atualizaPassaros(dt);
     atualizaAnimais(dt);
@@ -822,6 +933,7 @@
     d.cascCd = Math.max(0, d.cascCd - dt);
     if (d.modo === 'toca') { atualizaToca(dt, inp); return; }
     if (d.modo === 'cai') { atualizaCai(dt); return; }
+    if (d.modo === 'carro' || d.modo === 'robo') { atualizaChao(dt, inp); return; }
     if (d.modo === 'agua' && inp.subir) saiAgua();
     d.alt = clamp(d.alt + (inp.subir && d.estado !== 'carrega' ? 1 : -1) * dt * 1.1, 0, 1);
     if (d.modo === 'agua') d.alt = 0;
@@ -864,7 +976,7 @@
         if (d.padT > 0.6) { d.estado = 'carrega'; d.auto = false; d.cheio = false; d.padT = 0; sfx('pop'); texto('🔌 A carregar!', d.x, d.y - 60, '#b9fbc0'); }
       } else d.padT = 0;
     }
-    if (d.estado !== 'carrega' && d.modo !== 'agua') {
+    if (d.estado !== 'carrega' && d.modo === 'ar') {
       const kv = d.estado === 'volta' ? 0.35 : 1;
       d.vx += ventoX * dt * kv; d.vy += ventoY * dt * kv;
     }
@@ -916,14 +1028,18 @@
   }
   function pertoToca() { return dist(drone.x, drone.y, TOCA.x, TOCA.y) < 75 && drone.alt < 0.5; }
   // o botão de ação (btnChama): 🌊 entrar/sair da água, 🦊 entrar/sair da toca
+  // e, na 3.ª ronda: 🤖 virar robô de luta perto das lutas de robôs, 🛡️ o escudo dentro do ringue
   function acaoDisponivel() {
     const d = drone;
     if (!d || d.estado !== 'voa') return null;
     if (d.modo === 'agua') return '🚁';
     if (d.modo === 'toca') return '⬆️';
+    if (d.modo === 'robo') return arena && arena.estado === 'luta' ? '🛡️' : null;
+    if (d.modo === 'carro') return pertoArena() ? '🤖' : null;
     if (d.modo !== 'ar') return null;
     if (pertoToca()) return '🦊';
     if (naAgua(d.x, d.y)) return '🌊';
+    if (pertoArena()) return '🤖';
     return null;
   }
   function fazAcao() {
@@ -931,7 +1047,9 @@
     if (!d || d.estado !== 'voa') return;
     if (d.modo === 'agua') saiAgua();
     else if (d.modo === 'toca') saiToca();
-    else if (d.modo === 'ar') { if (pertoToca()) entraToca(); else if (naAgua(d.x, d.y)) entraAgua(); }
+    else if (d.modo === 'robo') escudo();
+    else if (d.modo === 'carro') { if (pertoArena()) viraRobo(); }
+    else if (d.modo === 'ar') { if (pertoToca()) entraToca(); else if (naAgua(d.x, d.y)) entraAgua(); else if (pertoArena()) viraRobo(); }
   }
   function salpicos(x, y, n) {
     for (let i = 0; i < n; i++) ondinhas.push({ x: x + rnd(-30, 30), y: y + rnd(-20, 20), t: rnd(-0.2, 0), gota: true, vx: rnd(-90, 90), vy: rnd(-90, 90) });
@@ -1122,11 +1240,475 @@
     return { tags: tags, label: label, ic: ic, pri: pri, cont: {} };
   }
 
+  /* =====================================================================
+     3.ª RONDA (Isaac, 2026-12-01): "podemos congelar os carros, porque transformamo-nos em carros que
+     disparam gelo, e se tiverem pouca bateria o gelo ajuda a ter mais bateria. E transforma-nos num
+     robô de luta, porque lá longe, ao pé do rio e da cascata, havia lutas e nós esperávamos. Tem de
+     haver um botão de robô de luta."
+     - 🔄 (o botão btnDesliza com outra cara, ou a tecla T) transforma: drone 🛸 → carro do gelo 🚙 →
+       (só ao pé das lutas) robô de luta 🤖 → drone. O botão mostra a PRÓXIMA forma.
+     - Ao pé das lutas o botão de ação mostra 🤖: é o botão de robô de luta.
+     - CARRO DO GELO: anda no chão (a água não deixa passar, menos na ponte). ❄️ (o 📸) dispara bolas de
+       gelo: um carro da aldeia fica congelado uns segundos e depois descongela ("Brrr!") e segue. Quem
+       vai lá dentro está bem. Congelar dá bateria (+15%) e com pouca bateria o carro não volta a casa.
+     - CIDADE DOS ROBÔS (o Isaac explicou: eles não vêm, estão noutra parte e nós é que vamos lá): uma
+       cidade de metal com fábrica, casas, torres de antenas e garagens, robôs que passeiam e acenam e
+       um ringue na praça. O Robô Parafuso, o Robô Mola e o Robô Trovão vivem lá; o próximo espera no
+       ringue e a luta começa logo que o nosso robô lá entra.
+       👊 (o 📸) dá socos, 🛡️ (o botão de ação) é o escudo. Os robôs não se estragam: abanam, saltam
+       faíscas, ficam tontos com estrelinhas, dizem "Ganhaste! Somos amigos!" e vão para as bancadas.
+       Os socos deles só nos fazem abanar e gastam um bocadinho de energia (que volta a encher); com
+       pouca energia somos empurrados para fora e podemos voltar. Nunca se perde.
+     ===================================================================== */
+  function noChao() { return !!drone && (drone.modo === 'carro' || drone.modo === 'robo'); }
+  function pertoArena() { return !!drone && noRect(drone.x, drone.y, CIDADE, 200); }   // perto da cidade dos robôs
+  function molhado(x, y) { return (naAgua(x, y) || noLago(x, y, 10)) && dist(x, y, PONTE.x, PONTE.y) > 75; }
+  function podeTransformar() {
+    const d = drone;
+    if (!d || (d.modo !== 'ar' && d.modo !== 'carro' && d.modo !== 'robo')) return false;
+    return d.estado === 'voa' || (d.estado === 'carrega' && !d.auto);
+  }
+  function proximaForma() {
+    const m = drone.modo;
+    if (m === 'ar') return '🚙';
+    if (m === 'carro') return pertoArena() ? '🤖' : '🛸';
+    return '🛸';
+  }
+  function transforma() {
+    const d = drone;
+    if (!d) return null;
+    if (!podeTransformar()) {
+      if (d.modo === 'agua') texto('Primeiro sai da água!', d.x, d.y - 50, '#caf0f8');
+      return d.modo;
+    }
+    if (d.modo === 'ar') viraCarro();
+    else if (d.modo === 'carro') { if (pertoArena()) viraRobo(); else viraDrone(); }
+    else viraDrone();
+    return d.modo;
+  }
+  function prepTrans() {
+    const d = drone;
+    if (d.estado === 'carrega') { d.estado = 'voa'; d.inicio = false; d.padT = 0; }
+    d.vx *= 0.3; d.vy *= 0.3; d.kx = 0; d.ky = 0; d.wob = 0.5; d.soco = 0; d.escudo = 0;
+    poof(d.x, d.y, 'brilho', 18);
+    sfx('suit');
+  }
+  function viraCarro() {
+    const d = drone;
+    if (molhado(d.x, d.y)) { texto('Aqui é água!', d.x, d.y - 50, '#caf0f8'); diz('Aqui é água! O carro só anda na terra.'); return false; }
+    prepTrans(); pausaArena();
+    d.modo = 'carro'; d.alt = 0;
+    if (stats) stats.carro = (stats.carro || 0) + 1;
+    if (G.banner) G.banner('🚙❄️ Carro do gelo!', 2400);
+    diz('Somos um carro que dispara gelo! Carrega no gelo para congelar os carros!', true);
+    popup = { txt: '❄️ dispara gelo   🔄 transforma', t: 3 };
+    return true;
+  }
+  function viraRobo() {
+    const d = drone;
+    if (!pertoArena()) { texto('A cidade dos robôs é ao pé da cascata!', d.x, d.y - 50, '#ffd60a'); diz('O robô de luta é na Cidade dos Robôs, ao pé da cascata!'); return false; }
+    prepTrans();
+    d.modo = 'robo'; d.alt = 0; d.energia = 1; d.semGolpe = 9;
+    if (stats) stats.robo = (stats.robo || 0) + 1;
+    if (G.banner) G.banner('🤖 Robô de luta!', 2400);
+    diz('Somos um robô de luta! Entra no ringue da Cidade dos Robôs!', true);
+    popup = { txt: '👊 soco   🛡️ escudo   🔄 transforma', t: 3 };
+    return true;
+  }
+  function viraDrone(calado) {
+    const d = drone;
+    prepTrans(); pausaArena();
+    d.modo = 'ar'; d.alt = 0.45; d.cascCd = 1.5;
+    if (!calado) { texto('🛸 Drone outra vez!', d.x, d.y - 50); diz('Somos um drone outra vez!'); }
+    return true;
+  }
+
+  // andar no chão: o carro do gelo e o robô de luta
+  function atualizaChao(dt, inp) {
+    const d = drone, robo = d.modo === 'robo', A = ARENA;
+    const est = arena ? arena.estado : 'livre';
+    const noRingue = robo && (est === 'luta' || est === 'festa');
+    const ax = inp.ax, ay = inp.ay;
+    const vmax = (robo ? DIF.VROBO : DIF.VCARRO) * (d.bat < 0.05 ? 0.6 : 1);
+    const mag = Math.hypot(ax, ay);
+    const k = Math.min(1, dt * (mag > 0.05 ? 3.2 : 2.6));
+    d.vx += (ax * vmax - d.vx) * k; d.vy += (ay * vmax - d.vy) * k;
+    const e = Math.exp(-6 * dt); d.kx *= e; d.ky *= e;
+    const mx = (d.vx + d.kx) * dt, my = (d.vy + d.ky) * dt;
+    // a água e as casas da cidade dos robôs não deixam passar (a água deixa na ponte); se já lá estiver deixa sair
+    const trava = function (x, y) { return molhado(x, y) || noPredio(x, y, 16); };
+    const ja = trava(d.x, d.y);
+    if (ja || !trava(d.x + mx, d.y)) d.x += mx; else { d.vx *= -0.2; d.kx = 0; }
+    if (ja || !trava(d.x, d.y + my)) d.y += my; else { d.vy *= -0.2; d.ky = 0; }
+    // o ringue: lá dentro fica-se a lutar; o carro (e o robô a descansar) não entra
+    const dd = dist(d.x, d.y, A.x, A.y);
+    if (noRingue) {
+      const rm = A.R - 26;
+      if (dd > rm) { d.x = A.x + (d.x - A.x) / dd * rm; d.y = A.y + (d.y - A.y) / dd * rm; }
+    } else if ((!robo || (arena && (arena.cool > 0 || !arena.op))) && dd < A.R + 16) {
+      const an = Math.atan2(d.y - A.y, d.x - A.x);
+      d.x = A.x + Math.cos(an) * (A.R + 16); d.y = A.y + Math.sin(an) * (A.R + 16);
+    }
+    d.x = clamp(d.x, 100, WW - 100); d.y = clamp(d.y, 100, WH - 100);
+    const spd = Math.hypot(d.vx, d.vy);
+    const op = arena && arena.op;
+    if (robo && est === 'luta' && op) d.ang += difAng(d.ang, Math.atan2(op.y - d.y, op.x - d.x)) * Math.min(1, dt * 8);
+    else if (spd > 20) d.ang += difAng(d.ang, Math.atan2(d.vy, d.vx)) * Math.min(1, dt * 6);
+    d.alt = 0; d.hgt += (0 - d.hgt) * Math.min(1, dt * 4);
+    d.prop += spd * dt;
+    d.wob = Math.max(0, d.wob - dt * 1.2);
+    d.soco = Math.max(0, d.soco - dt * 4);
+    d.escudo = Math.max(0, d.escudo - dt); d.escudoCd = Math.max(0, d.escudoCd - dt);
+    // a energia do robô volta a encher (devagar no ringue, depressa cá fora)
+    d.semGolpe += dt;
+    if (robo && est === 'luta') { if (d.semGolpe > 1.5) d.energia = Math.min(1, d.energia + 0.08 * dt); }
+    else d.energia = Math.min(1, d.energia + 0.35 * dt);
+    // a bateria gasta pouquinho e nunca acaba no chão (o gelo carrega)
+    const g = DIF.GASTO_CARRO * (0.5 + 0.5 * clamp(spd / vmax, 0, 1));
+    d.bat = Math.max(0.02, d.bat - g * dt);
+    if (d.bat > DIF.FRACA + 0.05) d.avisou = false;
+    if (d.bat < DIF.FRACA && !d.avisou) {
+      d.avisou = true;
+      if (G.banner) G.banner('🔋 Pouca bateria!', 2400);
+      diz(robo ? 'Pouca bateria! Vira carro do gelo e congela os carros!' : 'Pouca bateria! Congela os carros para ganhar bateria!', true);
+      sfx('beep');
+    }
+  }
+  function ganhaBat(v, x, y) {
+    const d = drone, antes = d.bat;
+    d.bat = Math.min(1, d.bat + v);
+    if (d.bat > DIF.FRACA + 0.05) d.avisou = false;
+    texto(v >= 0.1 ? '+bateria ⚡' : '+⚡', x, y, '#b9fbc0');
+    if (antes < DIF.FRACA && d.bat >= DIF.FRACA) diz('Boa! Já temos mais bateria!', true);
+  }
+
+  // as bolas de gelo ❄️
+  let batGeloT = 0;
+  function disparaGelo() {
+    const d = drone;
+    if (gelCd > 0) return null;
+    gelCd = DIF.GELO_CD;
+    const ca = Math.cos(d.ang), sa = Math.sin(d.ang);
+    const fv = Math.max(0, d.vx * ca + d.vy * sa);
+    gelos.push({ x: d.x + ca * 30, y: d.y + sa * 30, vx: ca * (DIF.GELO_V + fv), vy: sa * (DIF.GELO_V + fv), t: 0, rot: 0 });
+    d.soco = 1;   // o canhão recua um bocadinho
+    sfx('pew');
+    if (stats) stats.gelos = (stats.gelos || 0) + 1;
+    return gelos.length;
+  }
+  function atualizaGelos(dt) {
+    batGeloT = Math.max(0, batGeloT - dt);
+    for (const g of gelos) {
+      g.x += g.vx * dt; g.y += g.vy * dt; g.t += dt; g.rot += dt * 8;
+      if (Math.random() < dt * 25) parts.push({ x: g.x, y: g.y, vx: rnd(-20, 20), vy: rnd(-20, 20), t: 0, life: 0.4, tipo: 'neve' });
+      let bateu = null;
+      for (const k of carros) if (k.x !== undefined && dist(g.x, g.y, k.x, k.y) < 28) { bateu = k; break; }
+      if (bateu) {
+        g.morto = true;
+        if (bateu.gelo > 0) { bateu.gelo = Math.max(bateu.gelo, DIF.CONGELA_T * 0.6); poof(g.x, g.y, 'neve', 8); sfx('pop'); if (batGeloT <= 0) { batGeloT = 1.2; ganhaBat(DIF.BAT_GELO, g.x, g.y - 20); } }
+        else congelaCarro(bateu);
+        continue;
+      }
+      let coisa = g.t > 0.06 && (!!sobCopa(g.x, g.y) || noRect(g.x, g.y, CASA, 0) || noRect(g.x, g.y, CELEIRO, 0));
+      if (!coisa && g.t > 0.06) for (const h of casas) if (noRect(g.x, g.y, h, 0)) { coisa = true; break; }
+      if (coisa) {
+        g.morto = true; poof(g.x, g.y, 'neve', 9); sfx('pop');
+        if (batGeloT <= 0) { batGeloT = 1.2; ganhaBat(DIF.BAT_GELO, g.x, g.y - 20); }
+        continue;
+      }
+      if (g.t > DIF.GELO_VIDA || g.x < 0 || g.y < 0 || g.x > WW || g.y > WH) { g.morto = true; poof(g.x, g.y, 'neve', 6); }
+    }
+    gelos = gelos.filter(function (g) { return !g.morto; });
+  }
+  function congelaCarro(k) {
+    k.gelo = DIF.CONGELA_T;
+    if (stats) stats.congelados = (stats.congelados || 0) + 1;
+    texto('Congelado! ❄️', k.x, k.y - 34, '#caf0f8');
+    poof(k.x, k.y, 'neve', 18);
+    sfx('brrr');
+    ganhaBat(DIF.BAT_CARRO, k.x, k.y - 62);
+    diz(escolhe(['Congelado!', 'Ficou de gelo!', 'Brrr, que frio!']));
+    return k;
+  }
+
+  // as faíscas, a neve, os brilhos e os papelinhos
+  function poof(x, y, tipo, n) {
+    const CF = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93', '#ff8fab'];
+    for (let i = 0; i < n; i++) {
+      const an = rnd(0, TAU), v = rnd(50, tipo === 'confete' ? 220 : 160);
+      parts.push({ x: x, y: y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, t: 0, life: rnd(0.45, 0.9), tipo: tipo, cor: tipo === 'confete' ? escolhe(CF) : null, rot: rnd(0, TAU) });
+    }
+    if (parts.length > 350) parts.splice(0, parts.length - 350);
+  }
+  function atualizaParts(dt) {
+    const e = Math.exp(-2.5 * dt);
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= e; p.vy *= e; p.t += dt; if (p.rot !== undefined) p.rot += dt * 6; }
+    parts = parts.filter(function (p) { return p.t < p.life; });
+  }
+
+  /* ---------- a cidade dos robôs e as lutas no ringue da praça ----------
+     (Isaac: "não são eles que vêm, eles estão noutra parte; nós é que lutamos na cidade, noutra parte")
+     Os lutadores vivem na cidade, cada um à porta da sua garagem. O próximo espera dentro do ringue;
+     quando o robô entra no ringue a luta começa logo. Quando um fica amigo, vai para a roda do público
+     e o seguinte sai da garagem e vem a andar até ao ringue. */
+  function criaArena() {
+    const A = ARENA, seats = [];
+    for (let i = 0; i < 12; i++) { const an = 0.9 + i * (TAU - 1.8) / 11, r = A.R + 36; seats.push({ x: A.x + Math.cos(an) * r, y: A.y + Math.sin(an) * r, an: an }); }
+    const CR = [['#adb5bd', '#ef476f'], ['#ced4da', '#118ab2'], ['#ffd166', '#06d6a0'], ['#cdb4db', '#ff8fab'], ['#a8dadc', '#e63946'], ['#e9c46a', '#264653']];
+    const pubSeats = [0, 2, 4, 7, 9, 11];
+    arena = {
+      estado: 'livre', t: 0, adv: 0, op: null, viva: 0, cool: 0, vitorias: 0, campeao: 0, trofeu: 0, seats: seats,
+      dentro: false, chegouT: 0,
+      publico: pubSeats.map(function (s, i) { return { cor: CR[i][0], cor2: CR[i][1], seat: s }; }),
+      fans: [],
+      // os robôs que moram na cidade e passeiam na rua (acenam quando passamos)
+      gente: [0, 1, 2, 3, 4].map(function (i) {
+        return { x: RUA.x + 40 + i * 80, y: RUA.y + (i % 2 ? 44 : 16), v: rnd(28, 45) * (i % 2 ? 1 : -1), cor: CR[(i + 2) % 6][0], cor2: CR[(i + 2) % 6][1], acena: 0, passo: 0 };
+      })
+    };
+    arena.op = novoOp(0, true);
+  }
+  function seatLivre() {
+    const usados = {};
+    arena.publico.forEach(function (p) { usados[p.seat] = true; });
+    arena.fans.forEach(function (f) { usados[f.seat] = true; });
+    for (let i = 0; i < arena.seats.length; i++) if (!usados[i]) return i;
+    return Math.floor(Math.random() * arena.seats.length);
+  }
+  function atualizaArena(dt) {
+    if (!arena || !drone) return;
+    const A = ARENA, d = drone, robo = d.modo === 'robo';
+    arena.viva = Math.max(0, arena.viva - dt); arena.cool = Math.max(0, arena.cool - dt);
+    arena.trofeu = Math.max(0, arena.trofeu - dt); arena.chegouT = Math.max(0, arena.chegouT - dt);
+    // chegar à cidade
+    const dentro = d.modo !== 'toca' && noRect(d.x, d.y, CIDADE, 0);
+    if (dentro && !arena.dentro && arena.chegouT <= 0) {
+      arena.chegouT = 25;
+      if (G.banner) G.banner('🤖 Cidade dos Robôs!', 2400);
+      diz(robo ? 'Chegámos à Cidade dos Robôs! Entra no ringue para lutar!' : 'Chegámos à Cidade dos Robôs!', true);
+    }
+    arena.dentro = dentro;
+    // os robôs da cidade passeiam e acenam
+    let ola = false;
+    for (const g of arena.gente) {
+      g.x += g.v * dt; g.passo += Math.abs(g.v) * dt;
+      if (g.x < RUA.x + 20) { g.x = RUA.x + 20; g.v = Math.abs(g.v); }
+      if (g.x > RUA.x + RUA.w - 20) { g.x = RUA.x + RUA.w - 20; g.v = -Math.abs(g.v); }
+      const perto = d.estado !== 'carrega' && dist(g.x, g.y, d.x, d.y) < 170;
+      g.acena = perto ? 1 : Math.max(0, g.acena - dt);
+      if (perto) ola = true;
+    }
+    if (ola && olaT <= 0) { olaT = 4; const g = escolhe(arena.gente); texto(escolhe(['Olá!', 'Bip bup!', 'Bem-vindo!']), g.x, g.y - 34, '#caf0f8'); }
+    if (!robo && arena.estado === 'luta') pausaArena();
+    switch (arena.estado) {
+      case 'livre':
+        opAnda(dt);
+        if (robo && arena.op && arena.cool <= 0 && d.estado === 'voa' && dist(d.x, d.y, A.x, A.y) < A.R + 8) comecaLuta();
+        break;
+      case 'luta':
+        opAI(dt);
+        if (arena.estado === 'luta' && d.energia <= DIF.ENERGIA_MIN) expulso();
+        break;
+      case 'festa':
+        arena.t -= dt; arena.viva = 1;
+        if (Math.random() < dt * 6) poof(A.x + rnd(-90, 90), A.y + rnd(-90, 90), 'confete', 10);
+        if (arena.t <= 0) acabaFesta();
+        break;
+    }
+  }
+  function comecaLuta() {
+    const d = drone, op = arena.op;
+    d.vx *= 0.3; d.vy *= 0.3; d.kx = 0; d.ky = 0;
+    arena.estado = 'luta';
+    poof(d.x, d.y, 'brilho', 12);
+    const nome = op.def.nome;
+    if (G.banner) G.banner('🥊 ' + nome + '!', 2200);
+    diz(op.chega ? 'Vamos lutar! O ' + nome + ' já vem aí!' : 'Vamos lutar com o ' + nome + '!', true);
+    sfx('apito'); sfx('multidao');
+  }
+  // noRingue: o lutador já está à espera no ringue; senão sai da garagem e vem a andar
+  function novoOp(i, noRingue) {
+    const def = LUTADORES[i], casa = lugarLutador(i), p = noRingue ? ESPERA_RINGUE : casa;
+    return { i: i, def: def, x: p.x, y: p.y, ang: Math.PI, vx: 0, vy: 0, kx: 0, ky: 0, wob: 0, soco: 0,
+      cd: rnd(1.0, 1.6), carga: 0, golpes: 0, tonto: 0, passo: 0, chega: !noRingue };
+  }
+  // fora da luta: vem a andar da garagem, ou volta ao seu lugar no ringue e espera
+  function opAnda(dt) {
+    const op = arena.op, A = ARENA;
+    if (!op) return false;
+    op.wob = Math.max(0, op.wob - dt * 1.5); op.soco = Math.max(0, op.soco - dt * 4);
+    const e = Math.exp(-6 * dt); op.kx *= e; op.ky *= e;
+    op.tonto = 0; op.carga = 0;
+    const dx = ESPERA_RINGUE.x - op.x, dy = ESPERA_RINGUE.y - op.y, dd = Math.hypot(dx, dy);
+    if (dd > 6) {
+      const v = op.chega ? 150 : 60;
+      op.vx = dx / dd * v; op.vy = dy / dd * v;
+      op.ang += difAng(op.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
+    } else {
+      op.vx = 0; op.vy = 0;
+      if (op.chega) {
+        op.chega = false;
+        texto(op.def.nome + '!', op.x, op.y - 60, '#ffd60a');
+        poof(op.x, op.y, 'brilho', 10);
+        if (arena.estado === 'luta') { if (G.banner) G.banner('🥊 ' + op.def.nome + '!', 2000); sfx('apito'); }
+      }
+      op.ang += difAng(op.ang, Math.PI + Math.sin(tempo * 0.8) * 0.4) * Math.min(1, dt * 3);   // a aquecer, a olhar para a entrada
+      op.soco = Math.max(op.soco, Math.max(0, Math.sin(tempo * 5)) * 0.5);
+    }
+    op.x += (op.vx + op.kx) * dt; op.y += (op.vy + op.ky) * dt;
+    op.passo += Math.hypot(op.vx, op.vy) * dt;
+    return op.chega;
+  }
+  function opAI(dt) {
+    const op = arena.op, d = drone, A = ARENA;
+    if (!op) return;
+    if (op.chega) { opAnda(dt); return; }   // ainda vem a caminho do ringue
+    const def = op.def;
+    op.wob = Math.max(0, op.wob - dt * 1.5); op.soco = Math.max(0, op.soco - dt * 4);
+    const e = Math.exp(-6 * dt); op.kx *= e; op.ky *= e;
+    let dx = d.x - op.x, dy = d.y - op.y, dd = Math.hypot(dx, dy) || 1;
+    const ux = dx / dd, uy = dy / dd;
+    if (op.tonto > 0) {
+      // tonto com estrelinhas, sentado; depois vai para o público
+      op.tonto -= dt; op.vx *= 0.8; op.vy *= 0.8; op.ang += dt * 3;
+      if (op.tonto <= 0) { vaiParaBancada(op); return; }
+    } else {
+      op.ang += difAng(op.ang, Math.atan2(dy, dx)) * Math.min(1, dt * 6);
+      const alcance = 50 + 24 * def.k;
+      if (op.carga > 0) {   // a preparar o soco (vê-se o "!")
+        op.vx *= 0.85; op.vy *= 0.85;
+        op.carga -= dt;
+        if (op.carga <= 0) {
+          op.carga = 0; op.soco = 1; op.cd = rnd(def.cd[0], def.cd[1]);
+          if (dd < alcance + 20) {
+            if (d.escudo > 0) {
+              texto('🛡️ Defendido!', d.x, d.y - 60, '#caf0f8'); sfx('escudo');
+              op.kx -= ux * 180; op.ky -= uy * 180; op.wob = 0.6;
+              poof(d.x + ux * 30, d.y + uy * 30, 'brilho', 8);
+            } else {
+              d.wob = 0.9; d.energia = Math.max(0, d.energia - def.forca); d.semGolpe = 0;
+              d.kx += ux * 230; d.ky += uy * 230;
+              poof((d.x + op.x) / 2, (d.y + op.y) / 2, 'faisca', 10);
+              sfx('boing');
+              texto(escolhe(['Bum!', 'Uau!', 'Ups!']), d.x, d.y - 50, '#ffe066');
+            }
+          } else sfx('whoosh');
+        }
+      } else if (dd > alcance) {
+        op.vx += (ux * def.v - op.vx) * Math.min(1, dt * 4); op.vy += (uy * def.v - op.vy) * Math.min(1, dt * 4);
+        op.cd -= dt * 0.5;
+      } else {
+        op.vx *= 0.8; op.vy *= 0.8;
+        op.cd -= dt;
+        if (op.cd <= 0) op.carga = 0.55;
+      }
+    }
+    op.x += (op.vx + op.kx) * dt; op.y += (op.vy + op.ky) * dt;
+    op.passo += Math.hypot(op.vx, op.vy) * dt;
+    // não se atravessam um ao outro
+    dx = d.x - op.x; dy = d.y - op.y; dd = Math.hypot(dx, dy) || 1;
+    const rmin = 30 + 24 * def.k;
+    if (dd < rmin) { const f = (rmin - dd) / 2; d.x += dx / dd * f; d.y += dy / dd * f; op.x -= dx / dd * f; op.y -= dy / dd * f; }
+    const rm = A.R - 22 * def.k, da = dist(op.x, op.y, A.x, A.y);
+    if (da > rm) { op.x = A.x + (op.x - A.x) / da * rm; op.y = A.y + (op.y - A.y) / da * rm; }
+  }
+  function vaiParaBancada(op) {
+    poof(op.x, op.y, 'brilho', 14);
+    arena.fans.push({ cor: op.def.cor, cor2: op.def.cor2, seat: seatLivre(), op: true });
+    arena.op = null; arena.adv++;
+    if (arena.adv >= LUTADORES.length) { festa(); return; }
+    // o seguinte sai da garagem e vem a andar até ao ringue
+    arena.op = novoOp(arena.adv, false);
+    const prox = arena.op.def.nome;
+    texto('Vem aí o ' + prox + '!', arena.op.x, arena.op.y - 50, '#ffd60a');
+    diz('Agora vem o ' + prox + '!', true);
+  }
+  function soco() {
+    const d = drone;
+    if (socoCd > 0) return false;
+    socoCd = DIF.SOCO_CD; d.soco = 1; d.lado = !d.lado;   // um soco com cada mão
+    const op = arena && arena.op;
+    if (arena && arena.estado === 'luta' && op && !op.chega && op.tonto <= 0 && dist(d.x, d.y, op.x, op.y) < 62 + 26 * op.def.k) { golpe(op); return true; }
+    sfx('whoosh');
+    return false;
+  }
+  function golpe(op) {
+    const d = drone, dd = dist(d.x, d.y, op.x, op.y) || 1;
+    const ux = (op.x - d.x) / dd, uy = (op.y - d.y) / dd;
+    op.golpes++; op.wob = 1; op.carga = 0; op.cd = Math.max(op.cd, 0.6);
+    op.kx += ux * 260; op.ky += uy * 260;
+    poof((d.x + op.x) / 2, (d.y + op.y) / 2, 'faisca', 12);
+    sfx('kick');
+    texto(escolhe(['Pum!', 'Pow!', 'Boing!', 'Plim!']), op.x, op.y - 50, '#ffe066');
+    arena.viva = 0.8;
+    if (stats) stats.socos = (stats.socos || 0) + 1;
+    if (op.golpes >= op.def.golpes) venceAdv(op);
+  }
+  function venceAdv(op) {
+    const d = drone;
+    op.tonto = 2.6; op.golpes = op.def.golpes; op.carga = 0; op.chega = false;
+    texto('Ganhaste! Somos amigos!', op.x, op.y - 70, '#ffd60a');
+    diz('Ganhaste! Somos amigos!', true);
+    sfx('tada');
+    poof(op.x, op.y, 'brilho', 16);
+    arena.vitorias++;
+    if (stats) stats.vitorias = (stats.vitorias || 0) + 1;
+    ganhaBat(0.1, d.x, d.y - 70);
+    if (G.addStars) G.addStars(1);
+  }
+  function festa() {
+    arena.estado = 'festa'; arena.t = 6; arena.trofeu = 6; arena.campeao++;
+    if (stats) stats.campeao = (stats.campeao || 0) + 1;
+    if (G.addStars) G.addStars(5);
+    if (G.banner) G.banner('🏆 Campeão das lutas de robôs!', 3200);
+    diz('Campeão das lutas de robôs!', true);
+    sfx('tada'); sfx('multidao');
+    poof(ARENA.x, ARENA.y, 'confete', 40);
+  }
+  function acabaFesta() {
+    // a cidade fica pronta para outra vez: os três voltam para as garagens e o primeiro espera no ringue
+    arena.estado = 'livre'; arena.adv = 0; arena.cool = 5;
+    arena.fans = arena.fans.filter(function (f) { return !f.op; });
+    arena.op = novoOp(0, true);
+    if (drone && drone.modo === 'robo') {
+      drone.x = ARENA.x - ARENA.R - 70; drone.y = ARENA.y; drone.vx = 0; drone.vy = 0; drone.kx = 0; drone.ky = 0;
+      diz('Queres lutar outra vez? Entra no ringue!', true);
+    }
+  }
+  function expulso() {
+    // nunca se perde: com pouca energia o robô é empurrado para fora do ringue e pode voltar
+    const A = ARENA, d = drone;
+    arena.estado = 'livre'; arena.cool = 4;
+    if (arena.op) { arena.op.carga = 0; arena.op.tonto = 0; }
+    d.x = A.x - A.R - 60; d.y = A.y; d.vx = 0; d.vy = 0; d.kx = -200; d.ky = 0; d.wob = 1;
+    d.energia = Math.max(d.energia, 0.3);
+    texto('Uf! Para fora!', d.x, d.y - 60, '#ffffff');
+    diz('Uf! Fomos empurrados para fora do ringue. Descansa um bocadinho e volta!', true);
+    sfx('boing');
+    if (stats) stats.empurroes = (stats.empurroes || 0) + 1;
+  }
+  function pausaArena() {
+    if (!arena || arena.estado !== 'luta') return;
+    const op = arena.op;
+    if (op && op.tonto > 0) { vaiParaBancada(op); if (arena.estado === 'festa') return; }
+    if (arena.op) { arena.op.carga = 0; }
+    arena.estado = 'livre'; arena.cool = 1.5;
+  }
+  function escudo() {
+    const d = drone;
+    if (!arena || arena.estado !== 'luta') return false;
+    if (d.escudoCd > 0) return false;
+    d.escudo = DIF.ESCUDO_T; d.escudoCd = DIF.ESCUDO_CD;
+    sfx('escudo');
+    texto('🛡️ Escudo!', d.x, d.y - 60, '#caf0f8');
+    return true;
+  }
+
   /* ---------- o vento ---------- */
   function atualizaVento(dt) {
     if (!vento) {
       ventoT -= dt; ventoX *= 0.9; ventoY *= 0.9;
-      if (ventoT <= 0 && drone.estado === 'voa') {
+      if (ventoT <= 0 && drone.estado === 'voa' && drone.modo === 'ar') {
         vento = { an: rnd(0, TAU), f: rnd(DIF.VENTO_F[0], DIF.VENTO_F[1]), dur: rnd(DIF.VENTO_DUR[0], DIF.VENTO_DUR[1]), t: 0, k: 0 };
         texto('🌬️ Vento!', drone.x, drone.y - 60, '#e0fbfc');
         sfx('whoosh');
@@ -1173,7 +1755,7 @@
     for (const p of passaros) {
       p.x += Math.cos(p.dir) * p.v * dt; p.y += Math.sin(p.dir) * p.v * dt;
       p.vida -= dt; p.fase += dt * (p.susto > 0 ? 26 : 13); p.susto = Math.max(0, p.susto - dt);
-      if (bumpCd <= 0 && drone.estado !== 'carrega' && dist(p.x, p.y, drone.x, drone.y) < 30) {
+      if (bumpCd <= 0 && drone.estado !== 'carrega' && drone.modo === 'ar' && dist(p.x, p.y, drone.x, drone.y) < 30) {
         bumpCd = 3;
         drone.vx += Math.cos(p.dir) * 220; drone.vy += Math.sin(p.dir) * 220;
         drone.wob = 1;
@@ -1207,6 +1789,7 @@
       const an = rnd(0, TAU), rr0 = Math.sqrt(Math.random()) * z.r;
       const x = z.x + Math.cos(an) * rr0, y = z.y + Math.sin(an) * rr0;
       if (noLago(x, y, 20) || distLinha(x, y, RIO) < 40) continue;
+      if (noArena(x, y, 20)) continue;   // os bichos não vão para as lutas de robôs
       if (sobCopa(x, y)) continue;
       return { x: x, y: y };
     }
@@ -1333,6 +1916,16 @@
   /* ---------- carros, barcos, pessoas e o futebol ---------- */
   function atualizaCidade(dt) {
     for (const k of carros) {
+      if (k.gelo > 0) {   // congelado: fica parado dentro do bloco de gelo (quem vai lá dentro está bem e quentinho)
+        k.gelo -= dt;
+        if (k.gelo <= 0) {
+          k.gelo = 0;
+          texto('Brrr! 🥶', k.x, k.y - 30, '#caf0f8');
+          sfx('melt');
+          for (let i = 0; i < 10; i++) parts.push({ x: k.x + rnd(-20, 20), y: k.y + rnd(-12, 12), vx: rnd(-60, 60), vy: rnd(-60, 60), t: 0, life: 0.7, tipo: 'gota', cor: '#90e0ef' });
+        }
+        if (k.x !== undefined) continue;
+      }
       k.s += k.v * k.dir * dt;
       if (k.loop) { k.s = ((k.s % k.L.total) + k.L.total) % k.L.total; }
       else { if (k.s > k.L.total) { k.s = k.L.total; k.dir = -1; } if (k.s < 0) { k.s = 0; k.dir = 1; } }
@@ -1359,7 +1952,11 @@
       }
       const perto = voa && dist(p.x, p.y, drone.x, drone.y) < 160;
       p.acena = perto ? 1 : Math.max(0, p.acena - dt);
-      if (perto && olaT <= 0) { olaT = 4; texto(escolhe(['Olá drone!', 'Olá!', 'Que giro!']), p.x, p.y - 22); }
+      if (perto && olaT <= 0) {
+        olaT = 4;
+        const ola = drone.modo === 'carro' ? ['Olá carro do gelo!', 'Que fresquinho!', 'Olá!'] : (drone.modo === 'robo' ? ['Olá robô!', 'Que robô grande!', 'Olá!'] : ['Olá drone!', 'Olá!', 'Que giro!']);
+        texto(escolhe(ola), p.x, p.y - 22);
+      }
     }
     // futebol: quem está mais perto corre para a bola e chuta para a baliza do outro lado
     const b = bola;
@@ -1519,13 +2116,14 @@
       c.setLineDash([]);
     }
     // o H a piscar quando a bateria está fraca
-    if ((drone.bat < DIF.FRACA && drone.estado === 'voa') || drone.estado === 'volta') {
+    if (((drone.bat < DIF.FRACA && drone.estado === 'voa') || drone.estado === 'volta') && !noChao()) {
       c.strokeStyle = 'rgba(255,214,10,' + (0.5 + 0.5 * Math.sin(tempo * 8)) + ')'; c.lineWidth = 8;
       circ(c, PAD.x, PAD.y, 70 + 8 * Math.sin(tempo * 4)); c.stroke();
     }
     desenhaOndinhas(c);
-    if (drone.modo !== 'agua') sombraDrone(c);
+    if (drone.modo !== 'agua' && !noChao()) sombraDrone(c);
     desenhaDrone(c, tempo);
+    desenhaParts(c);
     for (const tx of textos) {
       const a = 1 - tx.age / tx.life;
       c.globalAlpha = Math.max(0, Math.min(1, a * 2));
@@ -1538,7 +2136,7 @@
     // o drone no ecrã
     const sx = W / 2 + (drone.x - camX) * vs, sy = H / 2 + (drone.y - camY) * vs;
     if (vento) desenhaVento(c, W, H);
-    desenhaVisor(c, sx, sy, vs, t);
+    if (!noChao()) desenhaVisor(c, sx, sy, vs, t);
     if (rec) {   // moldura vermelha à volta do ecrã quando está a gravar
       c.strokeStyle = 'rgba(230,57,70,' + (0.55 + 0.25 * Math.sin(t * 5)) + ')'; c.lineWidth = 6;
       rr(c, 5, 5, W - 10, H - 10, 18); c.stroke();
@@ -1549,6 +2147,7 @@
     }
     joystick(c, u);
     hud(c, u, t);
+    hudLuta(c, u, t);
     miniMapa(c, u, t);
     if (voaFoto) fotoAVoar(c, u, sx, sy, vs);
     if (popup) {
@@ -1586,6 +2185,8 @@
     if (vis(PARQUE.x + 150, PARQUE.y + 110, 240)) parque(c);
     if (vis(LAMA.x, LAMA.y, 160)) lama(c);
     if (vis(TOCA.x, TOCA.y, 120)) toca(c);
+    const veArena = !!arena && vis(CIDADE.x + CIDADE.w / 2, CIDADE.y + CIDADE.h / 2, 420);
+    if (veArena) arenaChao(c);
     if (vis(JARDIM.x + 320, JARDIM.y + 280, 460)) jardim(c);
     for (const k of casas) if (vis(k.x + k.w / 2, k.y + k.h / 2, 120)) telhado(c, k.x, k.y, k.w, k.h, k.cor, k.vert);
     // sombras das árvores
@@ -1595,6 +2196,8 @@
     for (const b of barcos) if (vis(b.x, b.y, 60)) barco(c, b);
     for (const a of animais) if ((a.tipo === 'pato' || a.tipo === 'patinho') && vis(a.x, a.y, 40)) bicho(c, a);
     for (const k of carros) if (vis(k.x, k.y, 50)) carro(c, k);
+    if (veArena) arenaGente(c);
+    desenhaGelos(c);
     for (const a of animais) if (a.tipo !== 'pato' && a.tipo !== 'patinho' && a.estado !== 'toca' && !a.naToca && vis(a.x, a.y, 50)) bicho(c, a);
     for (const p of pessoas) if (vis(p.x, p.y, 40)) pessoa(c, p.x, p.y, p.ang, p.cor, p.cab, p.pele, p.acena, p.passo, 1);
     if (vis(CAMPO.x + 180, CAMPO.y + 120, 260)) {
@@ -2121,7 +2724,24 @@
     c.fillStyle = 'rgba(255,255,255,0.3)'; rr(c, -9, -8, 12, 16, 3); c.fill();
     c.fillStyle = '#fff3b0'; circ(c, 20, -7, 2); c.fill(); circ(c, 20, 7, 2); c.fill();
     c.fillStyle = '#ff4d6d'; c.fillRect(-21, -9, 2, 4); c.fillRect(-21, 5, 2, 4);
+    if (k.gelo > 0) {   // o bloco de gelo (a piscar quando está quase a descongelar)
+      c.globalAlpha = k.gelo < 1 ? 0.55 + 0.4 * Math.sin(tempo * 20) : 1;
+      c.fillStyle = 'rgba(173,232,244,0.62)'; rr(c, -28, -17, 56, 34, 7); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 2.5; rr(c, -28, -17, 56, 34, 7); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(-22, -11); c.lineTo(-10, -11); c.moveTo(-22, -6); c.lineTo(-16, -6); c.moveTo(12, 10); c.lineTo(22, 10); c.stroke();
+      c.globalAlpha = 1;
+    }
     c.restore();
+    if (k.gelo > 0) {   // brilhinhos à volta
+      for (let i = 0; i < 4; i++) {
+        const f = Math.sin(tempo * 5 + i * 1.7);
+        if (f < 0.2) continue;
+        const sx = k.x + Math.cos(i * 1.9) * 26, sy = k.y + Math.sin(i * 2.3) * 20, r = 5 * f;
+        c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(sx - r, sy); c.lineTo(sx + r, sy); c.moveTo(sx, sy - r); c.lineTo(sx, sy + r); c.stroke();
+      }
+    }
   }
 
   function barco(c, b) {
@@ -2159,6 +2779,8 @@
   }
   function desenhaDrone(c, t) {
     const d = drone;
+    if (d.modo === 'carro') { carroGelo(c, d, t); return; }
+    if (d.modo === 'robo') { roboLuta(c, d.x, d.y, d.ang, 1.15, '#4895ef', '#ffd60a', { soco: d.soco, lado: d.lado, wob: d.wob, escudo: d.escudo > 0, passo: d.prop, estrela: true }); return; }
     const spd = Math.hypot(d.vx, d.vy), tilt = clamp(spd / DIF.VMAX_ALTO, 0, 1);
     const k = 1 + 0.45 * d.hgt;
     c.save();
@@ -2196,6 +2818,264 @@
     c.restore();
   }
 
+  /* ---------- 3.ª ronda: o carro do gelo, os robôs e as lutas (vistos de cima; a frente é para +x) ---------- */
+  function carroGelo(c, d, t) {
+    c.save(); c.translate(d.x, d.y);
+    c.rotate(d.ang + d.wob * Math.sin(t * 22) * 0.2);
+    c.fillStyle = 'rgba(0,0,0,0.22)'; rr(c, -22, -12, 54, 32, 10); c.fill();
+    // rodas
+    c.fillStyle = '#212529';
+    [[10, -18], [10, 13], [-20, -18], [-20, 13]].forEach(function (p) { rr(c, p[0], p[1], 13, 5, 2); c.fill(); });
+    // corpo azul do gelo
+    c.fillStyle = '#4cc9f0'; rr(c, -26, -14, 52, 28, 10); c.fill();
+    c.strokeStyle = '#168aad'; c.lineWidth = 2; rr(c, -26, -14, 52, 28, 10); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.55)'; rr(c, -24, -3, 48, 6, 3); c.fill();
+    // vidros
+    c.fillStyle = '#caf0f8'; rr(c, 7, -11, 8, 22, 3); c.fill(); rr(c, -21, -10, 5, 20, 2); c.fill();
+    // o canhão de gelo no tejadilho
+    const rc = d.soco * 5;
+    c.fillStyle = '#e0fbfc'; circ(c, -4, 0, 9); c.fill();
+    c.strokeStyle = '#90e0ef'; c.lineWidth = 2; circ(c, -4, 0, 9); c.stroke();
+    c.fillStyle = '#90e0ef'; rr(c, -2 - rc, -3.5, 28, 7, 3); c.fill();
+    c.fillStyle = '#ffffff'; circ(c, 26 - rc, 0, 4.5); c.fill();
+    c.strokeStyle = '#48cae4'; c.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; c.beginPath(); c.moveTo(-4 - Math.cos(a) * 6, -Math.sin(a) * 6); c.lineTo(-4 + Math.cos(a) * 6, Math.sin(a) * 6); c.stroke(); }
+    // olhinhos (os faróis)
+    c.fillStyle = '#ffffff'; circ(c, 22, -8, 4); c.fill(); circ(c, 22, 8, 4); c.fill();
+    c.fillStyle = '#1b1b1b'; circ(c, 23.5, -8, 2); c.fill(); circ(c, 23.5, 8, 2); c.fill();
+    c.restore();
+  }
+  function roboLuta(c, x, y, ang, k, cor, cor2, o) {
+    o = o || {};
+    const t = tempo;
+    c.save(); c.translate(x, y);
+    c.fillStyle = 'rgba(0,0,0,0.2)'; elipse(c, 5 * k, 7 * k, 30 * k, 26 * k); c.fill();
+    c.rotate(ang + (o.wob || 0) * Math.sin(t * 25) * 0.3);
+    c.scale(k, k);
+    const pas = Math.sin((o.passo || 0) * 0.12) * 5;
+    // pés
+    c.fillStyle = '#495057'; rr(c, -14 + pas, -20, 18, 12, 5); c.fill(); rr(c, -14 - pas, 8, 18, 12, 5); c.fill();
+    // braços e punhos (um soco com cada mão)
+    const s = o.soco || 0;
+    [[-22, o.lado ? s : 0], [22, o.lado ? 0 : s]].forEach(function (b) {
+      c.strokeStyle = '#6c757d'; c.lineWidth = 7; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, b[0]); c.lineTo(10 + b[1] * 26, b[0] * 0.8); c.stroke();
+      c.fillStyle = cor2; circ(c, 12 + b[1] * 26, b[0] * 0.8, 9); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 2; circ(c, 12 + b[1] * 26, b[0] * 0.8, 9); c.stroke();
+    });
+    // corpo
+    c.fillStyle = cor; rr(c, -17, -24, 32, 48, 10); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 2; rr(c, -17, -24, 32, 48, 10); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.35)'; rr(c, -13, -18, 8, 36, 4); c.fill();
+    c.fillStyle = cor2; circ(c, -2, -24, 7); c.fill(); circ(c, -2, 24, 7); c.fill();
+    if (o.estrela) { c.fillStyle = '#ffd60a'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 3 : 7; c.lineTo(-8 + Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); }
+    // cabeça com o visor e os olhos
+    c.fillStyle = '#dee2e6'; circ(c, 4, 0, 13); c.fill();
+    c.strokeStyle = '#adb5bd'; c.lineWidth = 2; circ(c, 4, 0, 13); c.stroke();
+    c.fillStyle = '#1d3557'; rr(c, 9, -10, 8, 20, 4); c.fill();
+    if (o.tonto) {
+      c.strokeStyle = '#ffd60a'; c.lineWidth = 1.6;
+      circ(c, 13, -5, 2.6); c.stroke(); circ(c, 13, 5, 2.6); c.stroke();
+    } else if ((t * 0.7 + x * 0.01) % 3 > 0.12) {
+      c.fillStyle = o.carga > 0 ? '#ff8fab' : '#4cc9f0'; circ(c, 13, -5, 2.6); c.fill(); circ(c, 13, 5, 2.6); c.fill();
+    }
+    // a antena
+    c.strokeStyle = '#6c757d'; c.lineWidth = 2; c.beginPath(); c.moveTo(-2, 0); c.lineTo(-10, -8); c.stroke();
+    c.fillStyle = (t * 2) % 1 < 0.5 ? cor2 : '#ffd60a'; circ(c, -10, -8, 3.2); c.fill();
+    c.restore();
+    if (o.tonto) for (let i = 0; i < 3; i++) { const a = t * 4 + i * TAU / 3; emoji(c, '⭐', x + Math.cos(a) * 20 * k, y - 30 * k + Math.sin(a) * 8 * k, 13 * k); }
+    if (o.escudo) {
+      c.fillStyle = 'rgba(76,201,240,0.18)'; circ(c, x, y, 42 * k); c.fill();
+      c.strokeStyle = 'rgba(76,201,240,' + (0.7 + 0.3 * Math.sin(t * 12)) + ')'; c.lineWidth = 4; circ(c, x, y, 42 * k); c.stroke();
+    }
+    if (o.carga > 0) label(c, '!', x, y - 44 * k, 26, '#ff4d6d', 'center', 'rgba(0,0,0,.6)');
+  }
+  function desenhaGelos(c) {
+    for (const g of gelos) {
+      if (!vis(g.x, g.y, 20)) continue;
+      c.fillStyle = 'rgba(224,251,252,0.95)'; circ(c, g.x, g.y, 7); c.fill();
+      c.strokeStyle = '#48cae4'; c.lineWidth = 2; circ(c, g.x, g.y, 7); c.stroke();
+      c.strokeStyle = '#0096c7'; c.lineWidth = 1.4;
+      for (let i = 0; i < 3; i++) { const a = g.rot + i * Math.PI / 3; c.beginPath(); c.moveTo(g.x - Math.cos(a) * 5, g.y - Math.sin(a) * 5); c.lineTo(g.x + Math.cos(a) * 5, g.y + Math.sin(a) * 5); c.stroke(); }
+    }
+  }
+  function desenhaParts(c) {
+    for (const p of parts) {
+      const a = 1 - p.t / p.life;
+      c.globalAlpha = Math.max(0, a);
+      if (p.tipo === 'neve') { c.fillStyle = '#e0fbfc'; circ(c, p.x, p.y, 3.5); c.fill(); }
+      else if (p.tipo === 'gota') { c.fillStyle = p.cor || '#90e0ef'; circ(c, p.x, p.y, 3); c.fill(); }
+      else if (p.tipo === 'confete') { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillStyle = p.cor; c.fillRect(-4, -2, 8, 4); c.restore(); }
+      else {   // faíscas e brilhos: estrelinhas de 4 pontas
+        const r = (p.tipo === 'faisca' ? 6 : 5) * (0.5 + a);
+        c.strokeStyle = p.tipo === 'faisca' ? '#ffd166' : '#fff3b0'; c.lineWidth = 2.4;
+        c.beginPath(); c.moveTo(p.x - r, p.y); c.lineTo(p.x + r, p.y); c.moveTo(p.x, p.y - r); c.lineTo(p.x, p.y + r); c.stroke();
+      }
+    }
+    c.globalAlpha = 1;
+  }
+  // a cidade dos robôs (o chão, as ruas, as casas e o ringue da praça)
+  function rebites(c, x, y, w, h, passo) {
+    c.fillStyle = 'rgba(255,255,255,0.45)';
+    for (let yy = y + 6; yy < y + h; yy += passo) for (let xx = x + 6; xx < x + w; xx += passo) { circ(c, xx, yy, 1.6); c.fill(); }
+  }
+  function arenaChao(c) {
+    const A = ARENA, C = CIDADE, t = tempo;
+    // o chão da cidade e a praça redonda de chapas de metal
+    c.fillStyle = '#c9cfd6'; rr(c, C.x - 10, C.y - 10, C.w + 20, C.h + 20, 26); c.fill();
+    c.fillStyle = '#b8c0c8'; circ(c, A.x, A.y, A.R + 60); c.fill();
+    c.strokeStyle = 'rgba(90,100,115,0.35)'; c.lineWidth = 2;
+    for (let k = 1; k < 4; k++) { circ(c, A.x, A.y, A.R + 15 * k); c.stroke(); }
+    for (let k = 0; k < 16; k++) { const a = k * TAU / 16; c.beginPath(); c.moveTo(A.x + Math.cos(a) * (A.R + 14), A.y + Math.sin(a) * (A.R + 14)); c.lineTo(A.x + Math.cos(a) * (A.R + 60), A.y + Math.sin(a) * (A.R + 60)); c.stroke(); }
+    // as ruas de chapas, com rebites
+    c.fillStyle = '#8d99ae'; c.fillRect(RUA.x, RUA.y, RUA.w, RUA.h); c.fillRect(A.x - 25, A.y + A.R + 40, 50, RUA.y - (A.y + A.R + 40));
+    c.strokeStyle = 'rgba(40,50,65,0.35)'; c.lineWidth = 2;
+    for (let x = RUA.x + 40; x < RUA.x + RUA.w; x += 40) { c.beginPath(); c.moveTo(x, RUA.y); c.lineTo(x, RUA.y + RUA.h); c.stroke(); }
+    rebites(c, RUA.x, RUA.y, RUA.w, RUA.h, 20);
+    c.strokeStyle = 'rgba(255,214,10,0.8)'; c.lineWidth = 3; c.setLineDash([16, 14]);
+    c.beginPath(); c.moveTo(RUA.x + 10, RUA.y + RUA.h / 2); c.lineTo(RUA.x + RUA.w - 10, RUA.y + RUA.h / 2); c.stroke(); c.setLineDash([]);
+    // as garagens dos lutadores (cada uma da cor do seu robô)
+    GARAGENS.forEach(function (g, i) {
+      const L = LUTADORES[i];
+      c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(g.x + 7, g.y + 8, g.w, g.h);
+      c.fillStyle = L.cor; c.fillRect(g.x, g.y, g.w, g.h);
+      c.fillStyle = 'rgba(0,0,0,0.15)'; c.fillRect(g.x, g.y + g.h / 2, g.w, g.h / 2);
+      c.fillStyle = '#6c757d'; c.fillRect(g.x + 18, g.y, g.w - 36, 16);   // o portão de enrolar
+      c.strokeStyle = '#495057'; c.lineWidth = 1.5;
+      for (let yy = g.y + 4; yy < g.y + 16; yy += 4) { c.beginPath(); c.moveTo(g.x + 18, yy); c.lineTo(g.x + g.w - 18, yy); c.stroke(); }
+      rebites(c, g.x, g.y + 18, g.w, g.h - 18, 18);
+      label(c, L.nome.replace('Robô ', ''), g.x + g.w / 2, g.y + g.h / 2 + 12, 16, '#ffffff', 'center', 'rgba(0,0,0,.5)');
+    });
+    // a fábrica com chaminés a deitar fumo, as casas com janelas acesas e as torres de antenas
+    for (const p of PREDIOS) {
+      c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(p.x + 7, p.y + 8, p.w, p.h);
+      if (p.tipo === 'torre') {
+        c.strokeStyle = '#6c757d'; c.lineWidth = 3; c.strokeRect(p.x, p.y, p.w, p.h);
+        c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + p.w, p.y + p.h); c.moveTo(p.x + p.w, p.y); c.lineTo(p.x, p.y + p.h); c.stroke();
+        const cx = p.x + p.w / 2, cy = p.y + p.h / 2, f = (t * 0.8) % 1;
+        c.strokeStyle = 'rgba(76,201,240,' + (1 - f) + ')'; c.lineWidth = 2; circ(c, cx, cy, 8 + f * 26); c.stroke();
+        c.fillStyle = (t * 1.5) % 1 < 0.5 ? '#ff4d6d' : '#7a1f2e'; circ(c, cx, cy, 5); c.fill();
+        continue;
+      }
+      c.fillStyle = p.cor; rr(c, p.x, p.y, p.w, p.h, 6); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 2; rr(c, p.x, p.y, p.w, p.h, 6); c.stroke();
+      rebites(c, p.x, p.y, p.w, p.h, 16);
+      // janelas acesas (a piscar devagarinho)
+      for (let k = 0; k < 4; k++) {
+        const on = Math.sin(t * 0.7 + k * 1.9 + p.x) > -0.6;
+        c.fillStyle = on ? '#ffe066' : '#495057';
+        c.fillRect(p.x + 6 + (k % 2) * (p.w - 20), p.y + 8 + Math.floor(k / 2) * (p.h - 24), 8, 8);
+      }
+      if (p.tipo === 'fabrica') {
+        [[p.x + 22, p.y + 30], [p.x + 48, p.y + 70]].forEach(function (q, j) {
+          c.fillStyle = '#495057'; circ(c, q[0], q[1], 10); c.fill();
+          c.fillStyle = '#212529'; circ(c, q[0], q[1], 6); c.fill();
+          for (let k = 0; k < 4; k++) {   // o fumo
+            const f = (t * 0.35 + k * 0.25 + j * 0.13) % 1;
+            c.fillStyle = 'rgba(220,225,230,' + (0.6 * (1 - f)) + ')';
+            circ(c, q[0] + 10 + f * 50, q[1] - 6 - f * 30, 6 + f * 12); c.fill();
+          }
+        });
+        // a roda dentada
+        c.save(); c.translate(p.x + p.w / 2, p.y + p.h - 22); c.rotate(t);
+        c.fillStyle = '#ffd60a';
+        for (let k = 0; k < 8; k++) { c.rotate(TAU / 8); c.fillRect(-3, -13, 6, 6); }
+        circ(c, 0, 0, 9); c.fill(); c.fillStyle = p.cor; circ(c, 0, 0, 4); c.fill();
+        c.restore();
+      } else {   // a antena parabólica no telhado
+        c.fillStyle = '#e9ecef'; circ(c, p.x + p.w / 2, p.y + p.h / 2, 9); c.fill();
+        c.strokeStyle = '#6c757d'; c.lineWidth = 2; circ(c, p.x + p.w / 2, p.y + p.h / 2, 9); c.stroke();
+        c.fillStyle = '#6c757d'; circ(c, p.x + p.w / 2, p.y + p.h / 2, 2.5); c.fill();
+      }
+    }
+    // o ringue redondo na praça
+    c.fillStyle = 'rgba(0,0,0,0.18)'; circ(c, A.x + 6, A.y + 8, A.R + 12); c.fill();
+    c.fillStyle = '#577590'; circ(c, A.x, A.y, A.R + 12); c.fill();
+    c.fillStyle = '#4361ee'; circ(c, A.x, A.y, A.R); c.fill();
+    c.fillStyle = '#4895ef'; circ(c, A.x, A.y, A.R * 0.62); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 4; circ(c, A.x, A.y, A.R * 0.62); c.stroke();
+    c.fillStyle = 'rgba(255,214,10,0.45)'; c.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 14 : 32; c.lineTo(A.x + Math.cos(a) * r, A.y + Math.sin(a) * r); }
+    c.closePath(); c.fill();
+    // as cordas (vermelha, branca e azul) e os postes
+    [['#e63946', A.R + 2], ['#ffffff', A.R + 6], ['#1d3557', A.R + 10]].forEach(function (q) { c.strokeStyle = q[0]; c.lineWidth = 3; circ(c, A.x, A.y, q[1]); c.stroke(); });
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8 + Math.PI / 8, px = A.x + Math.cos(a) * (A.R + 6), py = A.y + Math.sin(a) * (A.R + 6);
+      c.fillStyle = '#ffd60a'; circ(c, px, py, 7); c.fill();
+      c.strokeStyle = '#e09f3e'; c.lineWidth = 2; circ(c, px, py, 7); c.stroke();
+    }
+    // bandeiras à volta da praça
+    const CB = ['#e63946', '#ffd60a', '#06d6a0', '#3a86ff', '#ff8fab', '#9b5de5'];
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI + 0.5 + i * (TAU - 1.0) / 5, px = A.x + Math.cos(a) * (A.R + 58), py = A.y + Math.sin(a) * (A.R + 58);
+      c.strokeStyle = '#495057'; c.lineWidth = 3; c.beginPath(); c.moveTo(px, py); c.lineTo(px, py - 34); c.stroke();
+      c.fillStyle = CB[i]; c.beginPath(); c.moveTo(px, py - 34); c.lineTo(px + 20 + Math.sin(t * 6 + i) * 4, py - 28); c.lineTo(px, py - 21); c.closePath(); c.fill();
+    }
+    // a placa da cidade
+    const sx = RUA.x + 105, sy = RUA.y - 12;
+    c.fillStyle = '#495057'; c.fillRect(sx - 90, sy + 10, 6, 14); c.fillRect(sx + 84, sy + 10, 6, 14);
+    c.fillStyle = '#ffd60a'; rr(c, sx - 110, sy - 17, 220, 34, 9); c.fill();
+    c.strokeStyle = '#4361ee'; c.lineWidth = 4; rr(c, sx - 110, sy - 17, 220, 34, 9); c.stroke();
+    label(c, 'CIDADE DOS ROBÔS', sx, sy + 1, 18, '#1d3557', 'center', 'none');
+  }
+  function arenaGente(c) {
+    const A = ARENA, t = tempo;
+    // os robôs que moram na cidade a passear (acenam)
+    for (const g of arena.gente) {
+      const anda = Math.atan2(0, g.v);
+      roboLuta(c, g.x, g.y, g.acena > 0 ? -Math.PI / 2 : anda, 0.6, g.cor, g.cor2, { passo: g.passo, soco: g.acena > 0 ? Math.abs(Math.sin(t * 8)) : 0 });
+    }
+    // o público à volta do ringue (salta quando há socos) e os amigos que já lutaram connosco
+    const pulo = arena.viva > 0 ? Math.abs(Math.sin(t * 14)) * 5 : Math.abs(Math.sin(t * 2)) * 1.2;
+    for (const p of arena.publico) { const s = arena.seats[p.seat]; roboLuta(c, s.x, s.y - pulo * (p.seat % 2 ? 1 : 0.6), s.an + Math.PI, 0.5, p.cor, p.cor2, { soco: arena.viva > 0 ? Math.abs(Math.sin(t * 10 + p.seat)) : 0 }); }
+    for (const f of arena.fans) { const s = arena.seats[f.seat]; roboLuta(c, s.x, s.y - pulo, s.an + Math.PI, 0.55, f.cor, f.cor2, { soco: arena.viva > 0 ? Math.abs(Math.sin(t * 10)) : 0 }); }
+    // os lutadores que ainda não lutaram, cada um à porta da sua garagem
+    for (let i = arena.adv; i < LUTADORES.length; i++) {
+      if (arena.op && arena.op.i === i) continue;
+      const L = LUTADORES[i], f = lugarLutador(i);
+      roboLuta(c, f.x, f.y + Math.sin(t * 3 + i) * 1.5, -Math.PI / 2, L.k * 0.9, L.cor, L.cor2, { soco: Math.max(0, Math.sin(t * 4 + i)) * 0.4 });
+    }
+    // o lutador no ringue (ou a caminho dele)
+    const op = arena.op;
+    if (op) {
+      roboLuta(c, op.x, op.y, op.ang, op.def.k, op.def.cor, op.def.cor2, { soco: op.soco, wob: op.wob, tonto: op.tonto > 0, carga: op.carga, passo: op.passo });
+      if (op.carga <= 0) label(c, op.def.nome, op.x, op.y - 44 * op.def.k, 14, '#ffffff', 'center', 'rgba(0,0,0,.55)');
+    }
+    // a taça do campeão
+    if (arena.trofeu > 0) {
+      const b = Math.abs(Math.sin(t * 4)) * 10;
+      c.fillStyle = 'rgba(255,214,10,0.35)'; circ(c, A.x, A.y, 40 + 6 * Math.sin(t * 6)); c.fill();
+      emoji(c, '🏆', A.x, A.y - 10 - b, 54);
+    }
+  }
+  function hudLuta(c, u, t) {
+    if (!arena || !drone || drone.modo !== 'robo') return;
+    const W = G.W, y = (rec ? 58 : 14) * u, est = arena.estado;
+    if (est === 'festa') {
+      const w = Math.min(W - 24, 300 * u), x = W / 2 - w / 2;
+      c.fillStyle = 'rgba(255,214,10,0.9)'; rr(c, x, y, w, 46 * u, 23 * u); c.fill();
+      label(c, '🏆 Campeão!', W / 2, y + 23 * u, 26 * u, '#1d3557', 'center', 'none');
+      return;
+    }
+    if (est !== 'luta') return;
+    const w = Math.min(W - 24, 470 * u), x = W / 2 - w / 2, h = 56 * u;
+    c.fillStyle = 'rgba(20,40,70,0.7)'; rr(c, x, y, w, h, 18 * u); c.fill();
+    const bw = w * 0.36, bh = 12 * u, by = y + 34 * u;
+    // a minha energia (volta a encher)
+    label(c, '🤖 Tu', x + 14 * u, y + 17 * u, 17 * u, '#ffffff', 'left', 'none');
+    c.fillStyle = 'rgba(255,255,255,0.25)'; rr(c, x + 14 * u, by, bw, bh, bh / 2); c.fill();
+    c.fillStyle = drone.energia > 0.4 ? '#52d273' : '#ffd60a';
+    if (drone.energia > 0.02) { rr(c, x + 14 * u, by, Math.max(bh, bw * drone.energia), bh, bh / 2); c.fill(); }
+    label(c, '🥊', W / 2, y + h / 2, 24 * u, '#ffffff', 'center', 'none');
+    // o adversário: a barra das estrelinhas (quando enche fica tonto e somos amigos)
+    const op = arena.op;
+    const nome = op ? (op.chega ? 'Vem aí o ' + op.def.nome : op.def.nome) : '';
+    label(c, nome + ' 💫', x + w - 14 * u, y + 17 * u, 17 * u, '#ffffff', 'right', 'none');
+    const f = op ? clamp(op.golpes / op.def.golpes, 0, 1) : 0;
+    c.fillStyle = 'rgba(255,255,255,0.25)'; rr(c, x + w - 14 * u - bw, by, bw, bh, bh / 2); c.fill();
+    if (f > 0.02) { c.fillStyle = '#ffd60a'; rr(c, x + w - 14 * u - bw * f, by, Math.max(bh, bw * f), bh, bh / 2); c.fill(); }
+  }
+
   /* ---------- por cima do mundo ---------- */
   function desenhaVento(c, W, H) {
     const k = vento.k;
@@ -2221,6 +3101,13 @@
     if (visor > 0) { c.globalAlpha = Math.min(1, visor * 2); label(c, '📸', x + w - 18, y + 20, 22, '#fff', 'center', 'none'); c.globalAlpha = 1; }
   }
   function setaCasa(c, sx, sy, u, t) {
+    if (noChao()) {   // no chão não se volta a casa: o gelo dá bateria
+      if (drone.bat < DIF.FRACA && Math.sin(t * 6) > -0.5) {
+        const txt = drone.modo === 'carro' ? '❄️ Congela carros = ⚡ bateria!' : '🔄 Vira carro do gelo para ter ⚡';
+        label(c, txt, sx, sy + 66 * u, 22 * u, '#caf0f8', 'center', 'rgba(0,0,0,.65)');
+      }
+      return;
+    }
     const fraca = drone.bat < DIF.FRACA && drone.estado === 'voa';
     if (!fraca && drone.estado !== 'volta') return;
     const an = Math.atan2(PAD.y - drone.y, PAD.x - drone.x);
@@ -2302,6 +3189,7 @@
     emoji(c, '🏠', x + 600 * s, y + 1560 * s, 14 * u);
     emoji(c, '🏘️', x + 1950 * s, y + 820 * s, 14 * u);
     emoji(c, '🌊', x + CASCATA.x * s, y + 640 * s, 12 * u);
+    emoji(c, '🤖', x + ARENA.x * s, y + ARENA.y * s, 12 * u);
     // o que se vê no ecrã e o drone
     const v = vista();
     c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.2;
@@ -2417,7 +3305,13 @@
       missao: missao ? missao.itens.map(function (m) { return m.id + (m.feito ? '✔' : ''); }).join(' ') : '', missoes: stats ? stats.missoes : 0,
       vento: !!vento, passaros: passaros.length, animais: animais.length,
       escondidos: animais.filter(function (a) { return a.escondido; }).length, coruja: coruja ? coruja.acordada : null,
-      piloto: piloto, tempo: +tempo.toFixed(1), stats: stats
+      piloto: piloto, tempo: +tempo.toFixed(1), stats: stats,
+      // 3.ª ronda
+      congelados: carros.filter(function (k) { return k.gelo > 0; }).length, gelos: gelos.length,
+      arena: arena ? arena.estado : null, adversario: arena ? arena.adv : 0, adversarioNome: arena && arena.op ? arena.op.def.nome : null,
+      golpes: arena && arena.op ? arena.op.golpes : 0, energia: +(drone.energia || 0).toFixed(2), escudo: drone.escudo > 0,
+      filaT: 0, opChega: !!(arena && arena.op && arena.op.chega), naCidade: !!(arena && arena.dentro), vitorias: arena ? arena.vitorias : 0, campeao: arena ? arena.campeao : 0,
+      fans: arena ? arena.fans.length : 0, pertoArena: pertoArena(), botaoAcao: acaoIc, botaoTransforma: transIc, botaoFoto: fireIc
     };
   };
   S.api = {
@@ -2440,11 +3334,59 @@
     ve: function () { if (!drone) return null; const r = regiaoFoto(); return veNaFoto(r.x0, r.y0, r.x1, r.y1); },
     animais: function () { return animais.map(function (a) { return { tipo: a.tipo, x: Math.round(a.x), y: Math.round(a.y), estado: a.estado, escondido: a.escondido }; }); },
     lugares: { casa: { x: 565, y: 1475 }, pad: PAD, cascata: { x: 3760, y: 600 }, casaarvore: CASA_ARV, coruja: { x: 4130, y: 2720 }, toca: TOCA, lama: LAMA,
-      veados: { x: 3150, y: 900 }, coelhos: { x: 3950, y: 1550 }, ponte: PONTE, lago: LAGO, futebol: { x: 1760, y: 1140 }, parque: { x: 2185, y: 1145 }, pasto: { x: 480, y: 900 } },
+      veados: { x: 3150, y: 900 }, coelhos: { x: 3950, y: 1550 }, ponte: PONTE, lago: LAGO, futebol: { x: 1760, y: 1140 }, parque: { x: 2185, y: 1145 }, pasto: { x: 480, y: 900 },
+      arena: ARENA, cidade: CIDADE },
     agua: function () { if (!drone) return null; if (drone.modo === 'agua') saiAgua(); else { drone.estado = 'voa'; drone.modo = 'ar'; S.api.voa(LAGO.x, LAGO.y); entraAgua(); } return drone.modo; },
     toca: function () { if (!drone) return null; if (drone.modo === 'toca') saiToca(); else { drone.estado = 'voa'; drone.modo = 'ar'; drone.alt = 0; S.api.voa(TOCA.x, TOCA.y); entraToca(); } return drone.modo; },
     cascata: function () { if (!drone) return null; drone.estado = 'voa'; drone.modo = 'ar'; drone.alt = 0; drone.cascCd = 0; S.api.voa(CASCATA.x, 500); comecaCai(); return drone.modo; },
     acao: function () { fazAcao(); return drone ? drone.modo : null; },
+    // 3.ª ronda: o carro do gelo e o robô de luta
+    transforma: function () { return transforma(); },
+    carro: function () {   // vira carro do gelo atrás de um carro da aldeia, na estrada grande
+      if (!drone) return null;
+      if (drone.modo !== 'ar') { if (noChao()) viraDrone(true); else { drone.modo = 'ar'; } }
+      drone.estado = 'voa'; drone.auto = false;
+      if (carros.length && carros[0].x === undefined) atualizaCidade(0);
+      const livres = carros.filter(function (q) { return !(q.gelo > 0); });
+      const k = livres.filter(function (q) { return q.L === linhas.grande; })[0] || livres[0] || carros[0];
+      const ang = k.ang || 0;
+      S.api.voa(k.x - Math.cos(ang) * 140, k.y - Math.sin(ang) * 140);
+      drone.ang = ang;
+      viraCarro();
+      return { modo: drone.modo, x: Math.round(drone.x), y: Math.round(drone.y), alvo: { x: Math.round(k.x), y: Math.round(k.y) } };
+    },
+    robo: function () {   // vai já para as lutas como robô de luta (a vez chega depressa)
+      if (!drone) return null;
+      if (drone.modo === 'agua' || drone.modo === 'toca' || drone.modo === 'cai') drone.modo = 'ar';
+      drone.estado = 'voa'; drone.auto = false;
+      // na cidade, já dentro do ringue; a luta começa logo (o próximo lutador já lá está)
+      S.api.voa(ARENA.x - 50, ARENA.y);
+      if (drone.modo !== 'robo') viraRobo();
+      arena.cool = 0;
+      if (arena.estado === 'livre' && arena.op) {
+        if (arena.op.chega) { arena.op.x = ESPERA_RINGUE.x; arena.op.y = ESPERA_RINGUE.y; }
+        comecaLuta();
+      }
+      return drone.modo;
+    },
+    congela: function () {   // congela o carro mais perto
+      if (!drone) return 0;
+      let m = null, md = 1e9;
+      for (const k of carros) if (!(k.gelo > 0) && k.x !== undefined) { const d = dist(k.x, k.y, drone.x, drone.y); if (d < md) { md = d; m = k; } }
+      if (m) congelaCarro(m);
+      return carros.filter(function (k) { return k.gelo > 0; }).length;
+    },
+    ganhaLuta: function () {   // acaba já a luta com o adversário de agora
+      if (!arena) return null;
+      const op = arena.op;
+      if (arena.estado === 'luta' && op && op.tonto <= 0) venceAdv(op);
+      return arena.adv;
+    },
+    soco: function () { return soco(); },
+    gelo: function () { return disparaGelo(); },
+    escudo: function () { return escudo(); },
+    energia: function (v) { if (drone && v !== undefined) drone.energia = clamp(+v, 0, 1); return drone ? drone.energia : null; },
+    arena: function () { return arena ? { estado: arena.estado, adv: arena.adv, op: arena.op ? { nome: arena.op.def.nome, golpes: arena.op.golpes, precisa: arena.op.def.golpes, tonto: arena.op.tonto > 0, chega: arena.op.chega } : null, vitorias: arena.vitorias, campeao: arena.campeao, fans: arena.fans.length } : null; },
     limpa: function () { album = []; try { localStorage.removeItem(KF); localStorage.removeItem(KV); } catch (e) { /* nada */ } return 0; },
     dif: DIF
   };

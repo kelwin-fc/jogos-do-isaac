@@ -951,3 +951,23 @@ body.scene-drone.dn-acao #btnChama {
     bottom: calc(232px + env(safe-area-inset-bottom));
   }
 }
+/* 🔄 TRANSFORMAR (pedido do Isaac, 2026-12-01): no drone o 🦶 (btnDesliza) mostra a próxima forma
+   (🚙 carro do gelo, 🤖 robô de luta, 🛸 drone). Fica à esquerda do 📸; ao alto por cima do ⬆.
+   No carro e no robô não se sobe, por isso o ⬆ esconde-se. */
+body.scene-drone.dn-trans #btnDesliza {
+  display: block;
+  left: auto;
+  right: calc(116px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  background: rgba(155, 93, 229, 0.6);
+}
+@media (max-width: 560px) {
+  body.scene-drone.dn-trans #btnDesliza {
+    right: calc(18px + env(safe-area-inset-right));
+    bottom: calc(232px + env(safe-area-inset-bottom));
+  }
+}
+body.scene-drone.dn-carro #btnJump,
+body.scene-drone.dn-robo #btnJump { display: none; }
+body.scene-drone.dn-carro #btnFire { background: rgba(76, 201, 240, 0.6); }
+body.scene-drone.dn-robo #btnFire { background: rgba(255, 140, 66, 0.6); }
