@@ -1109,3 +1109,38 @@ body.scene-lutador.lt-festa .ctl { display: none !important; }
   }
 }
 #btnPlayLutador { background: linear-gradient(#ff9f1c, #c1121f); }
+
+/* A LAIKA VOLTA A CASA: ⬆ e ⬇ à esquerda, 🦴 disparar e 🐶 super latido à direita */
+body.scene-laika #btnJump,
+body.scene-laika #btnDesliza,
+body.scene-laika #btnFire,
+body.scene-laika #btnHorn { display: block; }
+body.scene-laika #btnJump {
+  right: auto;
+  left: calc(18px + env(safe-area-inset-left));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+}
+body.scene-laika #btnDesliza {
+  left: calc(18px + env(safe-area-inset-left));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  background: rgba(140, 220, 255, 0.5);
+}
+body.scene-laika #btnFire { background: rgba(255, 214, 10, 0.55); }
+body.scene-laika #btnHorn {
+  left: auto;
+  right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(255, 143, 171, 0.7);
+}
+body.scene-laika.lk-latido-espera #btnHorn { opacity: 0.4; }
+body.scene-laika.lk-estacao .ctl,
+body.scene-laika.lk-casa .ctl { display: none !important; }
+@media (max-width: 560px) {
+  body.scene-laika #btnJump,
+  body.scene-laika #btnDesliza,
+  body.scene-laika #btnFire,
+  body.scene-laika #btnHorn { width: 80px; height: 80px; font-size: 38px; }
+  body.scene-laika #btnJump,
+  body.scene-laika #btnHorn { bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+#btnPlayLaika { background: linear-gradient(#4361ee, #10002b); }

@@ -30,6 +30,7 @@ const JOGO = [
   'js/leopardos.js',
   'js/aranha.js',
   'js/formula1.js',
+  'js/laika.js',
   'js/lutador.js',
   'js/historias.js',
   'js/historias/tutankamon.js',
