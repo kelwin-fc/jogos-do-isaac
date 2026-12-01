@@ -441,6 +441,9 @@ body.scene-marvel #btnCampo {
   background: rgba(120, 210, 255, 0.55);
 }
 body.scene-marvel.marvel-campo-espera #btnCampo { opacity: 0.4; }
+/* 🌀 o portal do Doutor Estranho: quando é ele que joga, o 🛡️ passa a 🌀 no mesmo sítio
+   (a ele ninguém o apanha, por isso não precisa do campo de força) */
+body.scene-marvel.marvel-estranho #btnCampo { opacity: 1; background: rgba(255, 140, 40, 0.6); }
 /* dentro do restaurante só ficam o ⚡ (comer) e o 🚪 (sair) */
 body.scene-marvel.marvel-dentro #btnLeft,
 body.scene-marvel.marvel-dentro #btnRight,

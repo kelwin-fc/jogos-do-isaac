@@ -236,6 +236,36 @@
         c.fillStyle = '#7b2cbf'; c.beginPath(); c.moveTo(0, 10); c.lineTo(-3, 5); c.lineTo(0, 7); c.lineTo(3, 5); c.closePath(); c.fill();
       }
     },
+    // o Doutor Estranho (pedido do Isaac, 2026-12-01): cabelo escuro com as pontas grisalhas,
+    // bigode e pera, a gola alta da capa vermelha, o amuleto dourado ao peito e um círculo de
+    // magia cor de laranja em cada mão
+    estranho: {
+      ambas: true,
+      atras: function (c) {             // a gola alta da capa, por trás da cabeça
+        c.fillStyle = '#a4161a';
+        c.beginPath(); c.moveTo(-10.5, -50); c.lineTo(-13, -67); c.lineTo(-7.5, -59); c.lineTo(9.5, -59);
+        c.lineTo(15, -67); c.lineTo(12.5, -50); c.closePath(); c.fill();
+      },
+      cabeca: function (c) {
+        c.fillStyle = '#2b2118'; rr(c, -8.6, -71.5, 17.2, 6.5, 3); c.fill();
+        c.fillRect(-8.6, -68, 2.6, 6); c.fillRect(6, -68, 2.6, 6);
+        c.fillStyle = '#c9ced6'; c.fillRect(-8.6, -64.5, 2.6, 3); c.fillRect(6, -64.5, 2.6, 3);
+        c.fillStyle = '#2b2118';
+        c.beginPath(); c.moveTo(-2.8, -55.4); c.quadraticCurveTo(1, -57.6, 4.8, -55.4); c.lineTo(4.2, -54.3);
+        c.quadraticCurveTo(1, -56, -2.2, -54.3); c.closePath(); c.fill();
+        rr(c, -0.4, -53.8, 2.8, 2.8, 1); c.fill();
+      },
+      peito: function (c, o) {
+        c.strokeStyle = '#6b4423'; c.lineWidth = 2.4;             // as faixas cruzadas da túnica
+        c.beginPath(); c.moveTo(-8, -50); c.lineTo(5, -31); c.moveTo(8, -50); c.lineTo(-5, -31); c.stroke();
+        c.fillStyle = '#8b5a2b'; c.fillRect(-11.6, -31, 23.2, 3);  // o cinto
+        const b = 0.5 + 0.5 * Math.sin((o.t || 0) * 4);
+        c.fillStyle = '#e0a526'; c.beginPath(); c.arc(0, -43, 3.8, 0, TAU); c.fill();   // o amuleto
+        c.fillStyle = 'rgba(138,201,38,' + (0.5 + 0.4 * b) + ')';
+        c.beginPath(); c.ellipse(0, -43, 2, 1.3, 0, 0, TAU); c.fill();
+      },
+      mao: function (c, o) { circuloMagia(c, 0, 22, 7.5, o.t || 0, 0.9); }
+    },
     capitao: {
       cabeca: function (c) {
         c.fillStyle = '#1d4e89';
@@ -486,6 +516,31 @@
     c.restore();
   }
 
+  // um círculo de magia cor de laranja do Doutor Estranho: dois anéis, um quadrado a rodar
+  // lá dentro e faíscas à volta (nas mãos dele e nos tiros)
+  function circuloMagia(c, x, y, r, t, al) {
+    c.save(); c.translate(x, y);
+    c.globalAlpha *= al === undefined ? 1 : al;
+    c.strokeStyle = '#ff9f1c'; c.lineWidth = Math.max(1, r * 0.16);
+    c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke();
+    c.lineWidth = Math.max(0.6, r * 0.08);
+    c.beginPath(); c.arc(0, 0, r * 0.62, 0, TAU); c.stroke();
+    c.rotate(t * 3);
+    c.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2;
+      c.moveTo(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62);
+      c.lineTo(Math.cos(a + Math.PI / 2) * r * 0.62, Math.sin(a + Math.PI / 2) * r * 0.62);
+    }
+    c.stroke();
+    c.fillStyle = '#ffd166';
+    for (let i = 0; i < 6; i++) {
+      const a = i * TAU / 6;
+      c.beginPath(); c.arc(Math.cos(a) * r, Math.sin(a) * r, r * 0.12 + 0.4, 0, TAU); c.fill();
+    }
+    c.restore();
+  }
+
   function escudo(c, x, y, r, rot) {
     c.save(); c.translate(x, y); c.rotate(rot || 0);
     const an = ['#c1121f', '#f1f1f1', '#c1121f', '#1d4e89'];
@@ -647,8 +702,15 @@
     // o Gavião Arqueiro (como na Casa assombrada): carregar no ⚡ tira a seta da aljava e
     // puxa a corda; largar o ⚡ solta a seta. Com a corda toda puxada a seta vale por duas
     { id: 'gaviao', nome: 'Gavião Arqueiro', poder: 'arco', vel: 355, salto: 880, cd: 0.22,
-      pele: '#f2c6a0', tronco: '#4a1a6b', bracos: '#2b2b2b', maos: '#2b2b2b', pernas: '#2b2b2b', ancas: '#4a1a6b', pes: '#1b1b1b' }
+      pele: '#f2c6a0', tronco: '#4a1a6b', bracos: '#2b2b2b', maos: '#2b2b2b', pernas: '#2b2b2b', ancas: '#4a1a6b', pes: '#1b1b1b' },
+    // o Doutor Estranho (pedido do Isaac, 2026-12-01): o ⚡ atira círculos de magia; o 🌀 (no
+    // lugar do 🛡️) abre um PORTAL que leva a outro sítio da cidade. Ninguém o apanha: os tiros
+    // dos maus fazem ricochete no escudo de magia dele (intocavel)
+    { id: 'estranho', nome: 'Doutor Estranho', poder: 'magia', vel: 350, salto: 860, cd: 0.3, capa: '#c1121f', intocavel: true,
+      pele: '#f2c6a0', tronco: '#1e3a8a', bracos: '#1e3a8a', maos: '#f2c6a0', pernas: '#1e3a8a', ancas: '#8b5a2b', pes: '#2b2118' }
   ];
+  const MAGIA_V = 820;                 // a velocidade dos círculos de magia
+  const PORTAL_DUR = 7;                // o portal fica aberto 7 s à espera que se entre
   const ARCO_PEGA = 0.12, ARCO_PUXA = 0.3, SETA_V = 1100;   // tirar a seta, puxar a corda (s) e a velocidade da seta
   // DESLIZAR no chão, como um carrinho no futebol (pedido do Isaac, 2026-11-29: "em todos os jogos da
   // Marvel dá para deslizar"). Vai rente ao chão: os tiros passam por cima e quem leva com ele cai
@@ -659,6 +721,8 @@
   const DESLIZA_TOMBO = 1.4;           // quanto tempo o mau fica caído, tonto, a ver estrelas (s)
   const DESLIZA_ALTO = 0.32;           // a deslizar, o herói só tem esta parte da altura (os tiros passam por cima)
   const DESLIZA_INCL = 1.15, DESLIZA_PERNA = -0.4;   // deitado para trás (rad) e a perna esticada em frente
+  const SURF_V = 1.35, SURF_T = 1.25;  // o deslize nas coisas a flutuar: mais rápido e mais comprido (s)
+  const SURF_GRAV = 0.55;              // a fazer surf no ar, cai-se mais devagar (para chegar à coisa seguinte)
   const VILOES = [
     { id: 'loki', nome: 'Loki', tiro: 'magia', cor: '#52b788', expr: 'mau', capa: '#2e7d32',
       tronco: '#1b5e20', bracos: '#1b5e20', maos: '#111', pernas: '#111', ancas: '#111' },
@@ -732,24 +796,47 @@
         const nivel = r() < 0.45 ? 1 : (r() < 0.65 ? 2 : 3);
         const w = 200 + Math.floor(r() * 4) * 40;
         const cor = CORES_T[Math.floor(r() * CORES_T.length)];
-        PLAT.push({ x: x, y: [0, -150, -275, -390][nivel], w: w, cor: cor });
-        if (nivel >= 2) PLAT.push({ x: x + (r() < 0.5 ? -170 : w - 20), y: -140, w: 190, cor: CORES_T[Math.floor(r() * 5)] });
-        if (nivel === 3) PLAT.push({ x: x + w * 0.5 - 90, y: -265, w: 180, cor: CORES_T[Math.floor(r() * 5)] });
+        // `dono`: a coisa a que a plataforma pertence (quando o Loki põe tudo a flutuar, sobe com ela)
+        PLAT.push({ x: x, y: [0, -150, -275, -390][nivel], w: w, cor: cor, dono: 'solta' + PLAT.length });
+        if (nivel >= 2) PLAT.push({ x: x + (r() < 0.5 ? -170 : w - 20), y: -140, w: 190, cor: CORES_T[Math.floor(r() * 5)], dono: 'solta' + PLAT.length });
+        if (nivel === 3) PLAT.push({ x: x + w * 0.5 - 90, y: -265, w: 180, cor: CORES_T[Math.floor(r() * 5)], dono: 'solta' + PLAT.length });
       }
       x += 420 + r() * 280;
     }
     // varandas da Torre dos Vingadores: uma escadinha em ziguezague até ao telhado
     for (let i = 0; i < 8; i++) {
-      PLAT.push({ x: TORRE_X + (i % 2 === 0 ? -150 : 30), y: -110 - i * 110, w: 120, cor: '#7fa8cc', torre: true });
+      PLAT.push({ x: TORRE_X + (i % 2 === 0 ? -150 : 30), y: -110 - i * 110, w: 120, cor: '#7fa8cc', torre: true, dono: 'torre' });
     }
-    PLAT.push({ x: TORRE_X - 165, y: -TORRE_H, w: 330, cor: '#5b8bb5', torre: true });   // telhado
-    PLAT.push({ x: REST_X - REST_W / 2, y: -REST_H, w: REST_W, cor: '#e76f51', rest: true });
+    PLAT.push({ x: TORRE_X - 165, y: -TORRE_H, w: 330, cor: '#5b8bb5', torre: true, dono: 'torre', telhadoTorre: true });   // telhado
+    PLAT.push({ x: REST_X - REST_W / 2, y: -REST_H, w: REST_W, cor: '#e76f51', rest: true, dono: 'rest' });
     // dentro das casas: o chão de cima é plataforma, e o telhado também
-    for (const h of CASAS) {
-      PLAT.push({ x: h.x - CASA_W / 2 + 12, y: -CASA_ANDAR, w: CASA_W - 24, cor: h.cor, casa: true });
-      PLAT.push({ x: h.x - CASA_W / 2 - 18, y: -CASA_ANDAR * 2, w: CASA_W + 36, cor: h.telhado, casa: true });
-    }
+    CASAS.forEach(function (h, k) {
+      PLAT.push({ x: h.x - CASA_W / 2 + 12, y: -CASA_ANDAR, w: CASA_W - 24, cor: h.cor, casa: true, dono: 'casa' + k });
+      PLAT.push({ x: h.x - CASA_W / 2 - 18, y: -CASA_ANDAR * 2, w: CASA_W + 36, cor: h.telhado, casa: true, dono: 'casa' + k });
+    });
+    // só quando tudo flutua (`soFlutua`): o chão das casas, da Torre, da prisão e do restaurante
+    // passa a ser uma plataforma no ar (`semDesenho`: já vem desenhado com a coisa), o telhado
+    // da prisão também, a água das fontes, e uma escadinha de magia verde ao lado de cada prisão
+    CASAS.forEach(function (h, k) {
+      PLAT.push({ x: h.x - CASA_W / 2 + 6, y: 0, w: CASA_W - 12, cor: h.cor, dono: 'casa' + k, soFlutua: true, semDesenho: true, chaoCasa: k });
+    });
+    PLAT.push({ x: TORRE_X - TORRE_W / 2, y: 0, w: TORRE_W, cor: '#3f5c8a', dono: 'torre', soFlutua: true, semDesenho: true });
+    PLAT.push({ x: REST_X - REST_W / 2, y: 0, w: REST_W, cor: '#fff3e0', dono: 'rest', soFlutua: true, semDesenho: true, alpendre: true });
+    PRISOES.forEach(function (px, i) {
+      PLAT.push({ x: px - 230, y: 0, w: 460, cor: '#8d99ae', dono: 'prisao' + i, soFlutua: true, semDesenho: true });
+      PLAT.push({ x: px - 230, y: -320, w: 460, cor: '#5c677d', dono: 'prisao' + i, soFlutua: true, semDesenho: true });
+      for (let k = 0; k < 3; k++) {
+        PLAT.push({ x: px - 345, y: -20 - k * 110, w: 100, cor: '#52b788', dono: 'prisao' + i, soFlutua: true, magia: true });
+      }
+    });
+    FONTES.forEach(function (f, i) {
+      PLAT.push({ x: f - 102, y: -40, w: 204, cor: '#66c1e7', dono: 'fonte' + i, soFlutua: true, semDesenho: true });
+    });
   })();
+  const TELHADO_TORRE = PLAT.find(function (p) { return p.telhadoTorre; });
+  const ALPENDRE_REST = PLAT.find(function (p) { return p.alpendre; });
+  const CASA_HEROIS_K = CASAS.indexOf(CASAS.find(function (h) { return h.herois; }));
+  const CHAO_CASA_HEROIS = PLAT.find(function (p) { return p.chaoCasa === CASA_HEROIS_K; });
 
   /* ---------- estado ---------- */
   let heroi, hi, viloes, tiros, tirosMaus, carros, pinos, fx, raios, ondas, cam, ronda, presos, contaPinos;
@@ -762,6 +849,14 @@
   let equipa, chamada, campo, campoCd, campoEspera;
   let arranhoes;                       // as marcas roxas das garras da Pantera Negra
   let poeira;                          // as nuvenzinhas de pó que o deslize levanta
+  // 12.ª ronda (2026-12-01): o feitiço do Loki põe TUDO a flutuar até ao fim do jogo, e o
+  // Doutor Estranho abre portais
+  let flutua = null;                   // null até o Loki fazer o feitiço; depois { t, x, y, repete }
+  let flutuaEspera = 40;               // segundos até o Loki fazer o feitiço (ou antes, se chegarmos ao pé dele)
+  let FLUT = {};                       // cada coisa que flutua: { x, alt, fase, bob, off, dOff }
+  let ondasVerdes = [];                // a onda de magia verde do Loki
+  let portal = null, portalN = 0;      // o portal do Doutor Estranho e o próximo destino
+  let botaoEstranho = false;           // o 🛡️ está a fazer de 🌀 (é o Doutor Estranho que joga)
 
   /* as medalhas ficam guardadas: ganhar com os cinco heróis é para sempre */
   function carregaMedalhas() {
@@ -801,9 +896,12 @@
       pinos.push({ x: x, y: -22, v: (x % 1190 < 170) ? 5 : 1, fixo: true });
     }
     for (const p of PLAT) {
-      for (let i = 0; i < 3; i++) pinos.push({ x: p.x + p.w * (0.25 + i * 0.25), y: p.y - 24, v: p.y < -350 ? 5 : 1, fixo: true });
+      if (p.soFlutua) continue;
+      // `plat`: o pino está em cima desta plataforma e flutua com ela
+      for (let i = 0; i < 3; i++) pinos.push({ x: p.x + p.w * (0.25 + i * 0.25), y: p.y - 24, v: p.y < -350 ? 5 : 1, fixo: true, plat: p });
     }
   }
+  function pinoY(p) { return p.y + (p.plat ? p.plat.off || 0 : 0); }
 
   function novaRonda() {
     viloes = [];
@@ -816,9 +914,9 @@
     criaComidas();
     criaCasas();
     ladroes = []; civis = [];
-    coracoes = [                        // dois corações à espera no telhado da Torre
-      { x: TORRE_X - 60, y: -TORRE_H - 34, vy: 0, t: 0 },
-      { x: TORRE_X + 60, y: -TORRE_H - 34, vy: 0, t: 0 }
+    coracoes = [                        // dois corações à espera no telhado da Torre (que pode estar a flutuar)
+      { x: TORRE_X - 60, y: platY(TELHADO_TORRE) - 34, vy: 0, t: 0 },
+      { x: TORRE_X + 60, y: platY(TELHADO_TORRE) - 34, vy: 0, t: 0 }
     ];
   }
 
@@ -827,8 +925,11 @@
     heroi = {
       x: PRISAO_X - 380, y: 0, vx: 0, vy: 0, dir: 1, noChao: true, saltos: 0, cd: 0, fase: 0, braco: 0,
       carrega: null, desmonta: null, invul: 1, jato: 0, trocaT: 0, conduz: false,
-      desliza: null, deslizaCd: 0, deslizaFila: 0
+      desliza: null, deslizaCd: 0, deslizaFila: 0, apoioP: null, escudoT: 0, portalT: 0
     };
+    criaFlutua();
+    portal = null; portalN = 0;
+    botaoEstranho = true; sincEstranho();   // força o 🛡️ de volta (e tira a classe marvel-estranho)
     // o carro de corrida está estacionado logo ali, ao pé de onde se começa
     corrida = { x: heroi.x - 240, y: 0, vx: 0, vy: 0, dir: 1, noChao: true, roda: 0, fogo: 0, bate: 0 };
     portaVisivel = false; iconePorta = '🚪'; dentro = null;
@@ -847,6 +948,104 @@
     fala('Vingadores, reunir! Vamos pôr os vilões na prisão! O carro de corrida está aqui ao lado.');
     G.banner('🦸 Apanha os vilões! 🔒', 2600);
   };
+
+  /* ---------- 12.ª ronda: TUDO A FLUTUAR com o feitiço do Loki ----------
+     "As coisas podem flutuar no jogo da Marvel, porque o Loki faz o poder que põe tudo a
+      flutuar, como no Halloween do Star Wars, até ao final do jogo. Podemos deslizar nas
+      coisas que flutuam, também na nossa casa e na prisão, tudo, até na Torre da Marvel."
+     Cada coisa sobe um bocadinho (FLUT[chave].alt) e fica a balançar devagar. O desvio de
+     cada uma (off, negativo = para cima) é calculado uma vez por frame em updateFlutua; as
+     plataformas guardam off e dOff (quanto mexeram neste frame) para quem está em cima ir
+     com elas. Ninguém se magoa, nada parte e nada cai. */
+  function criaFlutua() {
+    flutua = null; flutuaEspera = 40; ondasVerdes = [];
+    FLUT = {};
+    function nova(chave, x, a, b, bob) { FLUT[chave] = { x: x, alt: rnd(a, b), fase: rnd(0, TAU), bob: bob, off: 0, dOff: 0 }; }
+    nova('torre', TORRE_X, 90, 130, 7);
+    nova('rest', REST_X, 70, 100, 7);
+    CASAS.forEach(function (h, k) { nova('casa' + k, h.x, 70, 110, 7); });
+    PRISOES.forEach(function (px, i) { nova('prisao' + i, px, 80, 110, 6); });
+    FONTES.forEach(function (f, i) { nova('fonte' + i, f, 60, 90, 8); });
+    for (const p of PLAT) {
+      p.off = 0; p.dOff = 0;
+      if (!FLUT[p.dono]) nova(p.dono, p.x + p.w / 2, 25, 50, 6);   // as plataformas soltas sobem pouco
+    }
+  }
+  function suave(k) { return k * k * (3 - 2 * k); }
+  // quanto já subiu o que está em x: a onda do Loki chega primeiro ao que está perto dele
+  function kFlutua(x) {
+    if (!flutua) return 0;
+    const atraso = Math.abs(x - flutua.x) / 2400;
+    return suave(clamp((flutua.t - atraso) / 2.2, 0, 1));
+  }
+  function offDe(f) {
+    const k = kFlutua(f.x);
+    return k ? -(f.alt * k + Math.sin(tempo * 1.3 + f.fase) * f.bob * k) : 0;
+  }
+  function offK(chave) { const f = FLUT[chave]; return f ? f.off : 0; }
+  function offCasa(ca) { return ca ? offK('casa' + ca.k) : 0; }
+  function offPrisao(px) { return offK(px === PRISAO_X ? 'prisao0' : 'prisao1'); }
+  function platY(p) { return p.y + (p.off || 0); }
+  function camaY() { return CAMA_Y + offK('casa' + CASA_HEROIS_K); }
+  // as coisas soltas sem plataforma (candeeiros e semáforos): um desvio só a partir do x
+  function offLivre(x) {
+    if (!flutua) return 0;
+    const hsh = Math.abs(Math.sin(x * 12.9898) * 43758.5453) % 1;
+    const k = kFlutua(x);
+    return -(k * (60 + hsh * 100) + Math.sin(tempo * 1.5 + hsh * TAU) * 9 * k);
+  }
+
+  function loki() { return viloes.find(function (v) { return v.def.id === 'loki'; }) || null; }
+  function lokiOrigem(lk) {
+    if (!lk) return { x: heroi.x, y: -260 };
+    if (lk.estado === 'preso') return { x: lk.prisao || PRISAO_X, y: -220 + offPrisao(lk.prisao || PRISAO_X) };
+    if (lk.estado === 'levado' || lk.estado === 'carro') return { x: heroi.x, y: heroi.y - 140 };
+    return { x: lk.x, y: lk.y - altura(lk.def) * 0.7 };
+  }
+  // a onda verde de magia que sai do Loki (a primeira põe tudo a flutuar; as outras são só um brilho)
+  function ondaLoki(lk, forte) {
+    const o = lokiOrigem(lk);
+    ondasVerdes.push({ x: o.x, y: o.y, t: 0, forte: forte });
+    if (lk && lk.estado === 'livre') lk.feitico = 1.4;
+    faisca(o.x, o.y, '#52b788', forte ? 26 : 12, 420);
+    sfx('magia');
+    if (forte) G.shake = Math.max(G.shake, 0.25);
+  }
+  function lokiMagia() {
+    if (flutua) return;
+    const lk = loki(), o = lokiOrigem(lk);
+    flutua = { t: 0, x: o.x, y: o.y, repete: rnd(25, 40) };
+    ondaLoki(lk, true);
+    for (const ca of casas) ca.festa = 3;     // quem está lá dentro levanta os braços e acena
+    G.banner('✨ O Loki pôs tudo a flutuar! ✨', 3200);
+    fala('O Loki fez magia! Está tudo a flutuar! Podemos deslizar lá em cima!');
+  }
+
+  function updateFlutua(dt) {
+    const h = heroi, lk = loki();
+    if (!flutua) {
+      flutuaEspera -= dt;
+      const perto = lk && lk.estado === 'livre' && tempo > 10 && Math.abs(lk.x - h.x) < 480;
+      if ((flutuaEspera <= 0 || perto) && !vitoria && !descanso) lokiMagia();
+    } else {
+      flutua.t += dt;
+      flutua.repete -= dt;
+      // de vez em quando o Loki faz outra onda verde (já está tudo a flutuar; é só para se ver)
+      if (flutua.repete <= 0) {
+        flutua.repete = rnd(25, 40);
+        if (lk && lk.estado === 'livre' && Math.abs(lk.x - (cam.x + vistaW() / 2)) < vistaW() / 2) ondaLoki(lk, false);
+      }
+    }
+    for (const k in FLUT) {
+      const f = FLUT[k], o = offDe(f);
+      f.dOff = o - f.off; f.off = o;
+    }
+    for (const p of PLAT) {
+      const o = offK(p.dono);
+      p.dOff = o - (p.off || 0); p.off = o;
+    }
+    for (let i = ondasVerdes.length - 1; i >= 0; i--) { ondasVerdes[i].t += dt; if (ondasVerdes[i].t > 1.4) ondasVerdes.splice(i, 1); }
+  }
 
   /* ---------- geometria do ecrã ---------- */
   // em ecrãs estreitos (telemóvel ao alto) afasta-se a câmara, senão via-se um palmo
@@ -876,6 +1075,8 @@
     }
     hi = novo;
     heroi.balanco = null; heroi.impulso = 0; heroi.puxar = null;
+    if (portal && portal.fase === 'aberto' && defHeroi().poder !== 'magia') { portal.fase = 'fecha'; portal.t = 0; }
+    sincEstranho();
     heroi.trocaT = 0.45;
     faisca(heroi.x, heroi.y - 50, '#ffd166', 16, 260);
     sfx('monta');
@@ -915,9 +1116,23 @@
     if (h.cd > 0 || h.desmonta) return;
     if (h.conduz) { disparaCarro(); return; }
     if (h.balanco) return;
-    const mx = h.x + h.dir * 26 * (d.grande || 1), my = h.y - altura(d) * 0.58;
+    // a deslizar vai deitado: os poderes saem mais de baixo
+    const mx = h.x + h.dir * 26 * (d.grande || 1), my = h.y - altura(d) * (h.desliza ? 0.3 : 0.58);
     h.braco = 1;
-    if (d.poder === 'raio' || d.poder === 'teia') {
+    if (d.poder === 'magia') {
+      // o Doutor Estranho: um círculo de magia cor de laranja, com mira assistida como o raio
+      const alvo = alvoMaisPerto(mx, my, h.dir, 820);
+      let vx = h.dir, vy = 0;
+      if (alvo) {
+        const ax = alvo.x - mx, ay = centroY(alvo) - my, n = Math.hypot(ax, ay) || 1;
+        vx = ax / n; vy = ay / n;
+        if (vx * h.dir < 0.2) { vx = h.dir; vy = 0; }
+      }
+      tiros.push({ tipo: 'magia', x: mx, y: my, vx: vx * MAGIA_V, vy: vy * MAGIA_V, vida: 1.1, alvo: alvo, t: 0 });
+      faisca(mx, my, '#ff9f1c', 4, 140);
+      sfx('zap');
+      h.cd = d.cd;
+    } else if (d.poder === 'raio' || d.poder === 'teia') {
       const alvo = alvoMaisPerto(mx, my, h.dir, 820);
       // o Homem-Aranha sem vilões à frente: se houver uma casa perto, a teia vai
       // ao telhado e ele pendura-se, puxa o fio e salta lá para cima
@@ -1007,7 +1222,7 @@
   // a seta vai ao vilão (ou ladrão) mais perto à frente, como o raio do Homem de Ferro
   function disparaSeta(forte) {
     const h = heroi, d = defHeroi();
-    const mx = h.x + h.dir * 30, my = h.y - altura(d) * 0.62;
+    const mx = h.x + h.dir * 30, my = h.y - altura(d) * (h.desliza ? 0.3 : 0.62);
     const alvo = alvoMaisPerto(mx, my, h.dir, 900);
     let vx = h.dir, vy = 0;
     if (alvo) {
@@ -1058,9 +1273,10 @@
   const TELHADO_Y = -CASA_ANDAR * 2;
   function casaParaTeia() {
     const h = heroi;
-    if (h.conduz || h.y < TELHADO_Y + 20) return null;     // já está lá em cima
+    if (h.conduz) return null;
     let melhor = null, md = 1e9;
     for (const ca of casas) {
+      if (h.y < TELHADO_Y + offCasa(ca) + 20) continue;    // já está lá em cima (o telhado pode estar a flutuar)
       const dx = ca.x - h.x;
       if (Math.abs(dx) > 700 || dx * h.dir < -60) continue;  // só as que estão à frente
       if (Math.abs(dx) < md) { md = Math.abs(dx); melhor = ca; }
@@ -1070,7 +1286,8 @@
   function comecaBalanco(ca) {
     const h = heroi;
     const lado = Math.abs(ca.x - h.x) < 140 ? 0 : (ca.x > h.x ? -1 : 1);
-    h.balanco = { casa: ca, ax: ca.x + lado * 150, ay: TELHADO_Y + 6, fase: 'lanca', t: 0 };
+    const ty = TELHADO_Y + offCasa(ca);
+    h.balanco = { casa: ca, ax: ca.x + lado * 150, ay: ty + 6, ty: ty, fase: 'lanca', t: 0 };
     h.impulso = 0; h.carroApoio = null;
     h.cd = 0.5;
     sfx('teia');
@@ -1102,9 +1319,9 @@
       if (Math.abs(nx - h.x) > 1) h.dir = nx > h.x ? 1 : -1;
       h.x = nx; h.y = ny; h.vx = 0; h.vy = 0; h.noChao = false;
       if (k >= 1) {                              // larga o fio e salta para o telhado
-        const tx = b.casa.x, apice = TELHADO_Y - 110;
+        const tx = b.casa.x, apice = b.ty - 110;
         const vy0 = -Math.sqrt(2 * GRAV * Math.max(40, h.y - apice));
-        const tempoVoo = -vy0 / GRAV + Math.sqrt(2 * (TELHADO_Y - apice) / GRAV);
+        const tempoVoo = -vy0 / GRAV + Math.sqrt(2 * (b.ty - apice) / GRAV);
         h.vy = vy0; h.vx = (tx - h.x) / tempoVoo;
         h.dir = h.vx >= 0 ? 1 : -1;
         h.impulso = tempoVoo; h.saltos = 1;
@@ -1267,7 +1484,8 @@
     }
     largaVilao();
     descanso = { t: 0, cama: true };
-    h.desmonta = null; h.vx = 0; h.vy = 0; h.x = CAMA_X; h.y = CAMA_Y; h.noChao = true; h.dir = 1;
+    h.desmonta = null; h.vx = 0; h.vy = 0; h.x = CAMA_X; h.y = camaY(); h.noChao = true; h.dir = 1;
+    if (portal && portal.fase === 'aberto') { portal.fase = 'fecha'; portal.t = 0; }
     h.carroApoio = null; h.invul = 3.8; h.balanco = null; h.impulso = 0; h.jato = 0; h.puxar = null;
     if (equipa) equipa.forEach(function (a, j) { a.x = CASA_HEROIS.x - 220 - j * 60; a.y = 0; });
     if (semCoracoes) {
@@ -1285,13 +1503,14 @@
   /* ---------- a porta do restaurante e a cama de casa ---------- */
   function pertoDaPortaRest() {        // mesmo à frente da porta (a pé)
     const h = heroi;
+    const oy = offK('rest');           // com tudo a flutuar, a porta está lá no ar (e lá em baixo não se entra)
     return !dentro && !h.conduz && !h.desmonta && !descanso && !h.carrega && !h.balanco && !chamada &&
-      h.y > -60 && Math.abs(h.x - PORTA_REST_X) < 46;
+      h.y > oy - 60 && h.y < oy + 30 && Math.abs(h.x - PORTA_REST_X) < 46;
   }
   function pertoDaCama() {             // no 1.º andar da Casa dos Heróis, ao pé da cama
     const h = heroi;
     return !dentro && !h.conduz && !h.desmonta && !descanso && !h.carrega && !h.balanco && !chamada &&
-      h.noChao && Math.abs(h.y - CAMA_Y) < 6 && Math.abs(h.x - CAMA_X) < 100;
+      h.noChao && Math.abs(h.y - camaY()) < 8 && Math.abs(h.x - CAMA_X) < 100;
   }
   // o 🚪 (#btnDoor) serve para o carro, o restaurante e, com 😴, para a cama
   function mostraPorta(ver, icone) {
@@ -1349,8 +1568,8 @@
     dentro = null;
     document.body.classList.remove('marvel-dentro');
     const h = heroi;
-    h.x = PORTA_REST_X; h.y = 0; h.vx = 0; h.vy = 0; h.noChao = true; h.dir = 1;
-    h.carroApoio = null; h.invul = Math.max(h.invul, 1.5);
+    h.x = PORTA_REST_X; h.y = flutua ? platY(ALPENDRE_REST) : 0; h.vx = 0; h.vy = 0; h.noChao = true; h.dir = 1;
+    h.carroApoio = null; h.apoioP = flutua ? ALPENDRE_REST : null; h.invul = Math.max(h.invul, 1.5);
     if (!calado) { sfx('door'); fala('Obrigado, cozinheiro! Até logo!'); }
   }
 
@@ -1483,6 +1702,7 @@
   // um tiro dos vilões no carro: abana, faz boing e tira meio coração (não se desmonta)
   function bateNoCarro(t) {
     const h = heroi;
+    if (defHeroi().intocavel) { escudoPing(t.x, t.y, t.cor); return; }   // o Doutor Estranho na mota também não
     faisca(t.x, t.y, t.cor, 10);
     faisca(corrida.x, corrida.y - 40, '#ced4da', 6, 200);
     corrida.bate = 0.4;
@@ -1598,10 +1818,10 @@
     if (d.poder === 'arco') {          // o Gavião da equipa atira uma seta normal
       tiros.push({ tipo: 'seta', x: mx, y: my, vx: ax / n * SETA_V, vy: ay / n * SETA_V, vida: 1.0, alvo: alvo, t: 0 });
       sfx('arco');
-    } else if (d.poder === 'raio' || d.poder === 'teia' || d.poder === 'escudo') {
-      const v = d.poder === 'raio' ? 980 : 780;
+    } else if (d.poder === 'raio' || d.poder === 'teia' || d.poder === 'escudo' || d.poder === 'magia') {
+      const v = d.poder === 'raio' ? 980 : (d.poder === 'magia' ? MAGIA_V : 780);
       tiros.push({ tipo: d.poder === 'escudo' ? 'escudinho' : d.poder, x: mx, y: my, vx: ax / n * v, vy: ay / n * v, vida: 1.0, alvo: alvo, t: 0 });
-      sfx(d.poder === 'raio' ? 'repulsor' : (d.poder === 'teia' ? 'teia' : 'escudo'));
+      sfx(d.poder === 'raio' ? 'repulsor' : (d.poder === 'teia' ? 'teia' : (d.poder === 'magia' ? 'zap' : 'escudo')));
     } else if (d.poder === 'trovao') {
       raios.push({ x1: mx, y1: my - 30, x2: alvo.x, y2: centroY(alvo), t: 0, seg: raioZig(mx, my - 30, alvo.x, centroY(alvo)) });
       acerta(alvo, a.dir);
@@ -1692,6 +1912,101 @@
     if (espera !== campoEspera) { campoEspera = espera; document.body.classList.toggle('marvel-campo-espera', espera); }
   }
 
+  /* ---------- o PORTAL do Doutor Estranho ----------
+     "Ele faz uma bola, entra lá dentro e a bola leva-o para outro sítio." O 🌀 abre um anel de
+     faíscas cor de laranja à frente dele; entrar no anel (ou carregar outra vez no 🌀) leva-o
+     a outro sítio da cidade, onde se abre o portal de saída. Os sítios vão rodando. */
+  const DESTINOS = [
+    { id: 'torre', nome: 'Torre dos Vingadores', fala: 'Portal para a Torre!' },
+    { id: 'casa', nome: 'A nossa casa', fala: 'Portal para a nossa casa!' },
+    { id: 'prisao', nome: 'A prisão', fala: 'Portal para a prisão!' },
+    { id: 'rest', nome: 'O restaurante', fala: 'Portal para o restaurante!' },
+    { id: 'prisao2', nome: 'A prisão 2', fala: 'Portal para a outra prisão!' },
+    { id: 'pontaE', nome: 'A ponta da cidade', fala: 'Portal para a ponta da cidade!' },
+    { id: 'pontaD', nome: 'O outro lado da cidade', fala: 'Portal para o outro lado!' }
+  ];
+  // onde fica cada destino AGORA (as coisas podem estar a flutuar e a mexer)
+  function ondeFica(id) {
+    if (id === 'torre') return { x: TORRE_X, y: platY(TELHADO_TORRE), p: TELHADO_TORRE };
+    if (id === 'casa') return flutua ? { x: CASA_HEROIS.x - 40, y: platY(CHAO_CASA_HEROIS), p: CHAO_CASA_HEROIS } : { x: CASA_HEROIS.x - 40, y: 0 };
+    if (id === 'prisao') return { x: PRISAO_X - 90, y: 0 };
+    if (id === 'prisao2') return { x: PRISAO2_X - 90, y: 0 };
+    if (id === 'rest') return flutua ? { x: PORTA_REST_X, y: platY(ALPENDRE_REST), p: ALPENDRE_REST } : { x: PORTA_REST_X, y: 0 };
+    if (id === 'pontaE') return { x: 160, y: 0 };
+    return { x: MUNDO - 160, y: 0 };
+  }
+  function escolheDestino() {
+    const h = heroi;
+    if (h.carrega) {                   // a levar um vilão: o portal vai dar à prisão (a que não está aqui ao lado)
+      const pE = Math.abs(h.x - PRISAO_X) > 400, pD = Math.abs(h.x - PRISAO2_X) > 400;
+      const ir = pE && pD ? (Math.abs(h.x - PRISAO_X) < Math.abs(h.x - PRISAO2_X) ? 'prisao' : 'prisao2') : (pE ? 'prisao' : 'prisao2');
+      return DESTINOS.find(function (d) { return d.id === ir; });
+    }
+    for (let k = 0; k < DESTINOS.length; k++) {
+      const d = DESTINOS[(portalN + k) % DESTINOS.length];
+      const o = ondeFica(d.id);
+      if (Math.abs(o.x - h.x) > 500 || Math.abs(o.y - h.y) > 300) { portalN = (portalN + k + 1) % DESTINOS.length; return d; }
+    }
+    return DESTINOS[0];
+  }
+  function podePortal() {
+    const h = heroi;
+    return defHeroi().poder === 'magia' && !dentro && !descanso && !h.desmonta && !h.conduz && !h.balanco && !vitoria;
+  }
+  function portalBotao() {
+    const h = heroi;
+    if (!podePortal()) return false;
+    if (portal && portal.fase === 'aberto') { atravessa(); return true; }
+    if (portal) return false;          // ainda a fechar o anterior
+    const dest = escolheDestino();
+    portal = { fase: 'aberto', t: 0, x: clamp(h.x + h.dir * 120, 60, MUNDO - 60), y: h.y, dest: dest };
+    h.braco = 1;
+    sfx('suit');
+    faisca(portal.x, portal.y - 76, '#ff9f1c', 14, 260);
+    fala(dest.fala);
+    G.banner('🌀 ' + dest.nome, 1800);
+    return true;
+  }
+  function atravessa() {
+    const h = heroi, P = portal, o = ondeFica(P.dest.id);
+    faisca(h.x, h.y - 50, '#ff9f1c', 16, 280);
+    h.x = o.x; h.y = o.y; h.vx = 0; h.vy = 0; h.noChao = true; h.saltos = 0;
+    h.carroApoio = null; h.apoioP = o.p || null; h.desliza = null; h.deslizaFila = 0;
+    h.impulso = 0; h.puxar = null; h.jato = 0; h.pisao = false;
+    h.portalT = 0.6; h.invul = Math.max(h.invul, 0.6);
+    portal = { fase: 'saida', t: 0, x: o.x + h.dir * 50, y: o.y, ex: P.x, ey: P.y, dest: P.dest };
+    // a câmara vai logo para lá (senão via-se a cidade toda a passar)
+    const vw = vistaW();
+    cam.x = clamp(h.x - vw / 2, 0, MUNDO - vw);
+    cam.y = Math.min(0, h.y + (chaoPx() - G.H * 0.42) / escala());
+    if (equipa) equipa.forEach(function (a, j) { if (!a.vai) { a.x = clamp(h.x - h.dir * (80 + j * 62), 40, MUNDO - 40); a.y = h.y; } });
+    sfx('whee');
+    faisca(h.x, h.y - 70, '#ff9f1c', 22, 320);
+    G.banner('🌀 ' + P.dest.nome + '!', 1600);
+  }
+  function updatePortal(dt) {
+    if (!portal) return;
+    const h = heroi;
+    portal.t += dt;
+    if (portal.fase === 'aberto') {
+      if (!podePortal()) { portal.fase = 'fecha'; portal.t = 0; return; }
+      // entrar no anel a andar (ou a deslizar, ou a cair lá para dentro)
+      if (portal.t > 0.3 && Math.abs(h.x - portal.x) < 42 && h.y > portal.y - 110 && h.y < portal.y + 40) atravessa();
+      else if (portal.t > PORTAL_DUR) { portal.fase = 'fecha'; portal.t = 0; sfx('poof'); }
+    } else if (portal.t > 0.9) portal = null;
+  }
+
+  // o 🛡️ passa a 🌀 quando é o Doutor Estranho que joga (classe marvel-estranho no body)
+  function sincEstranho() {
+    const e = !!(defHeroi() && defHeroi().poder === 'magia');
+    if (e === botaoEstranho) return;
+    botaoEstranho = e;
+    if (typeof document === 'undefined') return;
+    document.body.classList.toggle('marvel-estranho', e);
+    const b = document.getElementById('btnCampo');
+    if (b) b.textContent = e ? '🌀' : '🛡️';
+  }
+
   function criaComidas() {
     comidas = [
       { x: REST_X - 62, tipo: 'hamburguer', pronto: true, t: 0 },
@@ -1750,17 +2065,17 @@
     for (const cr of coracoes) {
       cr.t += dt; cr.vy += 220 * dt; cr.y += cr.vy * dt;
       const p = plataformaSob(cr.x, cr.y - 6, cr.y + 40);
-      if (p && cr.vy > 0) { cr.y = p.y - 34; cr.vy = 0; }
+      if (p && cr.vy > 0) { cr.y = platY(p) - 34; cr.vy = 0; }
       if (cr.y > -34) { cr.y = -34; cr.vy = 0; }
     }
   }
 
   /* ---------- casas: vidros, coisas brilhantes e quem lá mora ---------- */
   function criaCasas() {
-    casas = CASAS.map(function (h) {
+    casas = CASAS.map(function (h, k) {
       const x0 = h.x - CASA_W / 2;
       return {
-        def: h, x: h.x, x0: x0,
+        def: h, x: h.x, x0: x0, k: k,          // k: a chave dela em FLUT ('casa' + k)
         janelas: [
           { x: x0 + 62, y: -104, w: 64, h: 62, partido: 0, brilho: 0, andar: 0 },
           { x: x0 + CASA_W - 126, y: -254, w: 64, h: 62, partido: 0, brilho: 0, andar: 1 }
@@ -1815,17 +2130,18 @@
   }
 
   function devolveTudo(l) {
+    const oy = offCasa(l.casa);                     // a casa pode estar a flutuar
     for (const b of l.levados) {
       b.levado = null;
       b.volta = 1;                                  // brilha ao voltar para o sítio
       G.addStars(2);
-      faisca(b.x, b.y, b.cor, 10, 160);
+      faisca(b.x, b.y + oy, b.cor, 10, 160);
     }
     l.levados = [];
     if (l.janela && l.janela.partido) {             // põe o vidro outra vez (regra do Isaac)
       l.janela.partido = 0; l.janela.brilho = 1;
       sfx('monta');
-      faisca(l.janela.x + l.janela.w / 2, l.janela.y + l.janela.h / 2, '#bde0fe', 12, 150);
+      faisca(l.janela.x + l.janela.w / 2, l.janela.y + l.janela.h / 2 + oy, '#bde0fe', 12, 150);
     }
     if (l.casa) l.casa.festa = 2.4;                 // quem lá mora festeja
     contaPinos += 10;
@@ -1876,7 +2192,12 @@
           const dx = alvoX - l.x;
           l.vx = Math.abs(dx) > 20 ? (dx > 0 ? 1 : -1) * 190 : 0;
           l.x += l.vx * dt;
-          if (Math.abs(dx) <= 20) { l.estado = 'parte'; l.t = 0; }
+          if (Math.abs(dx) <= 20) {
+            // a casa está a flutuar: primeiro salta lá para cima, para o chão da casa
+            const fy = offCasa(l.casa);
+            if (l.y > fy + 8) { if (l.noChao) { l.vy = -Math.sqrt(2 * GRAV * (l.y - fy + 70)); l.noChao = false; } }
+            else { l.estado = 'parte'; l.t = 0; }
+          }
         }
       } else if (l.estado === 'parte') {
         l.vx = 0;
@@ -1899,11 +2220,13 @@
         const alvo = l.casa && l.casa.brilhantes.filter(function (b) { return !b.levado; })[0];
         if (!alvo) { l.estado = 'foge'; l.t = 0; }
         else {
-          const dx = alvo.x - l.x;
+          const dx = alvo.x - l.x, ay = alvo.y + offCasa(l.casa);   // onde está mesmo (a casa pode flutuar)
           l.vx = Math.abs(dx) > 16 ? (dx > 0 ? 1 : -1) * 180 : 0;
           l.x += l.vx * dt;
-          if (alvo.y < -100 && l.noChao && Math.abs(dx) < 140) { l.vy = -820; l.noChao = false; }  // salta para o andar de cima
-          if (Math.abs(dx) <= 16 && Math.abs(l.y - (alvo.y + 36)) < 90) {
+          if (ay + 36 < l.y - 60 && l.noChao && Math.abs(dx) < 140) {          // salta para o andar de cima
+            l.vy = -Math.max(820, Math.sqrt(2 * GRAV * (l.y - ay + 30))); l.noChao = false;
+          }
+          if (Math.abs(dx) <= 16 && Math.abs(l.y - (ay + 36)) < 90) {
             alvo.levado = l; l.levados.push(alvo);
             sfx('star');
             l.estado = l.levados.length >= 2 ? 'foge' : 'rouba';
@@ -1939,11 +2262,8 @@
       if (!l.noChao) {
         l.vy += GRAV * dt; l.y += l.vy * dt;
         if (l.y >= 0) { l.y = 0; l.vy = 0; l.noChao = true; }
-        else if (l.vy >= 0) { const pl = plataformaSob(l.x, y0, l.y); if (pl) { l.y = pl.y; l.vy = 0; l.noChao = true; } }
-      } else if (l.y < 0) {
-        const emCima = PLAT.some(function (pl) { return Math.abs(pl.y - l.y) < 3 && l.x >= pl.x - 6 && l.x <= pl.x + pl.w + 6; });
-        if (!emCima) l.noChao = false;
-      }
+        else if (l.vy >= 0) { const pl = plataformaSob(l.x, y0, l.y); if (pl) { l.y = platY(pl); l.vy = 0; l.noChao = true; } }
+      } else segueChao(l);
       // encostar num ladrão já apanhado dá-lhe um empurrãozinho simpático (nada acontece)
       if (l.estado !== 'bom' && l.estado !== 'apanhado' && !h.desmonta &&
           Math.abs(l.x - h.x) < 34 && Math.abs(l.y - h.y) < 60) {
@@ -1984,6 +2304,7 @@
           car.passageiros = (car.passageiros || 0) + 1;
           car.passageiro = p.def;
           sfx('door');
+          if (car.off) faisca(car.x, car.off - car.def.h / 2, '#52b788', 8, 160);   // sobe ao carro a flutuar, com magia
           civis.splice(i, 1);
           continue;
         }
@@ -2032,12 +2353,14 @@
     }
     // chapinhar nas fontes
     const h = heroi;
-    for (const f of FONTES) {
-      if (Math.abs(h.x - f) < 110 && h.y > -30) {
+    FONTES.forEach(function (f, i) {
+      // a flutuar, chapinha-se lá em cima, de pé na água da fonte
+      const fy = flutua ? offK('fonte' + i) - 40 : 0;
+      if (Math.abs(h.x - f) < 110 && h.y > fy - 30 && h.y < fy + 30) {
         if (!h.naFonte) { h.naFonte = true; sfx('splash'); G.addStars(1); }
-        if (Math.random() < dt * 14) faisca(h.x + rnd(-20, 20), -10, '#8ecae6', 2, 130);
+        if (Math.random() < dt * 14) faisca(h.x + rnd(-20, 20), fy - 10, '#8ecae6', 2, 130);
       } else if (Math.abs(h.x - f) > 130 && h.naFonte) h.naFonte = false;
-    }
+    });
   }
 
   const TIPOS_CARRO = [
@@ -2066,6 +2389,13 @@
       const parar = naEstrada && dx * car.dir > 0 && Math.abs(dx) < 180;
       car.vx += ((parar ? 0 : car.v) * car.dir - car.vx) * Math.min(1, dt * 3);
       car.x += car.vx * dt;
+      // com o feitiço do Loki os carros andam a flutuar por cima da estrada (off < 0)
+      if (flutua) {
+        if (!car.fl) car.fl = { x: car.x, alt: rnd(90, 150), fase: rnd(0, TAU), bob: 10 };
+        car.fl.x = car.x;
+        const o = offDe(car.fl);
+        car.dOff = o - (car.off || 0); car.off = o;
+      }
       car.buzina -= dt;
       if (parar && car.buzina <= 0 && Math.abs(dx) < 150) { sfx('beep'); car.buzina = 2.6; }
       if ((car.x < -500 || car.x > MUNDO + 500 || Math.abs(car.x - h.x) > vw + 1600) && h.carroApoio !== car) {
@@ -2087,8 +2417,17 @@
     return esc.d;
   }
 
+  // o escudo de magia do Doutor Estranho acende-se e faz PING (não se perde nada)
+  function escudoPing(x, y, cor) {
+    heroi.escudoT = 0.45;
+    faisca(x, y, '#ff9f1c', 8, 220);
+    if (cor) faisca(x, y, cor, 3, 140);
+    sfx('ping');
+  }
+
   function desmonta() {
     const h = heroi;
+    if (defHeroi().intocavel) { escudoPing(h.x, h.y - altura(defHeroi()) * 0.5); return; }   // ninguém apanha o Doutor Estranho
     if (h.desmonta || h.invul > 0 || vitoria || h.conduz) return;
     const partes = {};
     for (const n of ['cabeca', 'tronco', 'pernas', 'bracoF', 'bracoT']) {
@@ -2106,23 +2445,43 @@
   }
 
   // apoio por baixo dos pés: plataformas e também o tejadilho dos carros da rua
-  function apoioSob(x, yAntes, yDepois) {
-    const p = plataformaSob(x, yAntes, yDepois);
-    if (p) return { y: p.y, car: null };
+  // (o tejadilho pode estar a flutuar: car.off; `cola` como em plataformaSob)
+  function apoioSob(x, yAntes, yDepois, cola) {
+    const p = plataformaSob(x, yAntes, yDepois, cola);
+    if (p) return { y: platY(p), car: null, p: p };
     for (const car of transito) {
-      const topo = -car.def.h;
-      if (x >= car.x - car.def.w / 2 - 6 && x <= car.x + car.def.w / 2 + 6 && yAntes <= topo + 2 && yDepois >= topo) {
-        return { y: topo, car: car };
+      const topo = -car.def.h + (car.off || 0), topo0 = topo - (car.dOff || 0);
+      if (x >= car.x - car.def.w / 2 - 6 && x <= car.x + car.def.w / 2 + 6 && yAntes <= topo0 + 2 && yDepois + (cola || 0) >= topo) {
+        return { y: topo, car: car, p: null };
       }
     }
     return null;
   }
 
-  function plataformaSob(x, yAntes, yDepois) {
+  // a plataforma que se cruzou ao cair de yAntes para yDepois. As plataformas podem estar a
+  // flutuar e a mexer: compara-se yAntes com onde ela estava (py0) e yDepois com onde está (py).
+  // `cola`: quem já estava em cima não se descola quando ela desce um bocadinho
+  function plataformaSob(x, yAntes, yDepois, cola) {
     for (const p of PLAT) {
-      if (x >= p.x - 6 && x <= p.x + p.w + 6 && yAntes <= p.y + 2 && yDepois >= p.y) return p;
+      if (p.soFlutua && !flutua) continue;
+      const py = platY(p), py0 = py - (p.dOff || 0);
+      if (x >= p.x - 6 && x <= p.x + p.w + 6 && yAntes <= py0 + 2 && yDepois + (cola || 0) >= py) return p;
     }
     return null;
+  }
+  // a plataforma onde estão os pés de quem está em (x, y), mesmo que ela tenha mexido um pouco
+  function platAqui(x, y) {
+    for (const p of PLAT) {
+      if (p.soFlutua && !flutua) continue;
+      if (x >= p.x - 6 && x <= p.x + p.w + 6 && Math.abs(platY(p) - y) < 4 + Math.abs(p.dOff || 0)) return p;
+    }
+    return null;
+  }
+  // vilões e ladrões de pé numa plataforma vão com ela; se saírem da ponta, caem
+  function segueChao(o) {
+    if (!o.noChao || o.y >= 0) return;
+    const p = platAqui(o.x, o.y);
+    if (p) o.y = platY(p); else o.noChao = false;
   }
 
   /* ---------- deslizar no chão (o carrinho do futebol, mas não é futebol) ---------- */
@@ -2130,14 +2489,25 @@
     const h = heroi;
     return !dentro && !descanso && !h.conduz && !h.balanco && !h.desmonta && !h.carrega && !h.desliza && h.deslizaCd <= 0 && h.noChao;
   }
+  // em cima de uma coisa a flutuar (telhados, a prisão, a Torre, o restaurante, os carros)?
+  function emCimaDeFlutuante() {
+    const h = heroi;
+    if (!flutua || !h.noChao || h.y >= 0) return false;
+    return !!((h.apoioP && h.apoioP.off) || (h.carroApoio && h.carroApoio.off));
+  }
   function comecaDesliza() {
     const h = heroi, d = defHeroi();
     if (!podeDeslizar()) return false;
-    h.desliza = { t: 0, dir: h.dir, v: d.vel * DESLIZA_V, acertou: [], po: 0 };
+    // nas coisas a flutuar é como fazer SURF: mais longe, mais depressa, com um rasto de magia
+    // verde, e salta-se de uma coisa para a outra sem parar
+    const surf = emCimaDeFlutuante();
+    h.desliza = { t: 0, dir: h.dir, v: d.vel * DESLIZA_V * (surf ? SURF_V : 1), acertou: [], po: 0,
+      surf: surf, dur: surf ? SURF_T : DESLIZA_T, trava: surf ? 0.35 : 0.7 };
     h.deslizaFila = 0; h.impulso = 0; h.puxar = null; h.jato = 0;
     h.vx = h.dir * h.desliza.v;
     sfx('whoosh');
-    for (let k = 0; k < 4; k++) poeira.push({ x: h.x - h.dir * rnd(0, 30), y: h.y - rnd(2, 10), vx: -h.dir * rnd(30, 110), t: 0, vida: rnd(0.4, 0.7), r: rnd(8, 14) });
+    if (surf) { sfx('magia'); faisca(h.x, h.y - 10, '#52b788', 8, 200); }
+    for (let k = 0; k < 4; k++) poeira.push({ x: h.x - h.dir * rnd(0, 30), y: h.y - rnd(2, 10), vx: -h.dir * rnd(30, 110), t: 0, vida: rnd(0.4, 0.7), r: rnd(8, 14), cor: surf ? 'magia' : null });
     return true;
   }
   function acabaDesliza() {
@@ -2169,13 +2539,17 @@
   function updateDesliza(dt) {
     const h = heroi, sl = h.desliza;
     sl.t += dt;
-    const k = Math.min(1, sl.t / DESLIZA_T);
-    h.vx = sl.dir * sl.v * (1 - 0.7 * k);            // vai travando
+    const k = Math.min(1, sl.t / sl.dur);
+    h.vx = sl.dir * sl.v * (1 - sl.trava * k);       // vai travando
     h.dir = sl.dir;
     sl.po -= dt;
-    if (sl.po <= 0) {                                 // pó a sair por trás
-      sl.po = 0.045;
-      poeira.push({ x: h.x - sl.dir * rnd(4, 22), y: h.y - rnd(2, 8), vx: -sl.dir * rnd(20, 90), t: 0, vida: rnd(0.35, 0.6), r: rnd(6, 11) });
+    if (sl.po <= 0) {                                 // pó a sair por trás (no surf, magia verde)
+      sl.po = sl.surf ? 0.03 : 0.045;
+      poeira.push({ x: h.x - sl.dir * rnd(4, 22), y: h.y - rnd(2, 8), vx: -sl.dir * rnd(20, 90), t: 0, vida: rnd(0.35, 0.6), r: rnd(6, 11), cor: sl.surf ? 'magia' : null });
+      if (sl.surf && Math.random() < 0.5) {
+        fx.push({ x: h.x - sl.dir * rnd(10, 40), y: h.y - rnd(4, 30), vx: -sl.dir * rnd(40, 120), vy: rnd(-160, -60),
+          t: 0, vida: rnd(0.3, 0.55), cor: Math.random() < 0.5 ? '#52b788' : '#b7efc5', tam: rnd(3, 5) });
+      }
     }
     if (k >= 1) acabaDesliza();
   }
@@ -2207,8 +2581,9 @@
       h.vy -= 2700 * dt; h.jato = 1;
       if (h.vy < -380) h.vy = -380;
     }
+    // os poderes também funcionam a deslizar (e a fazer surf nas coisas a flutuar)
     if (d.poder === 'arco') arcoInput(dt);
-    else if (I.justPressed('fire') || (I.isHeld('fire') && h.cd <= 0 && (d.poder === 'raio' || d.poder === 'teia'))) ataca();
+    else if (I.justPressed('fire') || (I.isHeld('fire') && h.cd <= 0 && (d.poder === 'raio' || d.poder === 'teia' || d.poder === 'magia'))) ataca();
 
     // à boleia em cima de um carro da rua: anda com ele
     if (h.carroApoio) {
@@ -2216,25 +2591,36 @@
       else h.x += h.carroApoio.vx * dt;
     }
 
-    const y0 = h.y;
-    h.vy += GRAV * dt * (h.jato ? 0.35 : 1);
+    const y0 = h.y, estava = h.noChao;
+    const surfAr = h.desliza && h.desliza.surf && !h.noChao;
+    h.vy += GRAV * dt * (h.jato ? 0.35 : (surfAr ? SURF_GRAV : 1));
     if (h.vy > 1500) h.vy = 1500;
     h.x += h.vx * dt; h.y += h.vy * dt;
     h.x = clamp(h.x, 40, MUNDO - 40);
     if (h.y < TETO) { h.y = TETO; h.vy = Math.max(0, h.vy); }
     h.noChao = false;
-    if (h.y >= 0) { h.y = 0; h.vy = 0; h.noChao = true; h.carroApoio = null; }
+    if (h.y >= 0) { h.y = 0; h.vy = 0; h.noChao = true; h.carroApoio = null; h.apoioP = null; }
     else if (h.vy >= 0) {
-      const a = apoioSob(h.x, y0, h.y);
-      if (a) { h.y = a.y; h.vy = 0; h.noChao = true; h.carroApoio = a.car; }
+      // quem já estava em cima de uma coisa a flutuar não se descola quando ela desce um bocadinho
+      const a = apoioSob(h.x, y0, h.y, estava ? 8 : 0);
+      if (a) { h.y = a.y; h.vy = 0; h.noChao = true; h.carroApoio = a.car; h.apoioP = a.p; }
     }
+    if (!h.noChao) h.apoioP = null;
     if (h.noChao) {
       h.saltos = 0;
       if (h.pisao) { h.pisao = false; smash(); }
     }
     if (h.desliza) {
-      if (!h.noChao) acabaDesliza();                  // saiu da ponta de uma plataforma
-      else deslizaAcerta();
+      const sl = h.desliza;
+      if (!h.noChao) { if (!sl.surf) acabaDesliza(); }    // saiu da ponta: no surf continua pelo ar
+      else {
+        // o surf aterrou noutra coisa a flutuar: ganha mais um bocadinho de surf (no máximo duas
+        // vezes, senão ia de telhado em telhado pela cidade fora sem se poder parar)
+        if (sl.surf && !estava && emCimaDeFlutuante() && (sl.reforcos || 0) < 2) {
+          sl.t = Math.min(sl.t, sl.dur * 0.35); sl.reforcos = (sl.reforcos || 0) + 1;
+        }
+        deslizaAcerta();
+      }
     }
     h.fase += Math.abs(h.vx) * dt * 0.045;
   }
@@ -2252,7 +2638,7 @@
       if (descanso.t > 3.4) {
         descanso = null;
         // acorda e levanta-se ao lado da cama
-        h.x = CAMA_X - 90; h.y = CAMA_Y; h.vx = 0; h.vy = 0; h.noChao = true; h.dir = -1;
+        h.x = CAMA_X - 90; h.y = camaY(); h.vx = 0; h.vy = 0; h.noChao = true; h.dir = -1;
         h.invul = Math.max(h.invul, 1);
       }
       return;
@@ -2263,6 +2649,8 @@
     h.trocaT = Math.max(0, h.trocaT - dt);
     h.garraT = Math.max(0, (h.garraT || 0) - dt);
     h.deslizaCd = Math.max(0, h.deslizaCd - dt);
+    h.escudoT = Math.max(0, (h.escudoT || 0) - dt);
+    h.portalT = Math.max(0, (h.portalT || 0) - dt);
     if (h.desliza && (h.desmonta || h.conduz || h.balanco)) acabaDesliza();
     if (h.desmonta) {
       const dm = h.desmonta;
@@ -2290,8 +2678,8 @@
       const tocou = function (wx, wy, rx, ry) {
         return Math.abs(I.tap.x - (wx - cam.x) * sc) < rx * sc && Math.abs(I.tap.y - (cp + (wy - cam.y) * sc)) < ry * sc;
       };
-      if (pertoDaPortaRest() && tocou(PORTA_REST_X, -64, 50, 70)) toque = 'rest';
-      else if (pertoDaCama() && tocou(CAMA_X, CAMA_Y - 30, 90, 50)) toque = 'cama';
+      if (pertoDaPortaRest() && tocou(PORTA_REST_X, -64 + offK('rest'), 50, 70)) toque = 'rest';
+      else if (pertoDaCama() && tocou(CAMA_X, camaY() - 30, 90, 50)) toque = 'cama';
       else if ((h.conduz || pertoDoCarro()) && tocou(corrida.x, corrida.y - 40, 100, 60)) toque = 'carro';
     }
     if (porta || toque) {
@@ -2318,16 +2706,20 @@
         }
       }
     }
-    if (h.carrega && Math.abs(h.x - prisaoPerto(h.x)) < 120 && h.y > -60) {
-      const v = h.carrega, px = prisaoPerto(h.x); h.carrega = null;
-      prende(v, true, px);
-      faisca(px, -60, '#ffd166', 20);
+    // à porta da prisão: com a prisão a flutuar também conta cá de baixo (a escadinha de
+    // magia leva-o lá para cima) e no chão dela, lá no ar
+    const pxh = prisaoPerto(h.x), opx = offPrisao(pxh);
+    if (h.carrega && Math.abs(h.x - pxh) < 120 && h.y > opx - 60) {
+      const v = h.carrega; h.carrega = null;
+      prende(v, true, pxh);
+      faisca(pxh, -60 + opx, '#ffd166', 20);
+      if (opx) faisca(pxh, -60 + opx, '#52b788', 12, 220);
     }
 
     // apanhar pinos
     for (let i = pinos.length - 1; i >= 0; i--) {
-      const p = pinos[i];
-      if (Math.abs(p.x - h.x) < 40 && p.y > h.y - altura(d) - 10 && p.y < h.y + 16) {
+      const p = pinos[i], py = pinoY(p);
+      if (Math.abs(p.x - h.x) < 40 && py > h.y - altura(d) - 10 && py < h.y + 16) {
         contaPinos += p.v;
         pinos.splice(i, 1);
         sfx(p.v > 1 ? 'star' : 'pop');
@@ -2348,13 +2740,14 @@
       if (Math.hypot(b.x - h.x, (b.y + Math.sin(b.ph) * 12) - (h.y - altura(d) * 0.6)) < 46) rebentaBalao(i);
     }
     // comer no restaurante: cada coisa dá um coração
+    const oRest = offK('rest');        // o balcão pode estar a flutuar: come-se lá em cima
     for (const cm of comidas) {
-      if (!cm.pronto || Math.abs(cm.x - h.x) > 54 || h.y < -150) continue;
+      if (!cm.pronto || Math.abs(cm.x - h.x) > 54 || h.y < oRest - 150 || h.y > oRest + 30) continue;
       cm.pronto = false; cm.t = 0;
       ganhaVida(1);
       sfx('nham');
       fala('Que bom! Nham nham!');
-      faisca(cm.x, -108, '#ffd166', 12, 180);
+      faisca(cm.x, -108 + oRest, '#ffd166', 12, 180);
       G.banner('🍔 Nham nham! ❤️', 1600);
     }
   }
@@ -2365,14 +2758,15 @@
     const vel = 150 + 18 * Math.min(6, ronda - 1);
     for (const v of viloes) {
       v.hitT = Math.max(0, v.hitT - dt);
+      v.feitico = Math.max(0, (v.feitico || 0) - dt);
       if (v.estado === 'preso' || v.estado === 'carro' || v.estado === 'levado') continue;
       if (v.estado === 'algemado') {
         v.t += dt;
-        if (v.arco) {                  // a saltar para dentro do carro da polícia
+        if (v.arco) {                  // a saltar para dentro do carro da polícia (que pode ir a flutuar)
           v.arco.t += dt;
           const k = Math.min(1, v.arco.t / 0.5);
           v.x = v.arco.x0 + (v.arco.car.x - v.arco.x0) * k;
-          v.y = v.arco.y0 * (1 - k) - 60 * k - Math.sin(k * Math.PI) * 90;
+          v.y = v.arco.y0 * (1 - k) + (-60 + (v.arco.car.voa || 0)) * k - Math.sin(k * Math.PI) * 90;
           if (k >= 1) { v.estado = 'carro'; v.arco = null; v.arcoCar.preso = v; v.arcoCar.estado = 'volta'; v.arcoCar.t = 0; }
           continue;
         }
@@ -2380,8 +2774,8 @@
           const y0 = v.y;
           v.vy += GRAV * dt; v.y += v.vy * dt;
           if (v.y >= 0) { v.y = 0; v.vy = 0; v.noChao = true; }
-          else if (v.vy >= 0) { const p = plataformaSob(v.x, y0, v.y); if (p) { v.y = p.y; v.vy = 0; v.noChao = true; } }
-        }
+          else if (v.vy >= 0) { const p = plataformaSob(v.x, y0, v.y); if (p) { v.y = platY(p); v.vy = 0; v.noChao = true; } }
+        } else segueChao(v);
         continue;
       }
       // livre
@@ -2421,10 +2815,8 @@
         if (!v.noChao) {
           v.vy += GRAV * dt; v.y += v.vy * dt;
           if (v.y >= 0) { v.y = 0; v.vy = 0; v.noChao = true; }
-          else if (v.vy >= 0 && !ve) { const p = plataformaSob(v.x, y0, v.y); if (p) { v.y = p.y; v.vy = 0; v.noChao = true; } }
-        } else if (v.y < 0 && !PLAT.some(function (p) { return Math.abs(p.y - v.y) < 3 && v.x >= p.x - 6 && v.x <= p.x + p.w + 6; })) {
-          v.noChao = false;          // saiu da ponta da plataforma
-        }
+          else if (v.vy >= 0 && !ve) { const p = plataformaSob(v.x, y0, v.y); if (p) { v.y = platY(p); v.vy = 0; v.noChao = true; } }
+        } else segueChao(v);         // vai com a plataforma (a flutuar) ou cai da ponta dela
       }
       // atirar ao herói (só quando se vê no ecrã, e devagar)
       v.tiroCd -= dt;
@@ -2491,7 +2883,7 @@
       }
       const bx0 = t.x;
       t.x += t.vx * dt; t.y += t.vy * dt;
-      if (t.tipo === 'escudinho' || t.tipo === 'seta') t.t += dt;
+      if (t.tipo === 'escudinho' || t.tipo === 'seta' || t.tipo === 'magia') t.t += dt;
       // os tiros dos heróis atravessam o campo de força (só fazem um brilhozinho)
       if (campo && !t.passou && t.y > campoTopo() && passaRisco(bx0, t.x)) { t.passou = true; faisca(campo.x, t.y, '#bde0fe', 5, 140); }
       let bateu = false;
@@ -2500,6 +2892,7 @@
         if (tocaAlvo(v, t.x, t.y, 40)) {
           acerta(v, t.vx > 0 ? 1 : -1);
           if (t.tipo === 'teia') v.teia = 2.2;
+          if (t.tipo === 'magia') faisca(t.x, t.y, '#ff9f1c', 10, 220);
           if (t.tipo === 'seta') {         // a seta do Gavião: bem puxada, vale por duas
             if (t.forte && atacavel(v)) acerta(v, t.vx > 0 ? 1 : -1);
             faisca(t.x, t.y, t.forte ? '#ffd166' : '#c77dff', t.forte ? 12 : 6, 200);
@@ -2515,6 +2908,25 @@
       if (t.tipo === 'abobora') t.vy += 260 * dt;
       const mx0 = t.x;
       t.x += t.vx * dt; t.y += t.vy * dt;
+      // já fez ricochete no escudo do Doutor Estranho: vai-se embora e não acerta em ninguém
+      if (t.ricochete) {
+        t.vy += 500 * dt;
+        if (t.vida <= 0 || t.y > 20) tirosMaus.splice(i, 1);
+        continue;
+      }
+      // ninguém apanha o Doutor Estranho: os tiros fazem PING no escudo de magia e voltam para trás
+      if (defHeroi().intocavel && !h.desmonta) {
+        const ex = h.conduz ? corrida.x : h.x;
+        const ey = h.conduz ? corrida.y - 40 : h.y - altura(defHeroi()) * (h.desliza ? 0.2 : 0.5);
+        const dx = t.x - ex, dy = t.y - ey, dist = Math.hypot(dx, dy * 0.8);
+        if (dist < 62) {
+          const sp = Math.max(260, Math.hypot(t.vx, t.vy)) * 0.9, n = dist || 1;
+          t.vx = dx / n * sp; t.vy = dy / n * sp - 220;
+          t.ricochete = true; t.vida = Math.min(t.vida, 0.8);
+          escudoPing(t.x, t.y, t.cor);
+          continue;
+        }
+      }
       // o campo de força: os tiros dos maus não passam o risco
       if (campo && t.y > campoTopo() && t.y < 14 && passaRisco(mx0, t.x)) {
         faisca(campo.x, t.y, '#8fd8ff', 9, 220);
@@ -2584,10 +2996,18 @@
         car.dir = dx > 0 ? 1 : -1;
         car.x += car.dir * Math.min(Math.abs(dx), 520 * dt);
         if (Math.abs(dx) < 4) {
-          if (car.preso) { prende(car.preso, false, car.px); car.preso = null; faisca(car.px, -60, '#ffd166', 16); }
+          if (car.preso) {
+            const op = offPrisao(car.px);
+            prende(car.preso, false, car.px); car.preso = null; faisca(car.px, -60 + op, '#ffd166', 16);
+            if (op) faisca(car.px, -60 + op, '#52b788', 12, 220);
+          }
           carros.splice(i, 1);
+          continue;
         }
       }
+      // com a prisão a flutuar, o carro da polícia sobe com a magia verde até à porta dela
+      const op = offPrisao(car.px);
+      car.voa = op ? op * clamp(1 - Math.abs(car.x - car.px) / 300, 0, 1) : 0;
     }
   }
 
@@ -2599,10 +3019,12 @@
     for (let i = agenda.length - 1; i >= 0; i--) {
       if (agenda[i].t <= tempo) { const f = agenda[i].fn; agenda.splice(i, 1); f(); }
     }
+    updateFlutua(dt);                  // antes de tudo: quem está em cima das coisas vai com elas
     const I = G.input;
     if (I.justPressed('horn')) trocaHeroi((hi + 1) % HEROIS.length);
     if (I.justPressed('chama')) chamaVingadores();
-    if (I.justPressed('campo')) ligaCampo();
+    // o 🛡️ é o campo de força; com o Doutor Estranho é o 🌀 do portal (a ele ninguém o apanha)
+    if (I.justPressed('campo')) { if (defHeroi().poder === 'magia') portalBotao(); else ligaCampo(); }
     // o sinal do SIM / NÃO: tocar num dos dois (o toque não serve para mais nada)
     if (I.tap && chamada && chamada.t >= CHAMA_BRACO) {
       const pl = placa();
@@ -2619,6 +3041,8 @@
 
     updateHeroi(dt);
     if (dentro) return;                // acabou de entrar no restaurante
+    updatePortal(dt);
+    sincEstranho();
     updateEquipa(dt);
     updateCampo(dt);
     if (!heroi.conduz && (Math.abs(corrida.vx) > 1 || !corrida.noChao)) {   // deixado a andar: trava sozinho
@@ -2649,7 +3073,7 @@
       p.vy += GRAV * 0.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
       p.vx *= 0.99;
       if (p.y >= -10) { p.y = -10; p.vy *= -0.45; p.vx *= 0.8; }
-      else if (p.vy > 0) { const pl = plataformaSob(p.x, y0 + 10, p.y + 10); if (pl) { p.y = pl.y - 10; p.vy *= -0.45; } }
+      else if (p.vy > 0) { const pl = plataformaSob(p.x, y0 + 10, p.y + 10); if (pl) { p.y = platY(pl) - 10; p.vy *= -0.45; } }
       if (p.vida <= 0) pinos.splice(i, 1);
     }
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -2755,13 +3179,100 @@
     for (let x = -((cam.x * sc) % dash); x < W; x += dash) c.fillRect(x, chaoEcra + 40 * sc + 10, dash * 0.5, 5);
   }
 
-  function plataforma(c, p) {
-    const pin = 20, h = 26;
+  function plataforma(c, p, t) {
+    if (p.semDesenho || (p.soFlutua && !flutua)) return;
+    const pin = 20, h = 26, y = platY(p);
+    if (p.magia) {                     // a escadinha de magia verde da prisão: aparece com o feitiço
+      const k = kFlutua(p.x);
+      if (k <= 0) return;
+      c.save(); c.globalAlpha = k;
+      c.fillStyle = 'rgba(82,183,136,.3)'; rr(c, p.x - 8, y - 12, p.w + 16, h + 20, 10); c.fill();
+      c.fillStyle = 'rgba(82,183,136,.85)'; rr(c, p.x, y, p.w, h * 0.7, 6); c.fill();
+      c.fillStyle = 'rgba(183,239,197,.9)';
+      for (let i = 0; i < Math.floor(p.w / pin); i++) { rr(c, p.x + i * pin + 4, y - 6, pin - 8, 8, 2); c.fill(); }
+      G.gfx.star(c, p.x + p.w * (0.5 + Math.sin(t * 2 + p.y) * 0.4), y + 8, 4, '#fff', t * 3);
+      c.restore();
+      return;
+    }
     c.fillStyle = sombra(p.cor, -0.08);
-    for (let k = 0; k < Math.floor(p.w / pin); k++) { rr(c, p.x + k * pin + 4, p.y - 6, pin - 8, 8, 2); c.fill(); }
-    c.fillStyle = p.cor; rr(c, p.x, p.y, p.w, h, 5); c.fill();
-    c.fillStyle = sombra(p.cor, -0.22); c.fillRect(p.x + 3, p.y + h * 0.72, p.w - 6, h * 0.28);
-    c.fillStyle = sombra(p.cor, 0.3); c.fillRect(p.x + 6, p.y + 5, 5, h * 0.4);
+    for (let k = 0; k < Math.floor(p.w / pin); k++) { rr(c, p.x + k * pin + 4, y - 6, pin - 8, 8, 2); c.fill(); }
+    c.fillStyle = p.cor; rr(c, p.x, y, p.w, h, 5); c.fill();
+    c.fillStyle = sombra(p.cor, -0.22); c.fillRect(p.x + 3, y + h * 0.72, p.w - 6, h * 0.28);
+    c.fillStyle = sombra(p.cor, 0.3); c.fillRect(p.x + 6, y + 5, 5, h * 0.4);
+    // as plataformas soltas também flutuam: um brilhozinho verde por baixo
+    if (p.off && !p.casa && !p.torre && !p.rest) {
+      c.fillStyle = 'rgba(82,183,136,' + (0.25 + Math.sin(t * 3 + p.x) * 0.1) + ')';
+      c.beginPath(); c.ellipse(p.x + p.w / 2, y + h + 6, p.w * 0.45, 6, 0, 0, TAU); c.fill();
+    }
+  }
+
+  /* ---------- o que flutua: um contorno verde a brilhar, a base de Lego por baixo, faíscas
+     a cair e uma sombra verde no chão (onde a coisa estava) ---------- */
+  function flutuante(c, chave, x0, w, topo, t, fn) {
+    const o = offK(chave);
+    if (!o) { fn(); return; }
+    const k = Math.min(1, -o / 40);
+    // a sombra de magia no chão
+    c.fillStyle = 'rgba(82,183,136,' + (0.28 * k) + ')';
+    c.beginPath(); c.ellipse(x0 + w / 2, -2, w * 0.5, 12, 0, 0, TAU); c.fill();
+    c.save(); c.translate(0, o);
+    // o brilho por trás
+    const pulsa = 0.5 + 0.5 * Math.sin(t * 2.5 + x0 * 0.01);
+    c.strokeStyle = 'rgba(82,183,136,' + (0.18 + 0.12 * pulsa) * k + ')'; c.lineWidth = 16;
+    rr(c, x0 - 8, topo - 8, w + 16, -topo + 22, 14); c.stroke();
+    fn();
+    // a base de Lego por baixo, o contorno verde e as faíscas a cair
+    c.fillStyle = '#495057'; rr(c, x0 + 4, 0, w - 8, 12, 4); c.fill();
+    c.fillStyle = 'rgba(82,183,136,' + (0.45 + 0.25 * pulsa) * k + ')';
+    c.beginPath(); c.ellipse(x0 + w / 2, 16, w * 0.42, 7, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(149,213,178,' + (0.55 + 0.3 * pulsa) * k + ')'; c.lineWidth = 3;
+    rr(c, x0 - 4, topo - 4, w + 8, -topo + 16, 12); c.stroke();
+    for (let i = 0; i < 5; i++) {
+      const a = (t * 0.7 + i * 0.37 + x0 * 0.001) % 1;
+      c.globalAlpha = k * (1 - a);
+      G.gfx.star(c, x0 + w * ((i + 0.5) / 5) + Math.sin(t * 2 + i) * 10, 18 + a * 50, 5, '#b7efc5', t * 2 + i);
+    }
+    c.globalAlpha = 1;
+    c.restore();
+  }
+
+  // a onda de magia verde do Loki
+  function desenhaOndasVerdes(c) {
+    for (const o of ondasVerdes) {
+      const k = o.t / 1.4, r = 40 + o.t * (o.forte ? 1700 : 700);
+      c.strokeStyle = 'rgba(82,183,136,' + (1 - k) * 0.8 + ')'; c.lineWidth = o.forte ? 22 : 12;
+      c.beginPath(); c.arc(o.x, o.y, r, 0, TAU); c.stroke();
+      c.strokeStyle = 'rgba(216,243,220,' + (1 - k) + ')'; c.lineWidth = 4; c.stroke();
+    }
+  }
+
+  // o anel de faíscas do portal (x, y: os pés de quem entra)
+  function anelPortal(c, x, y, k, t) {
+    if (k <= 0) return;
+    const rx = 46 * k, ry = 74 * k, cy = y - 76;
+    c.save();
+    c.fillStyle = 'rgba(60,20,90,.55)'; c.beginPath(); c.ellipse(x, cy, rx, ry, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(255,190,90,.4)'; c.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      c.beginPath(); c.ellipse(x, cy, rx * (0.3 + i * 0.22), ry * (0.3 + i * 0.22), t * 2 + i, 0, Math.PI * 1.3); c.stroke();
+    }
+    c.strokeStyle = '#ff9f1c'; c.lineWidth = 7; c.beginPath(); c.ellipse(x, cy, rx, ry, 0, 0, TAU); c.stroke();
+    c.strokeStyle = '#ffe8a3'; c.lineWidth = 2; c.stroke();
+    for (let i = 0; i < 16; i++) {
+      const a = t * 5 + i * TAU / 16, sx = x + Math.cos(a) * (rx + 7), sy = cy + Math.sin(a) * (ry + 7);
+      c.fillStyle = i % 2 ? '#ffd166' : '#ff6d00';
+      c.beginPath(); c.arc(sx, sy, 2.8, 0, TAU); c.fill();
+    }
+    c.restore();
+  }
+  function desenhaPortal(c, t) {
+    const P = portal;
+    if (P.fase === 'aberto') anelPortal(c, P.x, P.y, Math.min(1, P.t / 0.35), t);
+    else if (P.fase === 'fecha') anelPortal(c, P.x, P.y, 1 - P.t / 0.9, t);
+    else {                             // a entrada a fechar e a saída de onde ele salta
+      anelPortal(c, P.ex, P.ey, 1 - P.t / 0.9, t);
+      anelPortal(c, P.x, P.y, P.t < 0.2 ? 1 : 1 - (P.t - 0.2) / 0.7, t);
+    }
   }
 
   /* ---------- a cidade: estrada, Torre dos Vingadores e restaurante ---------- */
@@ -2775,6 +3286,19 @@
     // candeeiros e semáforos ao longo do passeio
     for (let x = Math.floor(de / 470) * 470; x < ate; x += 470) {
       const semaforo = Math.abs(x % 940) < 1;
+      // com o feitiço do Loki os candeeiros e os semáforos também flutuam
+      const oy = offLivre(x);
+      if (oy) {
+        c.fillStyle = 'rgba(82,183,136,.25)'; c.beginPath(); c.ellipse(x, -2, 22, 6, 0, 0, TAU); c.fill();
+        c.save(); c.translate(0, oy);
+        c.fillStyle = 'rgba(82,183,136,.6)'; c.beginPath(); c.ellipse(x, 2, 12, 4, 0, 0, TAU); c.fill();
+      }
+      lampiao(c, x, semaforo, t);
+      if (oy) c.restore();
+    }
+  }
+  function lampiao(c, x, semaforo, t) {     // um candeeiro ou um semáforo do passeio
+    {
       c.fillStyle = '#6c757d';
       c.fillRect(x - 4, semaforo ? -150 : -190, 8, semaforo ? 150 : 190);
       if (semaforo) {
@@ -3196,7 +3720,11 @@
 
   function carroRua(c, car, t) {
     const d = car.def, w = d.w, h = d.h, cor = d.cor;
-    c.save(); c.translate(car.x, 0); c.scale(car.dir, 1);
+    if (car.off) {                     // a flutuar: sombra de magia na estrada e brilho por baixo
+      c.fillStyle = 'rgba(82,183,136,.28)'; c.beginPath(); c.ellipse(car.x, -2, w * 0.45, 9, 0, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(82,183,136,.55)'; c.beginPath(); c.ellipse(car.x, car.off + 2, w * 0.42, 7, 0, 0, TAU); c.fill();
+    }
+    c.save(); c.translate(car.x, car.off || 0); c.scale(car.dir, 1);
     c.fillStyle = 'rgba(0,0,0,.12)';
     c.beginPath(); c.ellipse(0, -4, w * 0.48, 7, 0, 0, TAU); c.fill();
     c.fillStyle = cor; rr(c, -w / 2, -h, w, h - 14, 8); c.fill();
@@ -3292,7 +3820,11 @@
   }
 
   function carroPolicia(c, car, t) {
-    c.save(); c.translate(car.x, 0); c.scale(car.dir, 1);
+    if (car.voa) {                     // a subir até à prisão a flutuar, por uma rampa de magia verde
+      c.fillStyle = 'rgba(82,183,136,.5)'; c.beginPath(); c.ellipse(car.x, car.voa + 2, 70, 8, 0, 0, TAU); c.fill();
+      G.gfx.star(c, car.x + Math.sin(t * 6) * 40, car.voa + 10, 5, '#b7efc5', t * 3);
+    }
+    c.save(); c.translate(car.x, car.voa || 0); c.scale(car.dir, 1);
     c.fillStyle = '#f8f9fa'; rr(c, -70, -52, 140, 36, 8); c.fill();
     c.fillStyle = '#1d3557'; c.fillRect(-70, -34, 140, 10);
     c.fillStyle = '#f8f9fa'; rr(c, -34, -84, 70, 34, 8); c.fill();
@@ -3325,7 +3857,7 @@
     const cor = p.v >= 20 ? '#4cc9f0' : (p.v >= 5 ? '#ffd166' : '#dee2e6');
     const bob = p.fixo ? Math.sin(t * 3 + p.x * 0.02) * 3 : 0;
     const esp = Math.abs(Math.cos(t * 3 + p.x * 0.01));
-    c.save(); c.translate(p.x, p.y + bob); c.scale(0.35 + esp * 0.65, 1);
+    c.save(); c.translate(p.x, pinoY(p) + bob); c.scale(0.35 + esp * 0.65, 1);
     c.fillStyle = sombra(cor, -0.25); rr(c, -9, -4, 18, 11, 3); c.fill();
     c.fillStyle = cor; c.beginPath(); c.ellipse(0, -4, 9, 4, 0, 0, TAU); c.fill();
     c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(-5, -2, 3, 6);
@@ -3392,8 +3924,15 @@
       escudo(c, 0, 0, 14, t.t * 14);
     } else if (t.tipo === 'seta') {        // a seta do Gavião Arqueiro, com penas roxas
       setaGaviao(c, Math.atan2(t.vy, t.vx), t.forte, t.t || 0);
+    } else if (t.tipo === 'magia') {       // o círculo de magia do Doutor Estranho, a rodar
+      tiroMagia(c, t.t || 0);
     }
     c.restore();
+  }
+  function tiroMagia(c, tt) {
+    c.fillStyle = 'rgba(255,159,28,.28)'; c.beginPath(); c.arc(0, 0, 22, 0, TAU); c.fill();
+    circuloMagia(c, 0, 0, 16, tt * 2, 1);
+    c.fillStyle = '#fff3b0'; c.beginPath(); c.arc(0, 0, 3.5, 0, TAU); c.fill();
   }
 
   // a seta a voar (desenhada à volta de 0,0); a que vale por duas brilha a dourado
@@ -3545,12 +4084,25 @@
   function desenhaPoeira(c) {
     for (const p of poeira) {
       const k = p.t / p.vida;
-      c.fillStyle = 'rgba(214,204,194,' + (0.75 * (1 - k)) + ')';
+      // no surf das coisas a flutuar o rasto é de magia verde
+      c.fillStyle = p.cor === 'magia' ? 'rgba(82,183,136,' + (0.7 * (1 - k)) + ')' : 'rgba(214,204,194,' + (0.75 * (1 - k)) + ')';
       c.beginPath(); c.arc(p.x, p.y, p.r * (0.6 + k * 0.8), 0, TAU); c.fill();
     }
   }
 
+  // o Loki a fazer o feitiço: magia verde à volta dele
+  function brilhoFeitico(c, v, t) {
+    const k = Math.min(1, v.feitico / 0.4), cy = v.y - (v.veiculo ? 70 : altura(v.def) * 0.6);
+    c.fillStyle = 'rgba(82,183,136,' + 0.3 * k + ')';
+    c.beginPath(); c.arc(v.x, cy, 70, 0, TAU); c.fill();
+    for (let i = 0; i < 6; i++) {
+      const a = t * 5 + i * TAU / 6;
+      G.gfx.star(c, v.x + Math.cos(a) * 58, cy + Math.sin(a) * 48, 6 * k, '#b7efc5', a);
+    }
+  }
+
   function desenhaVilao(c, v, t) {
+    if (v.feitico > 0 && v.estado === 'livre') brilhoFeitico(c, v, t);
     if (v.veiculo && v.estado === 'livre') { veiculoMau(c, v, t); return; }
     if (v.estado === 'preso' || v.estado === 'carro' || v.estado === 'levado') return;
     const d = v.def;
@@ -3561,7 +4113,7 @@
     if (tomb) caido(c, v.tombo, v.tomboDir);
     boneco(c, d, {
       t: t, dir: v.dirV || v.dir, fase: v.fase, anda: livre && !tomb && Math.abs(v.vx) > 20 && !d.voa, braco: v.atira ? 1 : 0,
-      tonto: !livre || tomb, algemas: !livre, noAr: livre && !v.noChao && !d.voa,
+      tonto: !livre || tomb, algemas: !livre, noAr: livre && !v.noChao && !d.voa, cima: livre && v.feitico > 0,
       prancha: d.prancha && livre, jato: d.jato && livre ? 0.8 : 0, brilho: d.id === 'thanos' && v.atira > 0
     });
     if (v.teia > 0 && livre) {              // teia do Homem-Aranha agarrada
@@ -3617,34 +4169,49 @@
   function desenhaHeroi(c, t) {
     const h = heroi, d = defHeroi();
     if (h.conduz) return;              // vai dentro do carro de corrida (desenhado lá)
-    if (descanso && descanso.cama) {   // deitado na nossa cama, tapadinho, com Zzz
-      c.save(); c.translate(CAMA_X + 30, CAMA_Y - 43); c.rotate(-Math.PI / 2); c.scale(FIG * 0.85, FIG * 0.85);
+    if (descanso && descanso.cama) {   // deitado na nossa cama, tapadinho, com Zzz (a casa pode flutuar)
+      const cy = camaY();
+      c.save(); c.translate(CAMA_X + 30, cy - 43); c.rotate(-Math.PI / 2); c.scale(FIG * 0.85, FIG * 0.85);
       boneco(c, d, { t: t, dir: 1, fase: 0, anda: false, braco: 0 });
       c.restore();
-      cobertor(c, CAMA_Y - 57);
+      cobertor(c, cy - 57);
       if (!descanso.cheio) {
         for (let k = 0; k < 3; k++) {
           const a = (t * 1.4 + k * 0.6) % 2;
           c.globalAlpha = Math.max(0, 1 - a / 2);
-          G.gfx.label(c, 'z', CAMA_X - 34 + a * 20, CAMA_Y - 72 - a * 34, 20 + k * 6, '#4361ee', 'center');
+          G.gfx.label(c, 'z', CAMA_X - 34 + a * 20, cy - 72 - a * 34, 20 + k * 6, '#4361ee', 'center');
         }
         c.globalAlpha = 1;
       } else {
         for (let k = 0; k < 4; k++) {
           const a = t * 4 + k * 1.6;
-          G.gfx.star(c, CAMA_X - 34 + Math.cos(a) * 30, CAMA_Y - 70 + Math.sin(a) * 18, 6, '#ffd166', a);
+          G.gfx.star(c, CAMA_X - 34 + Math.cos(a) * 30, cy - 70 + Math.sin(a) * 18, 6, '#ffd166', a);
         }
       }
       return;
     }
     if (h.balanco) desenhaFio(c);
     if (poeira.length) desenhaPoeira(c);
+    if (d.intocavel && !h.desmonta) {  // o escudo de magia do Doutor Estranho: fraquinho, acende quando faz PING
+      const ey = h.y - altura(d) * (h.desliza ? 0.2 : 0.5), k = (h.escudoT || 0) / 0.45;
+      c.fillStyle = 'rgba(255,159,28,' + (0.06 + 0.22 * k) + ')';
+      c.beginPath(); c.arc(h.x, ey, 62, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(255,159,28,' + (0.25 + 0.6 * k) + ')'; c.lineWidth = 2 + 3 * k;
+      c.setLineDash([10, 7]); c.lineDashOffset = -t * 30;
+      c.beginPath(); c.arc(h.x, ey, 62, 0, TAU); c.stroke();
+      c.setLineDash([]);
+    }
     c.save(); c.translate(h.x, h.y); c.scale(FIG, FIG);
     const sl = h.desliza && !h.desmonta ? h.desliza : null;
+    if (sl && sl.surf) {               // o surf nas coisas a flutuar: uma prancha de magia verde
+      const kg = d.grande || 1;
+      c.fillStyle = 'rgba(82,183,136,.35)'; c.beginPath(); c.ellipse(0, -2, 40 * kg, 9, 0, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(149,213,178,.9)'; c.beginPath(); c.ellipse(0, -2, 30 * kg, 4, 0, 0, TAU); c.fill();
+    }
     if (sl) {                          // a deslizar: deitado para trás, pela anca, rente ao chão
       const kg = d.grande || 1;
       const ent = Math.min(1, sl.t / 0.08);        // deita-se num instante
-      c.fillStyle = 'rgba(255,255,255,.55)';       // riscos de velocidade por trás
+      c.fillStyle = sl.surf ? 'rgba(183,239,197,.75)' : 'rgba(255,255,255,.55)';   // riscos de velocidade por trás
       for (let k = 0; k < 3; k++) { rr(c, -h.dir * (34 + k * 16) * kg - 9, (-12 - k * 9) * kg, 18, 3, 1.5); c.fill(); }
       c.translate(0, -8 * kg * ent);
       c.rotate(-h.dir * DESLIZA_INCL * ent);
@@ -3655,6 +4222,11 @@
       const k = h.trocaT / 0.45;
       c.fillStyle = 'rgba(255,209,102,' + (k * 0.6) + ')';
       c.beginPath(); c.arc(0, -40, 50 * (1.4 - k), 0, TAU); c.fill();
+    }
+    if (h.portalT > 0) {               // acabou de sair do portal: um clarão cor de laranja
+      const k = h.portalT / 0.6;
+      c.fillStyle = 'rgba(255,159,28,' + (k * 0.55) + ')';
+      c.beginPath(); c.arc(0, -40, 60 * (1.5 - k), 0, TAU); c.fill();
     }
     if (h.garraT > 0) {                // o rasto roxo de energia da Pantera Negra
       c.fillStyle = 'rgba(157,78,221,' + (h.garraT / 0.3 * 0.45) + ')';
@@ -3756,10 +4328,11 @@
     c.beginPath(); c.moveTo(bx - 16, pl.y + pl.h / 2 - 2); c.lineTo(bx + 16, pl.y + pl.h / 2 - 2);
     c.lineTo(bx, pl.y + pl.h / 2 + 20); c.closePath(); c.fill(); c.stroke();
     rr(c, pl.x - pl.w / 2, pl.y - pl.h / 2, pl.w, pl.h, 18); c.fill(); c.stroke();
-    let j = 0;                                     // as caras dos Vingadores que vinham
+    let j = 0;                                     // as caras dos Vingadores que vinham (cabem todas na placa)
+    const nOutros = HEROIS.length - 1, esp = Math.min(44, (pl.w - 30) / nOutros), ke = esp / 44;
     HEROIS.forEach(function (d, kk) {
       if (kk === hi) return;
-      cabecinha(c, d, pl.x + (j - 1.5) * 44, pl.y - pl.h / 2 + 32, 1.25 / (d.grande || 1) * (d.id === 'hulk' ? 1.2 : 1), t, {});
+      cabecinha(c, d, pl.x + (j - (nOutros - 1) / 2) * esp, pl.y - pl.h / 2 + 32, 1.25 * ke / (d.grande || 1) * (d.id === 'hulk' ? 1.2 : 1), t, {});
       j++;
     });
     const pulsa = 1 + Math.sin(t * 6) * 0.05;
@@ -4115,13 +4688,18 @@
     c.scale(sc, sc);
     const x0 = cam.x - 200, x1 = cam.x + vistaW() + 200;
     rua(c, t);
-    if (TORRE_X + 420 > x0 && TORRE_X - 420 < x1) torre(c, t);
-    if (REST_X + 420 > x0 && REST_X - 420 < x1) restaurante(c, t);
-    for (const f of FONTES) if (f + 220 > x0 && f - 220 < x1) fonte(c, f, t);
-    for (const ca of casas) if (ca.x + 260 > x0 && ca.x - 260 < x1) casa(c, ca, t);
-    for (const p of PLAT) if (p.x + p.w > x0 && p.x < x1) plataforma(c, p);
-    if (TORRE_X + 420 > x0 && TORRE_X - 420 < x1) torreTopo(c, t);
-    for (const px of PRISOES) if (px + 300 > x0 && px - 300 < x1) prisao(c, t, px);
+    // com o feitiço do Loki tudo isto flutua (flutuante: sobe, balança e brilha a verde)
+    if (TORRE_X + 420 > x0 && TORRE_X - 420 < x1) flutuante(c, 'torre', TORRE_X - TORRE_W / 2, TORRE_W, -TORRE_H, t, function () { torre(c, t); });
+    if (REST_X + 420 > x0 && REST_X - 420 < x1) flutuante(c, 'rest', REST_X - REST_W / 2, REST_W, -REST_H - 72, t, function () { restaurante(c, t); });
+    FONTES.forEach(function (f, i) { if (f + 220 > x0 && f - 220 < x1) flutuante(c, 'fonte' + i, f - 116, 232, -130, t, function () { fonte(c, f, t); }); });
+    for (const ca of casas) {
+      if (ca.x + 260 > x0 && ca.x - 260 < x1) flutuante(c, 'casa' + ca.k, ca.x0 - 18, CASA_W + 36, -CASA_ANDAR * 2 - 60, t, function () { casa(c, ca, t); });
+    }
+    for (const p of PLAT) if (p.x + p.w > x0 && p.x < x1) plataforma(c, p, t);
+    if (TORRE_X + 420 > x0 && TORRE_X - 420 < x1) { c.save(); c.translate(0, offK('torre')); torreTopo(c, t); c.restore(); }
+    PRISOES.forEach(function (px, i) {
+      if (px + 300 > x0 && px - 300 < x1) flutuante(c, 'prisao' + i, px - 230, 460, -320 - 64, t, function () { prisao(c, t, px); });
+    });
     for (const p of pinos) if (p.x > x0 && p.x < x1) pino(c, p, t);
     for (const cr of coracoes) if (cr.x > x0 && cr.x < x1) coracao(c, cr, t);
     for (const b of baloes) if (b.x > x0 && b.x < x1) balao(c, b, t);
@@ -4132,8 +4710,10 @@
     for (const l of ladroes) if (l.x > x0 - 100 && l.x < x1 + 100) desenhaLadrao(c, l, t);
     for (const v of viloes) if (v.x > x0 - 100 && v.x < x1 + 100) desenhaVilao(c, v, t);
     if (equipa && !vitoria) for (const a of equipa) desenhaAmigo(c, a, t);
+    if (portal) desenhaPortal(c, t);
     desenhaHeroi(c, t);
     if (campo) desenhaCampo(c, t);
+    if (ondasVerdes.length) desenhaOndasVerdes(c);
     if (vitoria) {                     // os outros heróis vêm festejar à porta da prisão
       HEROIS.forEach(function (d, k) {
         if (k === hi) return;
@@ -4205,7 +4785,12 @@
       dentro: dentro ? dentro.fase + ':' + dentro.chef.fase + (dentro.prato ? '+' + dentro.prato.tipo : '') + ':comeu' + dentro.n : null,
       aDormir: !!(descanso && descanso.cama), porta: portaVisivel ? iconePorta : null,
       desliza: heroi.desliza ? +heroi.desliza.t.toFixed(2) : null, deslizaCd: +heroi.deslizaCd.toFixed(2),
-      caidos: inimigos().filter(function (v) { return v.tombo > 0 && atacavel(v); }).length
+      caidos: inimigos().filter(function (v) { return v.tombo > 0 && atacavel(v); }).length,
+      // 12.ª ronda: tudo a flutuar e o Doutor Estranho
+      flutua: flutua ? +flutua.t.toFixed(1) : null, flutuaEspera: +Math.max(0, flutuaEspera).toFixed(1),
+      surf: !!(heroi.desliza && heroi.desliza.surf),
+      sobe: { torre: Math.round(offK('torre')), rest: Math.round(offK('rest')), prisao: Math.round(offK('prisao0')), casa: Math.round(offK('casa0')) },
+      portal: portal ? portal.fase + ':' + portal.dest.id : null
     };
   };
   // para testes: pôr o herói num sítio e mexer nos vilões
@@ -4234,7 +4819,23 @@
     comePrato: function () { if (dentro && dentro.prato && !dentro.come && dentro.fase === 'sentado') { dentro.come = { t: 0 }; sfx('nham'); } },
     portaRestX: PORTA_REST_X, camaX: CAMA_X, camaY: CAMA_Y,
     // deslizar no chão: começa já (se puder: no chão, a pé, sem estar a dormir nem lá dentro)
-    desliza: function () { return comecaDesliza(); }
+    desliza: function () { return comecaDesliza(); },
+    // 12.ª ronda: o feitiço do Loki já (true = já tudo lá em cima, sem esperar a subida),
+    // trocar para o Doutor Estranho, e o 🌀 (abre o portal; com ele aberto, atravessa)
+    flutua: function (ja) {
+      if (!flutua) lokiMagia();
+      if (ja) { flutua.t = 99; updateFlutua(0); }
+      return flutua.t;
+    },
+    estranho: function () {
+      const k = HEROIS.findIndex(function (d) { return d.id === 'estranho'; });
+      if (heroi.desmonta) { heroi.desmonta = null; heroi.invul = Math.max(heroi.invul, 1); }   // (a meio de desmontar não se troca)
+      trocaHeroi(k);
+      return hi === k;
+    },
+    portal: function () { portalBotao(); return portal ? portal.fase + ':' + portal.dest.id : null; },
+    plat: PLAT, platY: platY, offK: offK, circuloMagia: circuloMagia, tiroMagia: tiroMagia,
+    tirosMaus: function () { return tirosMaus; }
   };
 
   G.scenes = G.scenes || {};

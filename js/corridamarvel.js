@@ -57,7 +57,7 @@
     // polícias na rua com pistolas, que ajudam na luta (pedido do Isaac)
     GUARDAS: 3, GUARDA_CD: [1.6, 2.8], GUARDA_ALC: 650, GUARDA_DANO: 0.5, GUARDA_V: 820,
     CARRO_K: 1.85, CARRO_T: 7, CARRO_PERTO: 110, CARRO_CAI: 1.1,
-    DANO_PODER: { raio: 1, teia: 1, escudo: 1, trovao: 2, smash: 2, garras: 1.5, laser: 1, paus: 2, pistola: 1, arco: 1 },   // a seta do Gavião bem puxada vale o dobro
+    DANO_PODER: { raio: 1, teia: 1, escudo: 1, trovao: 2, smash: 2, garras: 1.5, laser: 1, paus: 2, pistola: 1, arco: 1, magia: 1 },   // a seta do Gavião bem puxada vale o dobro; magia = Doutor Estranho
     ARCO_PEGA: 0.12, ARCO_PUXA: 0.3, SETA_V: 1100,
     // deslizar no chão (🦶, como um carrinho no futebol, pedido do Isaac): duração, velocidade (× a de correr) e
     // quanto trava até ao fim, espera até poder deslizar outra vez, inclinação do boneco (rad), alcance para derrubar,
@@ -935,13 +935,13 @@
       balasPol.push({ x: mx, y: my, vx: vx * 900, vy: vy * 900, t: 0, dano: D.pistola });
       sfx('pop');
       h.cd = cd;
-    } else if (d.poder === 'raio' || d.poder === 'teia') {
+    } else if (d.poder === 'raio' || d.poder === 'teia' || d.poder === 'magia') {   // magia: os círculos do Doutor Estranho
       const alvo = alvoMaisPerto(mx, my, h.dir, 820);
       let vx = h.dir, vy = 0;
       if (alvo) { const ax = alvo.x - mx, ay = centroY(alvo) - my, n = Math.hypot(ax, ay) || 1; vx = ax / n; vy = ay / n; if (vx * h.dir < 0.2) { vx = h.dir; vy = 0; } }
-      const v = d.poder === 'raio' ? 980 : 780;
-      tiros.push({ tipo: d.poder, x: mx, y: my, vx: vx * v, vy: vy * v, vida: 1.0, dano: D[d.poder] });
-      sfx(d.poder === 'raio' ? 'repulsor' : 'teia');
+      const v = d.poder === 'raio' ? 980 : (d.poder === 'magia' ? 820 : 780);
+      tiros.push({ tipo: d.poder, x: mx, y: my, vx: vx * v, vy: vy * v, vida: 1.0, dano: D[d.poder], t: 0 });
+      sfx(d.poder === 'raio' ? 'repulsor' : (d.poder === 'magia' ? 'zap' : 'teia'));
       h.cd = cd;
     } else if (d.poder === 'escudo') {
       if (tiros.some(function (t) { return t.tipo === 'escudo'; })) return;
@@ -2062,6 +2062,8 @@
         if (m && m.setaGaviao) m.setaGaviao(c, Math.atan2(tr.vy, tr.vx), tr.forte, tr.t);
         else { c.rotate(Math.atan2(tr.vy, tr.vx)); c.strokeStyle = '#d9d9d9'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-26, 0); c.lineTo(14, 0); c.stroke(); }
         c.restore();
+      } else if (tr.tipo === 'magia' && MA() && MA().tiroMagia) {   // o círculo de magia do Doutor Estranho (desenho do marvel.js)
+        c.save(); c.translate(tr.x, tr.y); MA().tiroMagia(c, t); c.restore();
       } else if (tr.tipo === 'teia') {
         c.strokeStyle = '#fff'; c.lineWidth = 2;
         c.beginPath(); c.arc(tr.x, tr.y, 10, 0, TAU); c.stroke();

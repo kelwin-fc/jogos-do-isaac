@@ -106,6 +106,9 @@
       case 'uivo': beep(400, 0.25, 'sine', 0.14, 300); beep(700, 0.9, 'sine', 0.14, -250, 0.25); break;
       case 'repulsor': beep(1300, 0.18, 'sine', 0.12, -700); beep(2200, 0.1, 'square', 0.05, -1200); break;
       case 'escudo': beep(900, 0.12, 'triangle', 0.14, 300); puff(0.15, 0.08); break;
+      // o escudo do Doutor Estranho a fazer ricochete, e a magia do Loki que põe tudo a flutuar
+      case 'ping': beep(1760, 0.16, 'sine', 0.16); beep(2637, 0.22, 'sine', 0.07, 0, 0.02); break;
+      case 'magia': [523, 659, 784, 1047, 1319].forEach(function (f, i) { beep(f, 0.4, 'sine', 0.09, 160, i * 0.07); }); puff(0.7, 0.06); break;
       case 'trovao': puff(0.6, 0.24); beep(120, 0.5, 'sawtooth', 0.16, -60); beep(2400, 0.08, 'square', 0.08, -1800); break;
       case 'smash': puff(0.5, 0.28); beep(90, 0.45, 'triangle', 0.3, -40); break;
       case 'desmonta': [0, 1, 2, 3].forEach(function (i) { beep(1500 - i * 220, 0.05, 'square', 0.08, 0, i * 0.05); }); break;
