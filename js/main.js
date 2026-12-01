@@ -380,7 +380,7 @@
     { id: 'desporto', nome: 'FUTEBOL E CARROS', ic: '⚽', cor: 'linear-gradient(#5b9bff, #0b3ea8)',
       jogos: ['btnPlayPokebola', 'btnPlayPaiFilho', 'btnPlayClassico', 'btnPlayDragao', 'btnPlayFutebol', 'btnPlayCarros', 'btnPlayPista'] },
     { id: 'historias', nome: 'HISTÓRIAS', ic: '📖', cor: 'linear-gradient(#f4d58d, #b07d2b)',
-      jogos: ['btnHistTutankamon'] },
+      jogos: ['btnHistTutankamon', 'btnHistLaika', 'btnHistVulcoes', 'btnHistLagosta', 'btnHistStanLee'] },
     { id: 'brincar', nome: 'BRINCAR', ic: '🧸', cor: 'linear-gradient(#ff7fbf, #c2185b)',
       jogos: ['btnPlayBowling', 'btnPlayLegos', 'btnPlayBarbie', 'btnPlayDamas'] }
   ];
