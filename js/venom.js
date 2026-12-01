@@ -283,6 +283,8 @@
     comecaZona(0);
   };
   S.exit = function () { limpaClasses(); };
+  // as pessoas de desenho animado também servem a outros jogos (A Aranha dos Heróis)
+  G.desenhoPessoa = { pessoa: pessoa, escudo: escudo, martelo: martelo, bola: bola, escurece: escurece, CONTORNO: CONTORNO };
 
   function comecaZona(i) {
     zona = i; tZona = 0;

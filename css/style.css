@@ -1015,3 +1015,31 @@ body.scene-leopardos.lp-mar #btnFire { background: rgba(72, 202, 228, 0.65); }
 body.scene-leopardos.lp-descansa .ctl,
 body.scene-leopardos.lp-festa .ctl { display: none !important; }
 #btnPlayLeopardos { background: linear-gradient(#e9b949, #8a5a12); }
+
+/* A ARANHA DOS HERÓIS: ◀ ▶ ⬆ (o Homem de Ferro voa a segurar ⬆), o poder do herói no btnFire
+   (🕸️ 🛡️ 🔨 ✋ 👊 🐾 🏹) e 🔄 trocar de herói no btnDesliza, por cima do ▶, com a CARA do próximo
+   herói desenhada (background-image posto pelo aranha.js). Em ecrã estreito o 🔄 vai para cima do ◀
+   (por cima do ⬆ ficava em cima dos bonecos, que estão no chão).
+   No princípio (ainda é um menino) só se anda e salta; a descansar e na festa não há botões. */
+body.scene-aranha #btnLeft,
+body.scene-aranha #btnRight,
+body.scene-aranha #btnJump,
+body.scene-aranha #btnFire { display: block; }
+body.scene-aranha #btnFire { background-color: rgba(255, 93, 143, 0.55); }
+body.scene-aranha #btnDesliza {
+  display: block;
+  left: calc(122px + env(safe-area-inset-left));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background-color: rgba(255, 255, 255, 0.9);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+body.scene-aranha.ar-pessoa #btnFire,
+body.scene-aranha.ar-pessoa #btnDesliza { display: none; }
+body.scene-aranha.ar-descansa .ctl,
+body.scene-aranha.ar-festa .ctl { display: none !important; }
+@media (max-width: 560px) {
+  body.scene-aranha #btnDesliza { left: calc(18px + env(safe-area-inset-left)); }
+}
+#btnPlayAranha { background: linear-gradient(#c77dff, #6a0dad); }
