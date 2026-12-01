@@ -1069,3 +1069,43 @@ body.scene-formula1.f1-podio #btnFire { opacity: 1; background: rgba(6, 214, 160
   body.scene-formula1 #btnFire { width: 84px; height: 84px; font-size: 40px; }
 }
 #btnPlayF1 { background: linear-gradient(#ff4d5a, #9d0208); }
+/* O LUTADOR: ◀ ▶ ⬆, 👊 soco (btnFire), 🦶 pontapé (btnDesliza, à esquerda do 👊; no ar é o pontapé
+   voador) e, depois de comprado na loja, 🌀 o pontapé-remoinho (btnHorn, à esquerda do ⬆).
+   Ao alto o 🦶 e o 🌀 passam para cima do ◀ e do ▶ (do lado direito não cabem).
+   Na loja, a descansar e na festa não há botões: a loja usa-se tocando nos cartões. */
+body.scene-lutador #btnLeft,
+body.scene-lutador #btnRight,
+body.scene-lutador #btnJump,
+body.scene-lutador #btnFire { display: block; }
+body.scene-lutador #btnFire { background: rgba(230, 57, 70, 0.6); }
+body.scene-lutador #btnDesliza {
+  display: block;
+  left: auto;
+  right: calc(116px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  background: rgba(58, 134, 255, 0.6);
+}
+body.scene-lutador.lt-giro #btnHorn {
+  display: block;
+  left: auto;
+  right: calc(116px + env(safe-area-inset-right));
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  background: rgba(76, 201, 240, 0.7);
+}
+body.scene-lutador.lt-giro.lt-giro-espera #btnHorn { opacity: 0.4; }
+body.scene-lutador.lt-loja .ctl,
+body.scene-lutador.lt-descansa .ctl,
+body.scene-lutador.lt-festa .ctl { display: none !important; }
+@media (max-width: 560px) {
+  body.scene-lutador #btnDesliza {
+    right: auto;
+    left: calc(18px + env(safe-area-inset-left));
+    bottom: calc(126px + env(safe-area-inset-bottom));
+  }
+  body.scene-lutador.lt-giro #btnHorn {
+    right: auto;
+    left: calc(122px + env(safe-area-inset-left));
+    bottom: calc(126px + env(safe-area-inset-bottom));
+  }
+}
+#btnPlayLutador { background: linear-gradient(#ff9f1c, #c1121f); }

@@ -2240,6 +2240,7 @@
     // uma mão a tocar no chão atrás e a outra no ar para o equilíbrio
     if (o.desliza) { pF1 = 0.4; pF2 = 0; pT1 = 0.1; pT2 = -2.3; bT1 = -0.9; bT2 = 0.25; bF1 = 1.7; bF2 = 0.3; }
     if (o.mira !== undefined && o.mira !== null) { bF1 = Math.PI / 2 - o.mira; bF2 = 0.05; }
+    if (o.chuta) { pF1 = 1.55; pF2 = 0.05; pT1 = -0.25; pT2 = -0.2; }   // o pontapé (O Lutador): a perna da frente esticada
     if (o.voa && o.mira == null) { bF1 = 1.2; bF2 = 0.2; bT1 = 0.9; bT2 = 0.3; }
 
     // a capa e os tentáculos ficam atrás
