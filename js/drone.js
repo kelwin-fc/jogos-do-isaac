@@ -45,7 +45,11 @@
     ENERGIA_MIN: 0.12,                                         // com menos do que isto o robô é empurrado para fora (nunca perde)
     // 4.ª ronda: a mota de corrida (segurar ⏩ acelera muito e faz o cavalinho) e a mota de água
     VMOTA: 330, MOTA_VMAX: 640, MOTA_ACEL: 1.5, CAV_MAX: 0.5,
-    VJET: 360, JATO_CD: 0.12, JATO_V: 520, JATO_VIDA: 0.6
+    VJET: 360, JATO_CD: 0.12, JATO_V: 520, JATO_VIDA: 0.6,
+    // 5.ª ronda: a horta (segundos de crescimento com água, quanto dura a água, até onde se chega a um canteiro)
+    CRESCE_T: 24, AGUA_T: 14, VENTO_CRESCE: 1.6, HORTA_R: 44, HORTA_FORA: 3600, VACA_COME_CD: 8,
+    // 6.ª ronda: a pesca (espera até o peixe morder, tempo para puxar, até onde vai a boia, longe demais recolhe a linha)
+    PESCA_ESPERA: [1.5, 4], PESCA_JANELA: 2.5, PESCA_LANCA: 0.45, PESCA_DIST: 90, PESCA_LONGE: 240, PESCA_ATRAI: 280
   };
   const KF = 'isaac-drone-fotos', KV = 'isaac-drone-videos';
   // as fotos ficam guardadas no telemóvel (até 30). Os vídeos ficam na memória durante a
@@ -77,6 +81,23 @@
   const CORUJA_ARV = { x: 4080, y: 2750 };
   const ESCURO = { x: 4080, y: 2750, r: 430 };
   const CASA_ARV = { x: 3500, y: 2350 };
+  // 5.ª ronda: a HORTA, ao lado do pasto das vacas (por baixo do celeiro), em terra: 9 canteiros 3 x 3
+  const HORTA = { x: 780, y: 895, w: 214, h: 290 };
+  const CANTEIROS = [];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) CANTEIROS.push({ x: 794 + i * 66, y: 962 + j * 66, w: 58, h: 58 });
+  const ESPANTALHO = { x: 956, y: 926 }, PLACA = { x: 836, y: 924 };
+  const KH = 'isaac-drone-horta';
+  // o que se semeia (por esta ordem, sempre a seguir)
+  const CULT = [
+    { id: 'cenoura', ic: '🥕', folha: '#5bbf3a', um: 'Uma cenoura', semeia: 'Semeámos cenouras! Agora é regar!', pronta: 'As cenouras estão prontas!' },
+    { id: 'milho', ic: '🌽', folha: '#7cb342', um: 'Uma maçaroca de milho', semeia: 'Semeámos milho! Agora é regar!', pronta: 'O milho está pronto!' },
+    { id: 'abobora', ic: '🎃', folha: '#43a047', um: 'Uma abóbora', semeia: 'Semeámos abóboras! Agora é regar!', pronta: 'As abóboras estão prontas!' },
+    { id: 'morango', ic: '🍓', folha: '#388e3c', um: 'Um morango', semeia: 'Semeámos morangos! Agora é regar!', pronta: 'Os morangos estão prontos!' },
+    { id: 'girassol', ic: '🌻', folha: '#689f38', um: 'Um girassol', semeia: 'Semeámos girassóis! Agora é regar!', pronta: 'Os girassóis estão prontos!' },
+    { id: 'alface', ic: '🥬', folha: '#9be564', um: 'Uma alface', semeia: 'Semeámos alfaces! Agora é regar!', pronta: 'As alfaces estão prontas!' }
+  ];
+  const CULT_ID = {};
+  CULT.forEach(function (k) { CULT_ID[k.id] = k; });
   // a CIDADE DOS ROBÔS: no bosque, entre o rio e a cascata, em terra. Na praça está o ringue (R = raio).
   // Os lutadores vivem lá, cada um à porta da sua garagem; nós é que vamos lá lutar.
   const ARENA = { x: 3420, y: 740, R: 105 };
@@ -139,6 +160,7 @@
     cao: { ic: '🐶', lugar: 'O meu cão!', pri: 6 },
     casa: { ic: '🏠', lugar: 'A minha casa!', pri: 6 },
     futebol: { ic: '⚽', lugar: 'O jogo de futebol!', pri: 6 },
+    horta: { ic: '🥕', lugar: 'A horta!', pri: 6 },
     vaca: { ic: '🐄', s: 'vaca', p: 'vacas', f: true, pri: 5 },
     pato: { ic: '🦆', s: 'pato', p: 'patos', pri: 5 },
     passaro: { ic: '🐦', s: 'pássaro', p: 'pássaros', pri: 5 },
@@ -177,6 +199,7 @@
     { id: 'casa', ic: '🏠', nome: 'a minha casa', pts: 1 },
     { id: 'cao', ic: '🐶', nome: 'o cão', pts: 1 },
     { id: 'vaca', ic: '🐄', nome: 'vaca', pts: 1 },
+    { id: 'horta', ic: '🥕', nome: 'horta', pts: 1 },
     { id: 'carro', ic: '🚗', nome: 'carro', pts: 1 },
     { id: 'pessoa', ic: '👋', nome: 'pessoas', pts: 1 },
     { id: 'passaro', ic: '🐦', nome: 'pássaro', pts: 2 }
@@ -210,6 +233,8 @@
   let gelos = [], parts = [], arena = null, gelCd = 0, socoCd = 0, transPend = false, transBtnHeld = false, fireIc = null, transIc = null, transOrig = null;
   let ouveBtn = null, ouveTecla = null;
   let jatos = [], rasto = [], jatoCd = 0, rastoT = 0, cavT = 0, chamaOrig = null;   // 4.ª ronda: a mota e a mota de água
+  let horta = null, hortaGuardaT = 0, voaCesto = [];   // 5.ª ronda: a horta e o cesto
+  let pesca = null, balde = null, voaBalde = [], pescaDica = false, pescaEsperaT = -10;   // 6.ª ronda: a pesca e o balde
   let VX0 = 0, VY0 = 0, VX1 = 0, VY1 = 0;   // o retângulo do mundo que se está a desenhar
 
   /* ---------- ajudas ---------- */
@@ -397,7 +422,7 @@
       grande: prepLinha([[1030, 1600], [2860, 1600]])
     };
     // as lutas de robôs precisam de espaço: tiram-se as árvores dali (o resto do bosque fica igual)
-    arvores = arvores.filter(function (a) { return a.especial || !noArena(a.x, a.y, a.r + 40); });
+    arvores = arvores.filter(function (a) { return a.especial || (!noArena(a.x, a.y, a.r + 40) && !noRect(a.x, a.y, HORTA, a.r + 10)); });
     arvGrid = new Map(); arvores.forEach(poeGrid);
     geraMini();
     mundoFeito = true;
@@ -413,6 +438,7 @@
       c.fillStyle = '#a5d982'; c.fillRect(0, 0, w, h);
       for (const f of CAMPOS) { c.fillStyle = f.cor; c.fillRect(f.x * s, f.y * s, f.w * s, f.h * s); }
       c.fillStyle = '#c3e59f'; c.fillRect(PASTO.x * s, PASTO.y * s, PASTO.w * s, PASTO.h * s);
+      c.fillStyle = '#8b5a2b'; c.fillRect(HORTA.x * s, HORTA.y * s, HORTA.w * s, HORTA.h * s);
       c.fillStyle = '#3f8f46';
       c.beginPath(); c.moveTo(w, 0);
       for (let y = 0; y <= WH; y += 50) c.lineTo(bordaX(y) * s, y * s);
@@ -534,6 +560,8 @@
     gelos = []; parts = []; gelCd = 0; socoCd = 0; transPend = false; transBtnHeld = false;
     acaoIc = null; fireIc = null; transIc = null;
     criaArena();
+    carregaHorta(); hortaGuardaT = 5; voaCesto = []; falaHortaT = -10;   // 5.ª ronda: a horta continua a crescer entre visitas
+    carregaPesca(); pesca = null; voaBalde = []; pescaDica = false; pescaEsperaT = -10;   // 6.ª ronda: o balde dos peixes fica guardado
     ligaTransforma(true);
     tiraClasses();
     if (G.banner) G.banner('🚁 O drone do Isaac', 2600);
@@ -543,6 +571,8 @@
   S.exit = function () {
     if (rec) paraGravar();
     al.on = false; piloto = false;
+    guardaHorta();
+    guardaPesca(); pesca = null; voaBalde = [];
     hum(0);
     ligaTransforma(false);
     if (typeof document !== 'undefined' && document.getElementById) {
@@ -712,6 +742,10 @@
     if (dentro(ARENA.x, ARENA.y, 40) || dentro(CIDADE.x + CIDADE.w / 2, CIDADE.y + CIDADE.h / 2, 0)) add('arena');
     for (const p of pessoas) if (dentro(p.x, p.y, 0)) add('pessoa');
     for (const p of criancas) if (dentro(p.x, p.y, 0)) add('pessoa');
+    if (horta) for (let i = 0; i < CANTEIROS.length; i++) {   // a horta conta quando há plantas no visor
+      const k = CANTEIROS[i];
+      if (horta.c[i].p && dentro(k.x + k.w / 2, k.y + k.h / 2, -4)) { add('horta'); break; }
+    }
     if (dentro(CASA.x + CASA.w / 2, CASA.y + CASA.h / 2, 50)) add('casa');
     if (dentro(CASCATA.x, CASCATA.y + 40, 40)) add('cascata');
     if (dentro(CASA_ARV.x, CASA_ARV.y, 30)) add('casaarvore');
@@ -917,6 +951,7 @@
     atualizaVento(dt);
     atualizaPassaros(dt);
     atualizaAnimais(dt);
+    atualizaHorta(dt);
     atualizaCidade(dt);
     // o vídeo: uma imagem a cada meio segundo e o caminho do drone
     if (rec) {
@@ -936,6 +971,7 @@
     textos = textos.filter(function (tx) { return tx.age < tx.life; });
     // a câmara segue o drone (e olha um bocadinho para a frente)
     atualizaAgua(dt);
+    atualizaPesca(dt);
     const fx = drone.x + drone.vx * 0.22, fy = drone.y + drone.vy * 0.22;
     camX += (fx - camX) * Math.min(1, dt * 4);
     camY += (fy - camY) * Math.min(1, dt * 4);
@@ -1050,9 +1086,11 @@
   function acaoDisponivel() {
     const d = drone;
     if (!d || d.estado !== 'voa') return null;
-    if (d.modo === 'agua' || d.modo === 'jet') return '🚁';
+    if (d.modo === 'agua' || d.modo === 'jet') return '🎣';   // 6.ª ronda: na água pesca-se (sai-se a voar com o ⬆️ / 🔄)
     if (d.modo === 'toca') return '⬆️';
     if (d.modo === 'robo') return arena && arena.estado === 'luta' ? '🛡️' : null;
+    const ho = acaoHorta();   // 5.ª ronda: 🌱 semear, 💧 regar, 🧺 colher (drone baixinho, carro ou mota em cima do canteiro)
+    if (ho) return ho;
     if (d.modo === 'carro' || d.modo === 'mota') return pertoArena() ? '🤖' : null;
     if (d.modo !== 'ar') return null;
     if (pertoToca()) return '🦊';
@@ -1063,7 +1101,8 @@
   function fazAcao() {
     const d = drone;
     if (!d || d.estado !== 'voa') return;
-    if (d.modo === 'agua' || d.modo === 'jet') saiAgua();
+    if (acaoHorta()) { fazHorta(); return; }
+    if (d.modo === 'agua' || d.modo === 'jet') fazPesca();
     else if (d.modo === 'toca') saiToca();
     else if (d.modo === 'robo') escudo();
     else if (d.modo === 'carro' || d.modo === 'mota') { if (pertoArena()) viraRobo(); }
@@ -1080,7 +1119,8 @@
     sfx('splash');
     if (stats) stats.agua = (stats.agua || 0) + 1;
     if (G.banner) G.banner(caiu ? '💦 Caímos na cascata! Drone de água!' : '🌊 Drone de água!', 2600);
-    diz(caiu ? 'Splash! Caímos na cascata! Agora somos um drone de água!' : 'Agora somos um drone de água! Vamos ver os peixes!', true);
+    diz(caiu ? 'Splash! Caímos na cascata! Agora somos um drone de água!' : 'Agora somos um drone de água! Vamos pescar peixes!', true);
+    if (!pescaDica) { pescaDica = true; popup = { txt: '🎣 pesca   📸 fotos aos peixes   ⬆️ voa', t: 3.2 }; }
   }
   function saiAgua() {
     const d = drone;
@@ -1139,11 +1179,11 @@
       for (let i = 0; i < 6; i++) { const q = RIO[1 + i]; peixes.push({ x: q[0], y: q[1], a: rnd(0, TAU), v: rnd(20, 40), cor: '#c0c0c0', k: 0.8 }); }
     }
     for (const f of peixes) {
-      f.a += rnd(-1.5, 1.5) * dt;
+      if (!f.isca) f.a += rnd(-1.5, 1.5) * dt;   // (o peixe que vem à boia nada direitinho para lá)
       const nx = f.x + Math.cos(f.a) * f.v * dt, ny = f.y + Math.sin(f.a) * f.v * dt;
       if (naAgua(nx, ny)) { f.x = nx; f.y = ny; } else f.a += Math.PI * 0.7;
       if (f.salto > 0) { f.salto += dt; if (f.salto > 0.9) { f.salto = 0; salpicos(f.x, f.y, 4); } }
-      if ((drone.modo === 'agua' || drone.modo === 'jet') && dist(f.x, f.y, drone.x, drone.y) < 60) f.a = Math.atan2(f.y - drone.y, f.x - drone.x);   // fogem um bocadinho
+      if (!f.isca && (drone.modo === 'agua' || drone.modo === 'jet') && dist(f.x, f.y, drone.x, drone.y) < 60) f.a = Math.atan2(f.y - drone.y, f.x - drone.x);   // fogem um bocadinho
     }
     if (drone.modo === 'agua') {
       ondaT -= dt;
@@ -1362,7 +1402,7 @@
     if (primeira && G.banner) G.banner('🌊 Mota de água!', 2400);
     texto('Splash! 🌊', d.x, d.y - 50, '#caf0f8');
     diz(primeira ? 'Splash! Somos uma mota de água! O botão da água dá jatos de água!' : escolhe(['Splash!', 'Mota de água!', 'Para a água!']), primeira);
-    if (primeira) popup = { txt: '💦 jato de água   🔄 transforma   🚁 voa', t: 3.2 };
+    if (primeira) popup = { txt: '💦 jato de água   🎣 pesca   🔄 transforma', t: 3.2 };
     return true;
   }
   // sair da água para a terra: volta a ser o carro ou a mota que era
@@ -2022,7 +2062,13 @@
         }
         if (a.tipo === 'cao' && voa && dd < 170 && drone.hgt < 0.7 && a.estado !== 'brinca') { a.estado = 'brinca'; a.timer = 3; }
         if (a.tipo === 'vaca' && voa && dd < 120 && muuT <= 0) { muuT = 7; sfx('camelo'); texto('Muuu!', a.x, a.y - 30); }
+        if (a.tipo === 'vaca') vacaComida(a, dt, dd);   // 5.ª ronda: vêm comer cenouras e alfaces do cesto
         switch (a.estado) {
+          case 'vem': {
+            const R = a.zona.rect;
+            moveA(a, clamp(drone.x, R.x, R.x + R.w), clamp(drone.y, R.y, R.y + R.h), B.v * 3.5, dt);
+            break;
+          }
           case 'para':
             a.vx *= 0.85; a.vy *= 0.85;
             a.timer -= dt;
@@ -2300,6 +2346,7 @@
     desenhaOndinhas(c);
     if (drone.modo !== 'agua' && !noChao()) sombraDrone(c);
     desenhaDrone(c, tempo);
+    desenhaPesca(c);
     desenhaParts(c);
     for (const tx of textos) {
       const a = 1 - tx.age / tx.life;
@@ -2324,6 +2371,7 @@
     }
     joystick(c, u);
     hud(c, u, t);
+    hudBalde(c, u, vs, hudCesto(c, u, vs));
     hudLuta(c, u, t);
     miniMapa(c, u, t);
     if (voaFoto) fotoAVoar(c, u, sx, sy, vs);
@@ -2353,6 +2401,7 @@
     VX0 = x0; VY0 = y0; VX1 = x1; VY1 = y1;
     chao(c, x0, y0, x1, y1);
     quinta(c);
+    if (vis(HORTA.x + HORTA.w / 2, HORTA.y + HORTA.h / 2, 220)) desenhaHorta(c);
     estradas(c);
     agua(c);
     if (drone && (drone.modo === 'agua' || drone.modo === 'jet')) desenhaPeixes(c);
@@ -2378,6 +2427,10 @@
     desenhaGelos(c);
     if (jatos.length) desenhaJatos(c);
     for (const a of animais) if (a.tipo !== 'pato' && a.tipo !== 'patinho' && a.estado !== 'toca' && !a.naToca && vis(a.x, a.y, 50)) bicho(c, a);
+    for (const a of animais) if (a.tipo === 'vaca' && a.come > 0 && vis(a.x, a.y, 50)) {   // a vaca a mastigar o que lhe demos
+      const k = 0.7 + 0.3 * Math.abs(Math.sin(tempo * 9));
+      emoji(c, a.comida || '🥕', a.x + Math.cos(a.ang) * 34, a.y + Math.sin(a.ang) * 34, 16 * k * Math.min(1, a.come));
+    }
     for (const p of pessoas) if (vis(p.x, p.y, 40)) pessoa(c, p.x, p.y, p.ang, p.cor, p.cab, p.pele, p.acena, p.passo, 1);
     if (vis(CAMPO.x + 180, CAMPO.y + 120, 260)) {
       for (const k of criancas) pessoa(c, k.x, k.y, k.ang, k.eq ? '#e63946' : '#3a86ff', k.cab, k.pele, k.acena, k.passo, 0.8);
@@ -3204,6 +3257,7 @@
       if (p.tipo === 'neve') { c.fillStyle = '#e0fbfc'; circ(c, p.x, p.y, 3.5); c.fill(); }
       else if (p.tipo === 'po') { c.fillStyle = 'rgba(181,160,128,' + (0.7 * a) + ')'; circ(c, p.x, p.y, 4 + 9 * (1 - a)); c.fill(); }
       else if (p.tipo === 'gota') { c.fillStyle = p.cor || '#90e0ef'; circ(c, p.x, p.y, 3); c.fill(); }
+      else if (p.tipo === 'semente') { c.fillStyle = '#e9d8a6'; elipse(c, p.x, p.y, 2.6, 1.7, p.rot || 0); c.fill(); }
       else if (p.tipo === 'confete') { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillStyle = p.cor; c.fillRect(-4, -2, 8, 4); c.restore(); }
       else {   // faíscas e brilhos: estrelinhas de 4 pontas
         const r = (p.tipo === 'faisca' ? 6 : 5) * (0.5 + a);
@@ -3489,6 +3543,7 @@
     emoji(c, '🏘️', x + 1950 * s, y + 820 * s, 14 * u);
     emoji(c, '🌊', x + CASCATA.x * s, y + 640 * s, 12 * u);
     emoji(c, '🤖', x + ARENA.x * s, y + ARENA.y * s, 12 * u);
+    emoji(c, '🥕', x + (HORTA.x + HORTA.w / 2) * s, y + (HORTA.y + HORTA.h / 2) * s, 12 * u);
     // o que se vê no ecrã e o drone
     const v = vista();
     c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.2;
@@ -3595,6 +3650,677 @@
     }
   }
 
+  /* =====================================================================
+     5.ª RONDA (Isaac, 2026-12-01): "Que nós conseguimos cultivar onde é que estão as vacas.
+     Cultivar nas coisas."
+     A HORTA fica ao lado do pasto das vacas, por baixo do celeiro: 9 canteiros de terra com regos,
+     a cerca, o espantalho e a placa HORTA 🥕. Com o drone baixinho por cima de um canteiro (ou com o
+     carro ou a mota em cima dele) o botão de ação mostra o passo seguinte:
+       🌱 semear (o drone deixa cair as sementes; as plantas vão sempre a seguir: cenoura, milho,
+          abóbora, morango, girassol, alface), 💧 regar (só quando a terra está seca) e 🧺 colher.
+     A planta cresce sozinha enquanto tem água: broto, plantinha, planta grande e pronta (com brilhos).
+     A água dura um bocadinho; se acabar a planta não morre, fica murchinha à espera e endireita-se
+     quando se rega. O vento ajuda a crescer mais depressa.
+     O que se colhe salta para o cesto (no ecrã); de 3 em 3 colheitas ganha-se uma estrela.
+     Quem passar por cima do pasto com cenouras ou alfaces no cesto: as vacas vêm e comem ("Muu! 😋").
+     Fica tudo guardado no telemóvel e as plantas continuam a crescer enquanto não se joga
+     (em tempo real, até 1 hora; mas só enquanto têm água, como aqui).
+     ===================================================================== */
+  function hortaVazia() { return { c: CANTEIROS.map(function () { return { p: null, g: 0, agua: 0, murcha: 0, pronta: false, semT: 0, regaT: 0, colheT: 0 }; }), cesto: {}, prox: 0, colhidas: 0, t: Date.now() }; }
+  function centroCanteiro(i) { const k = CANTEIROS[i]; return { x: k.x + k.w / 2, y: k.y + k.h / 2 }; }
+  function carregaHorta() {
+    let h = null;
+    try { h = JSON.parse(localStorage.getItem(KH) || 'null'); } catch (e) { h = null; }
+    if (h && Array.isArray(h.c)) {
+      const nova = hortaVazia();
+      nova.c.forEach(function (q, i) {
+        const s = h.c[i];
+        if (s && CULT_ID[s.p]) { q.p = s.p; q.g = clamp(+s.g || 0, 0, 1); q.agua = clamp(+s.agua || 0, 0, DIF.AGUA_T); }
+      });
+      CULT.forEach(function (k) { const n = h.cesto ? Math.floor(+h.cesto[k.id] || 0) : 0; if (n > 0) nova.cesto[k.id] = n; });
+      nova.prox = Math.abs(h.prox | 0) % CULT.length;
+      nova.colhidas = Math.max(0, h.colhidas | 0);
+      nova.t = +h.t || Date.now();
+      horta = nova;
+    } else if (!horta) horta = hortaVazia();
+    // o tempo que passou desde a última vez (tempo real, no máximo 1 hora)
+    const fora = clamp((Date.now() - (+horta.t || Date.now())) / 1000, 0, DIF.HORTA_FORA);
+    if (fora > 0) cresceHorta(fora, false);
+    horta.t = Date.now();
+    horta.c.forEach(function (q) {
+      q.pronta = !!q.p && q.g >= 1;
+      q.murcha = q.p && q.agua <= 0 && q.g > 0 && !q.pronta ? 1 : 0;
+      q.semT = 0; q.regaT = 0; q.colheT = 0;
+    });
+    return horta;
+  }
+  function guardaHorta() {
+    if (!horta) return false;
+    horta.t = Date.now();
+    const dados = {
+      c: horta.c.map(function (q) { return { p: q.p, g: +q.g.toFixed(4), agua: +q.agua.toFixed(2) }; }),
+      cesto: horta.cesto, prox: horta.prox, colhidas: horta.colhidas, t: horta.t
+    };
+    try { localStorage.setItem(KH, JSON.stringify(dados)); return true; } catch (e) { return false; }
+  }
+  let falaHortaT = -10;
+  function falaHorta(t) { if (tempo - falaHortaT > 4) { falaHortaT = tempo; diz(t, true); } }   // (uma frase de cada vez, mesmo que fiquem várias prontas juntas)
+  function hortaPerto() { return !!drone && dist(drone.x, drone.y, HORTA.x + HORTA.w / 2, HORTA.y + HORTA.h / 2) < 650; }
+  // as plantas crescem enquanto têm água (aoVivo: no jogo, com avisos; senão: o tempo em que não se jogou)
+  function cresceHorta(dt, aoVivo) {
+    if (!horta || !(dt > 0)) return;
+    const k = aoVivo && vento ? DIF.VENTO_CRESCE : 1;
+    horta.c.forEach(function (q, i) {
+      if (!q.p || q.g >= 1 || q.agua <= 0) return;
+      const usa = Math.min(dt, q.agua);
+      q.agua = Math.max(0, q.agua - usa);
+      q.g = Math.min(1, q.g + usa * k / DIF.CRESCE_T);
+      if (!aoVivo) return;
+      const p = centroCanteiro(i), C = CULT_ID[q.p];
+      if (q.g >= 1 && !q.pronta) {
+        q.pronta = true;
+        poof(p.x, p.y, 'brilho', 10);
+        if (hortaPerto()) { texto(C.ic + ' Pronto!', p.x, p.y - 36, '#ffd60a'); falaHorta(C.pronta + ' Vamos colher!'); sfx('heart'); }
+      } else if (q.agua <= 0 && q.g < 1 && hortaPerto()) {
+        texto('💧 Tenho sede!', p.x, p.y - 36, '#caf0f8');
+        falaHorta('A planta tem sede! Rega com o drone!');
+      }
+    });
+  }
+  function atualizaHorta(dt) {
+    if (!horta) return;
+    cresceHorta(dt, true);
+    for (const q of horta.c) {
+      const alvo = q.p && q.agua <= 0 && q.g > 0 && q.g < 1 ? 1 : 0;   // murchinha à espera de água (nunca morre)
+      q.murcha += (alvo - q.murcha) * Math.min(1, dt * (alvo ? 0.7 : 2.5));
+      q.semT = Math.max(0, q.semT - dt); q.regaT = Math.max(0, q.regaT - dt); q.colheT = Math.max(0, q.colheT - dt);
+    }
+    for (const v of voaCesto) v.t += dt;
+    voaCesto = voaCesto.filter(function (v) { return v.t < 1; });
+    // a primeira vez que se chega à horta (em cada visita) explica-se o botão
+    if (!horta.visto && drone && drone.modo !== 'toca' && noRect(drone.x, drone.y, HORTA, 0)) {
+      horta.visto = true;
+      popup = { txt: '🌱 semeia   💧 rega   🧺 colhe', t: 3.2 };
+      diz('A horta! Desce baixinho e carrega no botão para semear!', true);
+    }
+    hortaGuardaT -= dt;
+    if (hortaGuardaT <= 0) { hortaGuardaT = 5; guardaHorta(); }
+  }
+  // o canteiro debaixo do drone (baixinho) ou do carro / da mota
+  function podeHorta() {
+    const d = drone;
+    if (!d || !horta || d.estado !== 'voa') return false;
+    if (d.modo === 'ar') return d.alt < 0.5;
+    return d.modo === 'carro' || d.modo === 'mota';
+  }
+  function canteiroPerto() {
+    if (!podeHorta() || !noRect(drone.x, drone.y, HORTA, 30)) return -1;
+    let m = -1, md = DIF.HORTA_R;
+    for (let i = 0; i < CANTEIROS.length; i++) { const p = centroCanteiro(i), d = dist(drone.x, drone.y, p.x, p.y); if (d < md) { md = d; m = i; } }
+    return m;
+  }
+  function passoHorta(i) {
+    if (!horta || i < 0) return null;
+    const q = horta.c[i];
+    if (!q.p) return 'semear';
+    if (q.g >= 1) return 'colher';
+    if (q.agua <= 0) return 'regar';
+    return null;   // a crescer com água: não é preciso nada
+  }
+  const IC_HORTA = { semear: '🌱', regar: '💧', colher: '🧺' };
+  function acaoHorta() { const p = passoHorta(canteiroPerto()); return p ? IC_HORTA[p] : null; }
+  function fazHorta() {
+    const i = canteiroPerto(), p = passoHorta(i);
+    if (p === 'semear') return semear(i);
+    if (p === 'regar') return regar(i);
+    if (p === 'colher') return colher(i);
+    return null;
+  }
+  function semear(i) {
+    const q = horta.c[i], k = CULT[horta.prox % CULT.length], p = centroCanteiro(i);
+    horta.prox = (horta.prox + 1) % CULT.length;
+    q.p = k.id; q.g = 0; q.agua = 0; q.pronta = false; q.murcha = 0; q.semT = 1;
+    for (let j = 0; j < 14; j++) {   // as sementes caem do drone para os regos
+      const tx = p.x + rnd(-22, 22), ty = p.y + rnd(-22, 22);
+      parts.push({ x: drone.x + rnd(-6, 6), y: drone.y + rnd(-6, 6), vx: (tx - drone.x) * 2.6, vy: (ty - drone.y) * 2.6, t: 0, life: rnd(0.5, 0.8), tipo: 'semente', rot: rnd(0, TAU) });
+    }
+    sfx('pop');
+    texto('🌱 ' + k.ic, p.x, p.y - 34, '#ffffff');
+    diz(k.semeia, true);
+    if (stats) stats.semeou = (stats.semeou || 0) + 1;
+    guardaHorta();
+    return k.id;
+  }
+  function regar(i) {
+    const q = horta.c[i], p = centroCanteiro(i);
+    q.agua = DIF.AGUA_T; q.regaT = 1;
+    for (let j = 0; j < 18; j++) {   // o drone deita gotas de água por cima do canteiro
+      const tx = p.x + rnd(-26, 26), ty = p.y + rnd(-26, 26);
+      parts.push({ x: drone.x + rnd(-8, 8), y: drone.y + rnd(-8, 8), vx: (tx - drone.x) * 2.4, vy: (ty - drone.y) * 2.4, t: 0, life: rnd(0.45, 0.7), tipo: 'gota', cor: escolhe(['#90e0ef', '#48cae4', '#caf0f8']) });
+    }
+    salpicos(p.x, p.y, 6);
+    sfx('splash');
+    texto('💧 Splash!', p.x, p.y - 34, '#caf0f8');
+    diz(q.g > 0 ? 'Água fresquinha! A planta já está contente!' : 'Água fresquinha! Agora vai crescer!', true);
+    if (stats) stats.regou = (stats.regou || 0) + 1;
+    guardaHorta();
+    return q.agua;
+  }
+  function colher(i) {
+    const q = horta.c[i], k = CULT_ID[q.p], p = centroCanteiro(i);
+    horta.cesto[k.id] = (horta.cesto[k.id] || 0) + 1;
+    horta.colhidas++;
+    q.p = null; q.g = 0; q.agua = 0; q.pronta = false; q.murcha = 0; q.colheT = 1;
+    poof(p.x, p.y, 'brilho', 12);
+    voaCesto.push({ ic: k.ic, id: k.id, x: p.x, y: p.y, t: 0 });
+    sfx('pop');
+    texto(k.ic + ' +1', p.x, p.y - 34, '#ffffff');
+    const estrela = horta.colhidas % 3 === 0;   // de 3 em 3 colheitas: uma estrela
+    if (estrela) {
+      if (G.addStars) G.addStars(1);
+      sfx('star');
+      texto('⭐ +1', p.x, p.y - 62, '#ffd60a');
+    }
+    diz(k.um + ' para o cesto!' + (estrela ? ' E uma estrela!' : ''), true);
+    if (stats) stats.colheu = (stats.colheu || 0) + 1;
+    guardaHorta();
+    return k.id;
+  }
+  // as vacas: se o drone passar baixinho por cima do pasto com cenouras ou alfaces no cesto, vêm comer
+  function comidaVaca() {
+    if (!horta) return null;
+    if (horta.cesto.cenoura > 0) return 'cenoura';
+    if (horta.cesto.alface > 0) return 'alface';
+    return null;
+  }
+  function vacaComida(a, dt, dd) {
+    a.come = Math.max(0, (a.come || 0) - dt);
+    a.comeCd = Math.max(0, (a.comeCd || 0) - dt);
+    const d = drone;
+    const quer = !!comidaVaca() && d.modo === 'ar' && d.estado === 'voa' && d.alt < 0.6 && noRect(d.x, d.y, PASTO, 60) && dd < 320 && a.comeCd <= 0;
+    if (quer && a.estado !== 'vem') { a.estado = 'vem'; texto('Muu? 🥕', a.x, a.y - 30); }
+    else if (!quer && a.estado === 'vem') { a.estado = 'para'; a.timer = rnd(1, 3); }
+    if (quer && dd < 58) {
+      const id = comidaVaca(), k = CULT_ID[id];
+      horta.cesto[id]--;
+      if (horta.cesto[id] <= 0) delete horta.cesto[id];
+      a.come = 2.2; a.comida = k.ic; a.comeCd = DIF.VACA_COME_CD; a.estado = 'para'; a.timer = 2.6;
+      texto('Muu! 😋', a.x, a.y - 34, '#ffffff');
+      sfx('camelo');
+      poof(a.x, a.y, 'brilho', 6);
+      falaHorta(escolhe(['Nham nham! A vaca gostou!', 'Muu! Que bom!', 'Que vaca contente!']));
+      if (stats) stats.vacasComeram = (stats.vacasComeram || 0) + 1;
+      guardaHorta();
+    }
+  }
+
+  /* ---------- a horta: desenho ---------- */
+  function misturaCor(a, b, f) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    const r = Math.round(((pa >> 16) & 255) * (1 - f) + ((pb >> 16) & 255) * f);
+    const g = Math.round(((pa >> 8) & 255) * (1 - f) + ((pb >> 8) & 255) * f);
+    const bl = Math.round((pa & 255) * (1 - f) + (pb & 255) * f);
+    return 'rgb(' + r + ',' + g + ',' + bl + ')';
+  }
+  function desenhaHorta(c) {
+    const H = HORTA, t = tempo;
+    // a relva da horta e a cerca de madeira (duas traves e postes)
+    c.fillStyle = '#c4e39a'; c.fillRect(H.x, H.y, H.w, H.h);
+    c.strokeStyle = '#a47148'; c.lineWidth = 3;
+    c.strokeRect(H.x, H.y, H.w, H.h);
+    c.strokeRect(H.x + 5, H.y + 5, H.w - 10, H.h - 10);
+    c.fillStyle = '#7f5539';
+    for (let i = 0; i <= 6; i++) { const x = H.x + H.w * i / 6; c.fillRect(x - 4, H.y - 2, 8, 9); c.fillRect(x - 4, H.y + H.h - 7, 8, 9); }
+    for (let j = 1; j < 8; j++) { const y = H.y + H.h * j / 8; c.fillRect(H.x - 2, y - 4, 9, 8); c.fillRect(H.x + H.w - 7, y - 4, 9, 8); }
+    const sel = canteiroPerto(), selPasso = passoHorta(sel);
+    CANTEIROS.forEach(function (k, i) { canteiro(c, k, horta ? horta.c[i] : null, t, i === sel && !!selPasso); });
+    espantalho(c, ESPANTALHO.x, ESPANTALHO.y, t);
+    placa(c, PLACA.x, PLACA.y);
+  }
+  function canteiro(c, k, q, t, marcado) {
+    const molh = !!q && q.agua > 0;
+    c.fillStyle = 'rgba(0,0,0,0.13)'; rr(c, k.x + 3, k.y + 4, k.w, k.h, 8); c.fill();
+    c.fillStyle = molh ? '#5c3a1e' : '#8b5a2b'; rr(c, k.x, k.y, k.w, k.h, 8); c.fill();
+    // os regos
+    c.lineCap = 'round';
+    c.strokeStyle = molh ? '#43270e' : '#6b4220'; c.lineWidth = 4;
+    c.beginPath(); for (let j = 1; j <= 3; j++) { const y = k.y + k.h * j / 4; c.moveTo(k.x + 7, y); c.lineTo(k.x + k.w - 7, y); } c.stroke();
+    c.strokeStyle = molh ? 'rgba(144,224,239,0.25)' : 'rgba(255,230,190,0.22)'; c.lineWidth = 2;
+    c.beginPath(); for (let j = 1; j <= 3; j++) { const y = k.y + k.h * j / 4 - 4; c.moveTo(k.x + 8, y); c.lineTo(k.x + k.w - 8, y); } c.stroke();
+    if (marcado) {   // o canteiro onde o botão vai fazer alguma coisa
+      c.strokeStyle = 'rgba(255,214,10,' + (0.55 + 0.45 * Math.sin(t * 6)) + ')'; c.lineWidth = 4;
+      rr(c, k.x - 3, k.y - 3, k.w + 6, k.h + 6, 10); c.stroke();
+    }
+    if (!q || !q.p) {
+      if (q && q.colheT > 0) { c.globalAlpha = q.colheT; emoji(c, '✨', k.x + k.w / 2, k.y + k.h / 2 - 10 * (1 - q.colheT), 22); c.globalAlpha = 1; }
+      return;
+    }
+    planta(c, k.x + k.w / 2, k.y + k.h / 2, q, t);
+    // sem água: uma bolhinha com uma gota (a planta está à espera)
+    if (q.agua <= 0 && q.g < 1) {
+      const by = k.y - 4 + Math.sin(t * 3 + k.x) * 3;
+      c.fillStyle = 'rgba(255,255,255,0.9)'; circ(c, k.x + k.w - 6, by, 11); c.fill();
+      emoji(c, '💧', k.x + k.w - 6, by, 13);
+    }
+  }
+  function folha(c, x, y, ang, comp, larg, cor) {
+    c.fillStyle = cor;
+    elipse(c, x + Math.cos(ang) * comp / 2, y + Math.sin(ang) * comp / 2, comp / 2, larg / 2, ang); c.fill();
+  }
+  function planta(c, x, y, q, t) {
+    const C = CULT_ID[q.p];
+    if (!C) return;
+    const g = q.g, m = q.murcha || 0;
+    // as sementes nos regos (ainda sem broto)
+    if (g < 0.04) {
+      c.fillStyle = '#e9d8a6';
+      for (let j = 0; j < 6; j++) { circ(c, x - 18 + (j % 3) * 18, y - 8 + Math.floor(j / 3) * 16, 2.4); c.fill(); }
+      return;
+    }
+    const cor = misturaCor(C.folha, '#b9a65a', m * 0.75);
+    const bal = Math.sin(t * 2 + x * 0.05) * 0.08 * (1 - m);
+    const cai = m * 0.5;   // murchinha: as folhas descaem para baixo e encolhem um bocadinho
+    const enc = 1 - m * 0.2;
+    let nf, comp, larg;
+    if (g < 0.25) { nf = 2; comp = (8 + 10 * g / 0.25) * enc; larg = 6; }   // broto
+    else if (g < 0.55) { nf = 4; comp = (14 + 6 * (g - 0.25) / 0.3) * enc; larg = 8; }   // plantinha
+    else { nf = 6; comp = (19 + 6 * Math.min(1, (g - 0.55) / 0.45)) * enc; larg = 10; }   // planta grande
+    for (let j = 0; j < nf; j++) {
+      let an = -Math.PI / 2 + (j - (nf - 1) / 2) * (TAU / Math.max(nf, 3)) * (nf <= 2 ? 0.45 : 1) + bal;
+      an += difAng(an, Math.PI / 2) * cai;
+      folha(c, x, y, an, comp, larg, cor);
+    }
+    c.fillStyle = misturaCor(C.folha, '#2d6a4f', 0.4); circ(c, x, y, 3 + nf * 0.5); c.fill();
+    if (g >= 0.55 && g < 1) {   // já se vê um bocadinho do que vai ser
+      if (C.id === 'girassol') { c.fillStyle = '#9acd32'; circ(c, x, y, 6); c.fill(); }
+      else if (C.id === 'morango') { c.fillStyle = '#ffffff'; circ(c, x - 8, y + 4, 3); c.fill(); circ(c, x + 7, y - 5, 3); c.fill(); }
+      else if (C.id === 'cenoura') { c.fillStyle = '#f4a261'; circ(c, x, y + 2, 4); c.fill(); }
+      else if (C.id === 'abobora') { c.fillStyle = '#90be6d'; circ(c, x + 6, y + 6, 6); c.fill(); }
+      else if (C.id === 'milho') { c.fillStyle = '#c5e17a'; elipse(c, x, y, 4, 8, 0.3); c.fill(); }
+      else { c.fillStyle = '#c7f9a0'; circ(c, x, y, 7); c.fill(); }
+    }
+    if (g >= 1) {   // pronta! o legume aparece grande, a saltitar, com brilhos à volta
+      const pul = 1 + 0.08 * Math.sin(t * 5 + x);
+      emoji(c, C.ic, x, y - 2 - 2 * Math.abs(Math.sin(t * 3 + x)), 28 * pul);
+      c.strokeStyle = '#fff3b0'; c.lineWidth = 2.2;
+      for (let j = 0; j < 3; j++) {
+        const a = t * 1.5 + j * TAU / 3 + x, r = 24, sx = x + Math.cos(a) * r, sy = y + Math.sin(a) * r * 0.8;
+        const s = 3 + 2.5 * Math.abs(Math.sin(t * 4 + j));
+        c.beginPath(); c.moveTo(sx - s, sy); c.lineTo(sx + s, sy); c.moveTo(sx, sy - s); c.lineTo(sx, sy + s); c.stroke();
+      }
+    }
+  }
+  function espantalho(c, x, y, t) {
+    const sw = Math.sin(t * 1.6) * 0.07;
+    c.fillStyle = 'rgba(0,0,0,0.15)'; elipse(c, x + 5, y + 24, 18, 6); c.fill();
+    c.save(); c.translate(x, y); c.rotate(sw);
+    c.lineCap = 'round';
+    c.strokeStyle = '#7f5539'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(0, -6); c.lineTo(0, 26); c.moveTo(-22, 3); c.lineTo(22, 3); c.stroke();   // o pau e os braços
+    c.strokeStyle = '#e9c46a'; c.lineWidth = 2;   // palha nas mãos e nos pés
+    [-1, 1].forEach(function (s) { c.beginPath(); c.moveTo(s * 22, 3); c.lineTo(s * 28, -1); c.moveTo(s * 22, 3); c.lineTo(s * 28, 4); c.moveTo(s * 22, 3); c.lineTo(s * 27, 8); c.stroke(); });
+    c.beginPath(); c.moveTo(0, 20); c.lineTo(-4, 27); c.moveTo(0, 20); c.lineTo(4, 27); c.stroke();
+    c.fillStyle = '#e76f51'; rr(c, -10, -3, 20, 17, 4); c.fill();   // a camisa aos quadrados
+    c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-10, 4); c.lineTo(10, 4); c.moveTo(-3, -3); c.lineTo(-3, 14); c.moveTo(4, -3); c.lineTo(4, 14); c.stroke();
+    c.fillStyle = '#457b9d'; rr(c, -8, 13, 16, 7, 3); c.fill();
+    c.fillStyle = '#f1dca7'; circ(c, 0, -12, 8); c.fill();   // a cabeça de saco
+    c.fillStyle = '#3b2a1a'; circ(c, -3, -13, 1.4); c.fill(); circ(c, 3, -13, 1.4); c.fill();
+    c.strokeStyle = '#3b2a1a'; c.lineWidth = 1.3; c.beginPath(); c.arc(0, -11, 3.5, 0.2, Math.PI - 0.2); c.stroke();   // a sorrir
+    c.fillStyle = '#d4a017'; elipse(c, 0, -18, 13, 4.5); c.fill();   // o chapéu de palha
+    rr(c, -6, -25, 12, 8, 3); c.fill();
+    c.fillStyle = '#e63946'; c.fillRect(-6, -19, 12, 2);
+    c.restore();
+  }
+  function placa(c, x, y) {
+    c.fillStyle = '#7f5539'; c.fillRect(x - 2, y + 8, 4, 18);
+    c.fillStyle = '#deb887'; rr(c, x - 40, y - 13, 80, 26, 6); c.fill();
+    c.strokeStyle = '#8d6e4f'; c.lineWidth = 2; rr(c, x - 40, y - 13, 80, 26, 6); c.stroke();
+    label(c, 'HORTA', x - 9, y + 1, 14, '#5a3d25', 'center', 'none');
+    emoji(c, '🥕', x + 26, y, 15);
+  }
+  // o cesto no ecrã (por baixo da missão) e os legumes a saltar para lá
+  function yHudLado(u) {   // onde começam o cesto e o balde (por baixo da missão)
+    let y = 10 + 82 * u;
+    if (missao) y += 34 * u + 28 * u * missao.itens.length + 6 * u;
+    return y;
+  }
+  function hudCesto(c, u, vs) {   // devolve onde pode ficar o balde dos peixes, logo a seguir
+    if (!horta) return yHudLado(u);
+    const ids = CULT.filter(function (k) { return horta.cesto[k.id] > 0; });
+    if (!ids.length && !voaCesto.length) return yHudLado(u);
+    const x = 10, w = 236 * u, h = 36 * u;
+    const y = yHudLado(u);
+    c.fillStyle = 'rgba(255,255,255,0.82)'; rr(c, x, y, w, h, 16 * u); c.fill();
+    emoji(c, '🧺', x + 20 * u, y + h / 2, 21 * u);
+    const pos = {};
+    ids.forEach(function (k, i) {
+      const cx = x + 46 * u + i * 31 * u;
+      pos[k.id] = cx;
+      const voa = voaCesto.some(function (v) { return v.id === k.id; });
+      emoji(c, k.ic, cx, y + h / 2 - 1 * u, (voa ? 21 : 18) * u);
+      label(c, String(horta.cesto[k.id]), cx + 10 * u, y + h / 2 + 9 * u, 13 * u, '#1d3557', 'center', 'rgba(255,255,255,.95)');
+    });
+    for (const v of voaCesto) {
+      const f = clamp(v.t / 0.9, 0, 1), e = f * f * (3 - 2 * f);
+      const sx = G.W / 2 + (v.x - camX) * vs, sy = G.H / 2 + (v.y - camY) * vs;
+      const tx = pos[v.id] !== undefined ? pos[v.id] : x + 20 * u, ty = y + h / 2;
+      const px = sx + (tx - sx) * e, py = sy + (ty - sy) * e - Math.sin(Math.PI * f) * 70 * u;
+      c.globalAlpha = f < 0.95 ? 1 : (1 - f) * 20;
+      emoji(c, v.ic, px, py, (30 - 10 * e) * u);
+      c.globalAlpha = 1;
+    }
+    return y + h + 6 * u;
+  }
+
+  /* =====================================================================
+     6.ª RONDA (Isaac): "no jogo dos drones, conseguimos pescar peixes na agua"
+     Na água (drone de água ou mota de água) o botão de ação é a cana 🎣: lança a boia para a frente.
+     Passado um bocadinho vem um peixe e morde: a boia afunda, salpica e aparece um "!" grande.
+     Carrega outra vez no 🎣 para puxar: o peixe salta da água e vai para o balde 🪣 (no ecrã),
+     onde fica a viver contente. Se não se puxar a tempo, o peixe vai nadar e pode-se tentar outra vez.
+     Ninguém se magoa: não há anzóis a picar ninguém, só uma boia e peixes curiosos.
+     O balde fica guardado no telemóvel.
+     ===================================================================== */
+  const KP = 'isaac-drone-pesca';
+  // o que pode vir na linha (p: quantas vezes vem, os raros vêm menos)
+  const ESPECIES = [
+    { id: 'azul', nome: 'peixe azul', um: 'um peixe azul', p: 30 },
+    { id: 'palhaco', nome: 'peixe-palhaço', um: 'um peixe-palhaço', p: 22 },
+    { id: 'dourado', nome: 'peixe dourado', um: 'um peixe dourado', p: 16 },
+    { id: 'balao', nome: 'peixe-balão', um: 'um peixe-balão', p: 12 },
+    { id: 'polvo', nome: 'polvo', um: 'um polvo', p: 9 },
+    { id: 'bota', nome: 'bota velha', um: 'uma bota velha', p: 7 },
+    { id: 'arcoiris', nome: 'peixe arco-íris', um: 'um peixe arco-íris', p: 4 }
+  ];
+  const ESP_ID = {};
+  ESPECIES.forEach(function (e) { ESP_ID[e.id] = e; });
+  const COR_ESP = { azul: '#4cc9f0', palhaco: '#ff8c42', dourado: '#ffd60a', balao: '#f4d35e', polvo: '#ff8fab', bota: '#8d6e63', arcoiris: '#c77dff' };
+  function baldeVazio() { return { n: {}, total: 0 }; }
+  function carregaPesca() {
+    let b = null;
+    try { b = JSON.parse(localStorage.getItem(KP) || 'null'); } catch (e) { b = null; }
+    const novo = baldeVazio();
+    if (b && b.n) {
+      ESPECIES.forEach(function (e) { const n = Math.floor(+b.n[e.id] || 0); if (n > 0) novo.n[e.id] = n; });
+      novo.total = Math.max(0, b.total | 0);
+    }
+    balde = novo;
+    return balde;
+  }
+  function guardaPesca() {
+    if (!balde) return false;
+    try { localStorage.setItem(KP, JSON.stringify({ n: balde.n, total: balde.total })); return true; } catch (e) { return false; }
+  }
+  function podePescar() { const d = drone; return !!d && d.estado === 'voa' && (d.modo === 'agua' || d.modo === 'jet'); }
+  function sorteiaEspecie() {
+    let tot = 0;
+    for (const e of ESPECIES) tot += e.p;
+    let r = Math.random() * tot;
+    for (const e of ESPECIES) { r -= e.p; if (r <= 0) return e.id; }
+    return 'azul';
+  }
+  // onde cai a boia: para a frente, na água (se não der, um bocadinho para o lado ou mais perto)
+  function sitioBoia() {
+    const d = drone, D = DIF.PESCA_DIST;
+    const angs = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI];
+    for (const k of [1, 0.65, 0.4]) {
+      for (const da of angs) {
+        const a = d.ang + da, x = d.x + Math.cos(a) * D * k, y = d.y + Math.sin(a) * D * k;
+        if (aguaJet(x, y)) return { x: x, y: y };
+      }
+    }
+    return { x: d.x + Math.cos(d.ang) * 30, y: d.y + Math.sin(d.ang) * 30 };
+  }
+  function lancaLinha() {
+    if (!podePescar()) return null;
+    if (pesca && pesca.fase !== 'puxa') return pesca.fase;
+    const s = sitioBoia();
+    pesca = { fase: 'lanca', t: 0, x0: drone.x, y0: drone.y, bx: s.x, by: s.y, espera: rnd(DIF.PESCA_ESPERA[0], DIF.PESCA_ESPERA[1]), peixe: null, tipo: null };
+    sfx('whoosh');
+    if (stats) stats.lancou = (stats.lancou || 0) + 1;
+    return 'lanca';
+  }
+  function soltaPeixe(foge) {   // o peixe que vinha à boia volta a nadar à vontade
+    if (!pesca || !pesca.peixe) return;
+    const f = pesca.peixe;
+    f.isca = false;
+    if (foge) { f.a = Math.atan2(f.y - pesca.by, f.x - pesca.bx); f.v = Math.max(f.v, 45); }
+    pesca.peixe = null;
+  }
+  function recolhe(calado) {   // a linha volta sem nada (longe demais, ou saiu-se da água)
+    if (!pesca) return;
+    soltaPeixe(false);
+    if (!calado && drone && pesca.fase !== 'puxa') texto('🎣 A linha voltou!', drone.x, drone.y - 50, '#caf0f8');
+    pesca = null;
+  }
+  // o peixe morde! a boia afunda, salpica e aparece o "!"
+  function morde() {
+    if (!pesca) return null;
+    if (pesca.fase === 'lanca') { pesca.fase = 'espera'; pesca.t = 0; }
+    if (pesca.fase !== 'espera') return pesca.fase;
+    pesca.fase = 'morde'; pesca.t = 0;
+    pesca.tipo = sorteiaEspecie();
+    const f = pesca.peixe;
+    if (f) {   // o peixe de verdade que veio a nadar fica mesmo debaixo da boia
+      if (dist(f.x, f.y, pesca.bx, pesca.by) > 20) { f.x = pesca.bx - Math.cos(f.a) * 10; f.y = pesca.by - Math.sin(f.a) * 10; }
+      f.cor = COR_ESP[pesca.tipo];
+    }
+    salpicos(pesca.bx, pesca.by, 6);
+    sfx('ping'); sfx('splash');
+    texto('❗ Está a morder!', pesca.bx, pesca.by - 44, '#ffd60a');
+    diz(escolhe(['Está a morder! Puxa!', 'Um peixe! Puxa já!', 'Puxa, puxa!']), true);
+    return 'morde';
+  }
+  // puxar: o que mordeu salta da água e vai para o balde
+  function puxa(tipo) {
+    if (!pesca || pesca.fase !== 'morde') return null;
+    const id = ESP_ID[tipo] ? tipo : (pesca.tipo || sorteiaEspecie()), E = ESP_ID[id];
+    const f = pesca.peixe;
+    if (f) {   // o peixe que mordeu vai para o balde; outro peixinho aparece noutro sítio do lago
+      const i = peixes.indexOf(f);
+      if (i >= 0) peixes.splice(i, 1);
+      const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * 0.75;
+      peixes.push({ x: LAGO.x + Math.cos(a) * LAGO.rx * r, y: LAGO.y + Math.sin(a) * LAGO.ry * r, a: rnd(0, TAU), v: rnd(25, 55), cor: escolhe(['#ff9f1c', '#ffd166', '#ef476f', '#4cc9f0', '#c0c0c0']), k: rnd(0.8, 1.3) });
+    }
+    if (!balde) balde = baldeVazio();
+    balde.n[id] = (balde.n[id] || 0) + 1;
+    balde.total++;
+    guardaPesca();
+    pesca = { fase: 'puxa', t: 0, x0: pesca.bx, y0: pesca.by, bx: pesca.bx, by: pesca.by, tipo: id, peixe: null };
+    salpicos(pesca.bx, pesca.by, 14);
+    for (let j = 0; j < 10; j++) parts.push({ x: pesca.bx + rnd(-10, 10), y: pesca.by + rnd(-8, 8), vx: rnd(-110, 110), vy: rnd(-150, 20), t: 0, life: 0.6, tipo: 'gota', cor: escolhe(['#caf0f8', '#90e0ef', '#ffffff']) });
+    sfx('splash');
+    const estrela = id === 'arcoiris' || balde.total % 5 === 0;   // o arco-íris e de 5 em 5: uma estrela
+    if (id === 'bota') {
+      sfx('giggle');
+      texto('👢 Uma bota velha! 😂', drone.x, drone.y - 52, '#ffffff');
+      diz('Ahah! Apanhei uma bota velha! Vai para o balde também!', true);
+    } else {
+      sfx(id === 'arcoiris' ? 'magia' : 'heart');
+      texto('Apanhei ' + E.um + '! 🐟', drone.x, drone.y - 52, '#ffffff');
+      diz('Apanhei ' + E.um + '!' + (id === 'arcoiris' ? ' Que raro! Brilha todo!' : ' Vai viver no balde, contente!'), true);
+    }
+    if (estrela) {
+      if (G.addStars) G.addStars(1);
+      sfx('star');
+      texto('⭐ +1', drone.x, drone.y - 80, '#ffd60a');
+    }
+    if (stats) stats.pescou = (stats.pescou || 0) + 1;
+    return id;
+  }
+  // o botão 🎣
+  function fazPesca() {
+    if (!podePescar()) return null;
+    if (!pesca || pesca.fase === 'puxa') return lancaLinha();
+    if (pesca.fase === 'morde') return puxa();
+    // ainda não mordeu: espera-se (não estraga nada)
+    if (tempo - pescaEsperaT > 1.2) { pescaEsperaT = tempo; texto('Espera pelo peixe... 🤫', pesca.bx, pesca.by - 36, '#ffffff'); diz('Shhh! Espera pelo peixe!'); }
+    return pesca.fase;
+  }
+  function atualizaPesca(dt) {
+    for (const v of voaBalde) v.t += dt;
+    voaBalde = voaBalde.filter(function (v) { return v.t < 1; });
+    if (!pesca) return;
+    pesca.t += dt;
+    if (pesca.fase === 'puxa') {   // o peixe vai pelo ar até ao drone e depois para o balde
+      if (pesca.t >= 0.6) { voaBalde.push({ id: pesca.tipo, x: drone.x, y: drone.y, t: 0 }); pesca = null; }
+      return;
+    }
+    if (!podePescar() || dist(drone.x, drone.y, pesca.bx, pesca.by) > DIF.PESCA_LONGE) { recolhe(!podePescar()); return; }
+    if (pesca.fase === 'lanca') {
+      if (pesca.t >= DIF.PESCA_LANCA) {
+        pesca.fase = 'espera'; pesca.t = 0;
+        ondinhas.push({ x: pesca.bx, y: pesca.by, t: 0 });
+        sfx('pop');
+        // um peixe que ande perto vem ver a boia
+        let m = null, md = DIF.PESCA_ATRAI;
+        for (const f of peixes) { if (f.salto > 0) continue; const dd = dist(f.x, f.y, pesca.bx, pesca.by); if (dd < md) { md = dd; m = f; } }
+        if (m) { m.isca = true; pesca.peixe = m; }
+      }
+      return;
+    }
+    if (pesca.fase === 'espera') {
+      const f = pesca.peixe;
+      if (f) {
+        const dd = dist(f.x, f.y, pesca.bx, pesca.by);
+        if (dd > 16) f.a = Math.atan2(pesca.by - f.y, pesca.bx - f.x);
+        else f.a += dt * 4;   // às voltinhas à boia, curioso
+      }
+      if (Math.random() < dt * 0.8) ondinhas.push({ x: pesca.bx, y: pesca.by, t: 0.5 });
+      if (pesca.t >= pesca.espera) morde();
+      return;
+    }
+    if (pesca.fase === 'morde') {
+      if (Math.random() < dt * 5) ondinhas.push({ x: pesca.bx + rnd(-8, 8), y: pesca.by + rnd(-6, 6), t: 0, gota: true, vx: rnd(-50, 50), vy: rnd(-60, 10) });
+      if (pesca.peixe) { pesca.peixe.x = pesca.bx + Math.cos(pesca.t * 9) * 5; pesca.peixe.y = pesca.by + Math.sin(pesca.t * 9) * 3; }
+      if (pesca.t >= DIF.PESCA_JANELA) {   // não se puxou a tempo: o peixe vai nadar, contente
+        soltaPeixe(true);
+        texto('Quase! Outra vez 🎣', drone.x, drone.y - 50, '#ffffff');
+        diz('Quase! O peixe foi nadar. Outra vez!', true);
+        sfx('pop');
+        pesca = null;
+      }
+    }
+  }
+  // os bichos da pesca desenhados (virados para a direita; k = tamanho)
+  function desenhaEspecie(c, id, x, y, k, ang) {
+    c.save(); c.translate(x, y); if (ang) c.rotate(ang); c.scale(k, k);
+    c.lineWidth = 1.4; c.strokeStyle = 'rgba(0,0,0,0.35)';
+    function olho(ox, oy, r) { c.fillStyle = '#ffffff'; circ(c, ox, oy, r); c.fill(); c.fillStyle = '#1d3557'; circ(c, ox + r * 0.25, oy, r * 0.55); c.fill(); }
+    function sorriso(ox, oy, r) { c.strokeStyle = '#1d3557'; c.lineWidth = 1.2; c.beginPath(); c.arc(ox, oy, r, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke(); }
+    function cauda(cor) { c.fillStyle = cor; c.beginPath(); c.moveTo(-10, 0); c.lineTo(-19, -8); c.lineTo(-17, 0); c.lineTo(-19, 8); c.closePath(); c.fill(); }
+    if (id === 'polvo') {
+      c.strokeStyle = '#ff8fab'; c.lineWidth = 3.2; c.lineCap = 'round';
+      for (let i = 0; i < 4; i++) { const px = -7.5 + i * 5; c.beginPath(); c.moveTo(px, 2); c.quadraticCurveTo(px + (i % 2 ? 4 : -4), 9, px, 14); c.stroke(); }
+      c.fillStyle = '#ff8fab'; elipse(c, 0, -3, 11, 10); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.35)'; circ(c, -4, -8, 2.5); c.fill();
+      olho(-4, -3, 2.6); olho(4, -3, 2.6); sorriso(0, 0, 3);
+    } else if (id === 'bota') {
+      c.fillStyle = '#8d6e63';
+      rr(c, -8, -14, 11, 20, 3); c.fill();
+      rr(c, -8, 1, 20, 9, 4); c.fill();
+      c.fillStyle = '#5d4037'; c.fillRect(-9, -15, 13, 3); c.fillRect(-8, 8, 20, 2.5);
+      c.fillStyle = '#90e0ef'; circ(c, 13, -2, 2); c.fill(); circ(c, 15, -7, 1.4); c.fill();   // pinguinhas de água
+    } else if (id === 'balao') {
+      cauda('#e9c46a');
+      c.fillStyle = '#f4d35e'; circ(c, 0, 0, 11); c.fill();
+      c.fillStyle = '#fff3c4'; elipse(c, 1, 4, 7, 5); c.fill();
+      c.fillStyle = '#e09f3e';
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; circ(c, Math.cos(a) * 11.5, Math.sin(a) * 11.5, 1.3); c.fill(); }
+      olho(4, -3, 3); sorriso(5, 2, 2.4);
+    } else {
+      const cor = COR_ESP[id] || '#4cc9f0';
+      cauda(id === 'arcoiris' ? '#ff4d6d' : cor);
+      c.fillStyle = cor; elipse(c, 0, 0, 13, 7.5); c.fill();
+      if (id === 'arcoiris') {   // riscas de todas as cores
+        c.save(); elipse(c, 0, 0, 13, 7.5); c.clip();
+        ['#ff4d6d', '#ff9f1c', '#ffd60a', '#52d273', '#4cc9f0', '#7b61ff'].forEach(function (q, i) { c.fillStyle = q; c.fillRect(-13, -7.5 + i * 2.5, 26, 2.6); });
+        c.restore();
+      } else if (id === 'palhaco') {   // riscas brancas com contorno escuro (desenho nosso)
+        c.save(); elipse(c, 0, 0, 13, 7.5); c.clip();
+        [-5, 3].forEach(function (bx) { c.fillStyle = '#1d3557'; c.fillRect(bx - 2.6, -8, 5.2, 16); c.fillStyle = '#ffffff'; c.fillRect(bx - 1.8, -8, 3.6, 16); });
+        c.restore();
+      } else if (id === 'dourado') {
+        c.fillStyle = 'rgba(255,255,255,0.6)'; elipse(c, -1, -3, 6, 1.8); c.fill();
+      } else {
+        c.fillStyle = 'rgba(255,255,255,0.45)'; elipse(c, 0, 3, 9, 2.4); c.fill();
+      }
+      c.fillStyle = id === 'arcoiris' ? '#ffffff' : cor; c.beginPath(); c.moveTo(-3, -6); c.lineTo(3, -11); c.lineTo(5, -6); c.closePath(); c.fill();   // a barbatana de cima
+      olho(7, -2, 2.4); sorriso(8, 1.5, 2);
+    }
+    c.restore();
+  }
+  // a cana, a linha e a boia (no mundo)
+  function desenhaPesca(c) {
+    if (!pesca || !drone) return;
+    const P = pesca, d = drone;
+    if (P.fase === 'puxa') {   // o que se apanhou voa até ao drone
+      const f = clamp(P.t / 0.6, 0, 1);
+      const x = P.x0 + (d.x - P.x0) * f, y = P.y0 + (d.y - P.y0) * f - Math.sin(Math.PI * f) * 80;
+      desenhaEspecie(c, P.tipo, x, y, 1.6 - 0.5 * f, Math.sin(P.t * 22) * 0.35);
+      return;
+    }
+    let bx = P.bx, by = P.by, alto = 0;
+    if (P.fase === 'lanca') {
+      const f = clamp(P.t / DIF.PESCA_LANCA, 0, 1);
+      bx = P.x0 + (P.bx - P.x0) * f; by = P.y0 + (P.by - P.y0) * f; alto = Math.sin(Math.PI * f) * 46;
+    }
+    const morde = P.fase === 'morde';
+    const afunda = morde ? 3 + 3 * Math.sin(P.t * 18) : Math.sin(tempo * 3) * 1.2;
+    // a cana sai do drone na direção da boia
+    const a = Math.atan2(by - d.y, bx - d.x), tx = d.x + Math.cos(a) * 30, ty = d.y + Math.sin(a) * 30 - 10;
+    c.strokeStyle = '#8b5a2b'; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(d.x + Math.cos(a) * 8, d.y + Math.sin(a) * 8); c.lineTo(tx, ty); c.stroke();
+    // a linha (um bocadinho caída, esticada quando o peixe morde)
+    c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 1.5;
+    const mx = (tx + bx) / 2, my = (ty + by - alto) / 2 + (morde ? 2 : 12);
+    c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo(mx, my, bx, by - alto + afunda); c.stroke();
+    // a sombra do peixe debaixo da boia quando morde (se não veio nenhum peixe de verdade)
+    if (morde && !P.peixe) { c.fillStyle = 'rgba(0,40,80,0.3)'; elipse(c, bx - 4, by + 4, 14, 6, P.t * 2); c.fill(); }
+    // a boia: vermelha e branca
+    const yb = by - alto + afunda;
+    if (alto <= 0) { c.fillStyle = 'rgba(0,40,80,0.25)'; elipse(c, bx, by + 3, 9, 4); c.fill(); }
+    c.save();
+    if (morde) c.globalAlpha = 0.75 + 0.25 * Math.sin(P.t * 18);
+    c.fillStyle = '#ffffff'; circ(c, bx, yb, 7); c.fill();
+    c.fillStyle = '#e63946'; c.beginPath(); c.arc(bx, yb, 7, Math.PI, TAU); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1.2; circ(c, bx, yb, 7); c.stroke();
+    c.fillStyle = '#e63946'; c.fillRect(bx - 1, yb - 12, 2, 6);
+    c.restore();
+    if (morde) {   // o "!" grande a saltitar
+      const s = 1 + 0.15 * Math.sin(P.t * 12);
+      label(c, '!', bx, by - 34 - Math.abs(Math.sin(P.t * 8)) * 8, 46 * s, '#ffd60a', 'center', 'rgba(0,0,0,.65)');
+    }
+  }
+  // o balde 🪣 no ecrã, por baixo do cesto da horta (só quando tem peixes ou se está a pescar)
+  function hudBalde(c, u, vs, y) {
+    if (!balde) return;
+    const ids = ESPECIES.filter(function (e) { return balde.n[e.id] > 0; });
+    if (!ids.length && !pesca && !voaBalde.length) return;
+    const x = 10, h = 36 * u, w = Math.max(236 * u, 50 * u + ids.length * 31 * u);
+    c.fillStyle = 'rgba(255,255,255,0.82)'; rr(c, x, y, w, h, 16 * u); c.fill();
+    emoji(c, '🪣', x + 20 * u, y + h / 2, 21 * u);
+    if (!ids.length) label(c, '🎣 A pescar...', x + 42 * u, y + h / 2, 16 * u, '#1d3557', 'left', 'none');
+    const pos = {};
+    ids.forEach(function (e, i) {
+      const cx = x + 48 * u + i * 31 * u;
+      pos[e.id] = cx;
+      const voa = voaBalde.some(function (v) { return v.id === e.id; });
+      desenhaEspecie(c, e.id, cx - 2 * u, y + h / 2 - 3 * u, (voa ? 0.85 : 0.68) * u);
+      label(c, String(balde.n[e.id]), cx + 10 * u, y + h / 2 + 9 * u, 13 * u, '#1d3557', 'center', 'rgba(255,255,255,.95)');
+    });
+    for (const v of voaBalde) {
+      const f = clamp(v.t / 0.9, 0, 1), e = f * f * (3 - 2 * f);
+      const sx = G.W / 2 + (v.x - camX) * vs, sy = G.H / 2 + (v.y - camY) * vs;
+      const tx = pos[v.id] !== undefined ? pos[v.id] : x + 20 * u, ty = y + h / 2;
+      const px = sx + (tx - sx) * e, py = sy + (ty - sy) * e - Math.sin(Math.PI * f) * 70 * u;
+      c.globalAlpha = f < 0.95 ? 1 : (1 - f) * 20;
+      desenhaEspecie(c, v.id, px, py, (1.5 - 0.8 * e) * u);
+      c.globalAlpha = 1;
+    }
+  }
+
   /* ---------- testes ---------- */
   S.debug = function () {
     if (!drone) return { ativo: false, fotos: album.length };
@@ -3615,7 +4341,13 @@
       fans: arena ? arena.fans.length : 0, pertoArena: pertoArena(), botaoAcao: acaoIc, botaoTransforma: transIc, botaoFoto: fireIc,
       // 4.ª ronda
       cav: +(drone.cav || 0).toFixed(2), vel: Math.round(drone.vel || 0), terra: drone.terra, jatos: jatos.length, rasto: rasto.length,
-      trocaCd: +(drone.trocaCd || 0).toFixed(2)
+      trocaCd: +(drone.trocaCd || 0).toFixed(2),
+      // 5.ª ronda: a horta
+      horta: horta ? horta.c.map(function (q, i) { return { p: q.p, g: +q.g.toFixed(3), agua: +q.agua.toFixed(1), passo: passoHorta(i) }; }) : [],
+      cesto: horta ? Object.assign({}, horta.cesto) : {}, canteiro: canteiroPerto(), colhidas: horta ? horta.colhidas : 0,
+      // 6.ª ronda: a pesca
+      pesca: pesca ? { fase: pesca.fase, t: +pesca.t.toFixed(2), espera: pesca.espera ? +pesca.espera.toFixed(2) : 0, tipo: pesca.tipo, peixeReal: !!pesca.peixe, boia: { x: Math.round(pesca.bx), y: Math.round(pesca.by) } } : null,
+      balde: balde ? Object.assign({}, balde.n) : {}, pescados: balde ? balde.total : 0
     };
   };
   S.api = {
@@ -3639,7 +4371,7 @@
     animais: function () { return animais.map(function (a) { return { tipo: a.tipo, x: Math.round(a.x), y: Math.round(a.y), estado: a.estado, escondido: a.escondido }; }); },
     lugares: { casa: { x: 565, y: 1475 }, pad: PAD, cascata: { x: 3760, y: 600 }, casaarvore: CASA_ARV, coruja: { x: 4130, y: 2720 }, toca: TOCA, lama: LAMA,
       veados: { x: 3150, y: 900 }, coelhos: { x: 3950, y: 1550 }, ponte: PONTE, lago: LAGO, futebol: { x: 1760, y: 1140 }, parque: { x: 2185, y: 1145 }, pasto: { x: 480, y: 900 },
-      arena: ARENA, cidade: CIDADE },
+      arena: ARENA, cidade: CIDADE, horta: { x: HORTA.x + HORTA.w / 2, y: HORTA.y + HORTA.h / 2 } },
     agua: function () { if (!drone) return null; if (drone.modo === 'agua') saiAgua(); else { drone.estado = 'voa'; drone.modo = 'ar'; S.api.voa(LAGO.x, LAGO.y); entraAgua(); } return drone.modo; },
     toca: function () { if (!drone) return null; if (drone.modo === 'toca') saiToca(); else { drone.estado = 'voa'; drone.modo = 'ar'; drone.alt = 0; S.api.voa(TOCA.x, TOCA.y); entraToca(); } return drone.modo; },
     cascata: function () { if (!drone) return null; drone.estado = 'voa'; drone.modo = 'ar'; drone.alt = 0; drone.cascCd = 0; S.api.voa(CASCATA.x, 500); comecaCai(); return drone.modo; },
@@ -3712,6 +4444,50 @@
     peixes: function () { return peixes.map(function (f) { return { x: Math.round(f.x), y: Math.round(f.y), salto: f.salto || 0 }; }); },
     barcos: function () { return barcos.map(function (b) { return { x: Math.round(b.x || 0), y: Math.round(b.y || 0), molha: b.molha || 0 }; }); },
     limpa: function () { album = []; try { localStorage.removeItem(KF); localStorage.removeItem(KV); } catch (e) { /* nada */ } return 0; },
+    // 5.ª ronda: a horta
+    horta: function (i) {   // o drone baixinho por cima do canteiro i (o primeiro se não se disser)
+      if (!drone) return null;
+      if (noChao()) viraDrone(true);
+      if (drone.modo !== 'ar') drone.modo = 'ar';
+      drone.estado = 'voa'; drone.auto = false; drone.inicio = false;
+      const k = CANTEIROS[clamp(i | 0, 0, CANTEIROS.length - 1)];
+      S.api.voa(k.x + k.w / 2, k.y + k.h / 2);
+      drone.alt = 0;
+      return { x: drone.x, y: drone.y, acao: acaoHorta() };
+    },
+    cresce: function () {   // todas as plantas ficam prontas
+      if (!horta) return 0;
+      let n = 0;
+      horta.c.forEach(function (q) { if (q.p) { q.g = 1; q.pronta = true; q.murcha = 0; n++; } });
+      guardaHorta();
+      return n;
+    },
+    rega: function () { if (!horta) return 0; horta.c.forEach(function (q) { if (q.p && q.g < 1) q.agua = DIF.AGUA_T; }); return horta.c.filter(function (q) { return q.agua > 0; }).length; },
+    passaTempo: function (s) { if (horta) cresceHorta(+s || 0, true); return horta ? horta.c.map(function (q) { return +q.g.toFixed(3); }) : []; },
+    cesto: function () { return horta ? Object.assign({}, horta.cesto) : {}; },
+    carregaHorta: function () { carregaHorta(); return horta ? horta.c.map(function (q) { return { p: q.p, g: +q.g.toFixed(3), agua: +q.agua.toFixed(1) }; }) : []; },
+    guardaHorta: function () { return guardaHorta(); },
+    limpaHorta: function () { horta = hortaVazia(); voaCesto = []; try { localStorage.removeItem(KH); } catch (e) { /* nada */ } return 0; },
+    canteiros: CANTEIROS, hortaRect: HORTA,
+    // 6.ª ronda: a pesca
+    pesca: function () {   // lança a linha (se não estiver na água, vai primeiro para o meio do lago como drone de água)
+      if (!drone) return null;
+      if (!podePescar()) {
+        if (noChao() && drone.modo !== 'jet') viraDrone(true);
+        drone.modo = 'ar'; drone.estado = 'voa'; drone.auto = false; drone.inicio = false; drone.alt = 0;
+        S.api.voa(LAGO.x, LAGO.y);
+        entraAgua();
+      }
+      pesca = null;
+      return lancaLinha();
+    },
+    morde: function () { if (!drone) return null; if (!pesca || pesca.fase === 'puxa') S.api.pesca(); return morde(); },   // o peixe morde já
+    puxa: function (tipo) { if (!drone) return null; if (!pesca || pesca.fase !== 'morde') S.api.morde(); return puxa(tipo); },   // puxa (tipo: 'azul', 'palhaco', 'dourado', 'balao', 'polvo', 'bota', 'arcoiris')
+    estadoPesca: function () { return pesca ? { fase: pesca.fase, tipo: pesca.tipo, peixeReal: !!pesca.peixe } : null; },
+    balde: function () { return balde ? Object.assign({}, balde.n) : {}; },
+    carregaPesca: function () { carregaPesca(); return Object.assign({}, balde.n); },
+    limpaPesca: function () { balde = baldeVazio(); pesca = null; voaBalde = []; try { localStorage.removeItem(KP); } catch (e) { /* nada */ } return 0; },
+    especies: ESPECIES.map(function (e) { return e.id; }),
     dif: DIF
   };
 
