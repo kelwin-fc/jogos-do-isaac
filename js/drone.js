@@ -87,6 +87,8 @@
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) CANTEIROS.push({ x: 794 + i * 66, y: 962 + j * 66, w: 58, h: 58 });
   const ESPANTALHO = { x: 956, y: 926 }, PLACA = { x: 836, y: 924 };
   const KH = 'isaac-drone-horta';
+  // 7.ª ronda: o MERCADO, ao lado da aldeia (entre o campo castanho, a casa e a estrada grande), em terra
+  const MERCADO = { x: 1080, y: 1120, w: 350, h: 400 };
   // o que se semeia (por esta ordem, sempre a seguir)
   const CULT = [
     { id: 'cenoura', ic: '🥕', folha: '#5bbf3a', um: 'Uma cenoura', semeia: 'Semeámos cenouras! Agora é regar!', pronta: 'As cenouras estão prontas!' },
@@ -161,6 +163,7 @@
     casa: { ic: '🏠', lugar: 'A minha casa!', pri: 6 },
     futebol: { ic: '⚽', lugar: 'O jogo de futebol!', pri: 6 },
     horta: { ic: '🥕', lugar: 'A horta!', pri: 6 },
+    mercado: { ic: '🛒', lugar: 'O mercado da Dona Rosa!', pri: 6 },
     vaca: { ic: '🐄', s: 'vaca', p: 'vacas', f: true, pri: 5 },
     pato: { ic: '🦆', s: 'pato', p: 'patos', pri: 5 },
     passaro: { ic: '🐦', s: 'pássaro', p: 'pássaros', pri: 5 },
@@ -200,6 +203,7 @@
     { id: 'cao', ic: '🐶', nome: 'o cão', pts: 1 },
     { id: 'vaca', ic: '🐄', nome: 'vaca', pts: 1 },
     { id: 'horta', ic: '🥕', nome: 'horta', pts: 1 },
+    { id: 'mercado', ic: '🛒', nome: 'mercado', pts: 1 },
     { id: 'carro', ic: '🚗', nome: 'carro', pts: 1 },
     { id: 'pessoa', ic: '👋', nome: 'pessoas', pts: 1 },
     { id: 'passaro', ic: '🐦', nome: 'pássaro', pts: 2 }
@@ -422,7 +426,7 @@
       grande: prepLinha([[1030, 1600], [2860, 1600]])
     };
     // as lutas de robôs precisam de espaço: tiram-se as árvores dali (o resto do bosque fica igual)
-    arvores = arvores.filter(function (a) { return a.especial || (!noArena(a.x, a.y, a.r + 40) && !noRect(a.x, a.y, HORTA, a.r + 10)); });
+    arvores = arvores.filter(function (a) { return a.especial || (!noArena(a.x, a.y, a.r + 40) && !noRect(a.x, a.y, HORTA, a.r + 10) && !noRect(a.x, a.y, MERCADO, a.r + 10)); });
     arvGrid = new Map(); arvores.forEach(poeGrid);
     geraMini();
     mundoFeito = true;
@@ -456,6 +460,7 @@
       [CAMINHO, TRILHO].forEach(function (L) { c.beginPath(); L.forEach(function (p, i) { if (i) c.lineTo(p[0] * s, p[1] * s); else c.moveTo(p[0] * s, p[1] * s); }); c.stroke(); });
       for (const k of casas) { c.fillStyle = k.cor; c.fillRect(k.x * s, k.y * s, Math.max(2, k.w * s), Math.max(2, k.h * s)); }
       c.fillStyle = '#5cb85c'; c.fillRect(CAMPO.x * s, CAMPO.y * s, CAMPO.w * s, CAMPO.h * s);
+      c.fillStyle = '#f4d6a0'; c.fillRect(MERCADO.x * s, MERCADO.y * s, MERCADO.w * s, MERCADO.h * s);
       c.fillStyle = '#c2f0a8'; c.fillRect(JARDIM.x * s, JARDIM.y * s, JARDIM.w * s, JARDIM.h * s);
       c.fillStyle = '#e76f51'; c.fillRect(CASA.x * s, CASA.y * s, CASA.w * s, CASA.h * s);
       c.fillStyle = '#9aa5b1'; c.fillRect(CIDADE.x * s, CIDADE.y * s, CIDADE.w * s, CIDADE.h * s);
@@ -562,6 +567,8 @@
     criaArena();
     carregaHorta(); hortaGuardaT = 5; voaCesto = []; falaHortaT = -10;   // 5.ª ronda: a horta continua a crescer entre visitas
     carregaPesca(); pesca = null; voaBalde = []; pescaDica = false; pescaEsperaT = -10;   // 6.ª ronda: o balde dos peixes fica guardado
+    carregaMercado(); venda = null; voaMercado = []; voaMoedas = []; mercadoVisto = false; rosaFala = null; rosaSalta = 0; balaoP = null; moedaPulso = 0;   // 7.ª ronda: o mercado
+    criaClientes(); loja.on = false; doorIc = null;
     ligaTransforma(true);
     tiraClasses();
     if (G.banner) G.banner('🚁 O drone do Isaac', 2600);
@@ -573,6 +580,10 @@
     al.on = false; piloto = false;
     guardaHorta();
     guardaPesca(); pesca = null; voaBalde = [];
+    if (venda) acabaVenda(true);
+    loja.on = false; voaMoedas = []; guardaMoedas();
+    if (typeof document !== 'undefined' && document.getElementById && doorIc === '✖') { const bd = document.getElementById('btnDoor'); if (bd) { bd.textContent = '🖼️'; bd.style.visibility = ''; } }
+    doorIc = null;
     hum(0);
     ligaTransforma(false);
     if (typeof document !== 'undefined' && document.getElementById) {
@@ -625,11 +636,14 @@
   function classes() {
     if (typeof document === 'undefined' || !document.body) return;
     const b = document.body.classList;
-    b.toggle('dn-album', !!al.on);
+    b.toggle('dn-album', !!al.on || loja.on);   // (a loja do mercado esconde os botões como o álbum; o 🖼️ passa a ✖)
+    const di = loja.on ? '✖' : '🖼️';
+    if (di !== doorIc) { const bd = document.getElementById('btnDoor'); if (bd) { bd.textContent = di; bd.style.visibility = loja.on ? 'hidden' : ''; } }   // na loja fecha-se no ✖ do canto (o botão tapava as luzes)
+    doorIc = di;
     b.toggle('dn-rec', !!rec);
     b.toggle('dn-carrega', !!drone && drone.estado === 'carrega' && drone.bat < 0.995);
     b.toggle('dn-volta', !!drone && drone.estado === 'volta');
-    const ic = !al.on ? acaoDisponivel() : null;
+    const ic = !al.on && !loja.on ? acaoDisponivel() : null;
     b.toggle('dn-acao', !!ic);
     if (ic && ic !== acaoIc) { const bc = document.getElementById('btnChama'); if (bc) bc.textContent = ic; }
     acaoIc = ic;
@@ -638,7 +652,7 @@
     b.toggle('dn-robo', !!drone && drone.modo === 'robo');
     b.toggle('dn-mota', !!drone && drone.modo === 'mota');
     b.toggle('dn-jet', !!drone && drone.modo === 'jet');
-    const ti = !al.on && podeTransformar() ? proximaForma() : null;
+    const ti = !al.on && !loja.on && podeTransformar() ? proximaForma() : null;
     b.toggle('dn-trans', !!ti);
     if (ti && ti !== transIc) { const bt = document.getElementById('btnDesliza'); if (bt) bt.textContent = ti; }
     transIc = ti;
@@ -742,6 +756,9 @@
     if (dentro(ARENA.x, ARENA.y, 40) || dentro(CIDADE.x + CIDADE.w / 2, CIDADE.y + CIDADE.h / 2, 0)) add('arena');
     for (const p of pessoas) if (dentro(p.x, p.y, 0)) add('pessoa');
     for (const p of criancas) if (dentro(p.x, p.y, 0)) add('pessoa');
+    for (const p of clientes) if (dentro(p.x, p.y, 0)) add('pessoa');
+    if (dentro(ROSA.x, ROSA.y, 0)) add('pessoa');
+    if (dentro(MERCADO.x + MERCADO.w / 2, MERCADO.y + MERCADO.h / 2, 60)) add('mercado');
     if (horta) for (let i = 0; i < CANTEIROS.length; i++) {   // a horta conta quando há plantas no visor
       const k = CANTEIROS[i];
       if (horta.c[i].p && dentro(k.x + k.w / 2, k.y + k.h / 2, -4)) { add('horta'); break; }
@@ -866,10 +883,11 @@
     const I = G.input, d = I && I.drag;
     const r = { clique: null, swipe: 0 };
     if (d) {
-      if (d.on && !dPrev) { dSX = d.sx; dSY = d.sy; dMax = 0; dNova = al.on; joyOK = !al.on; dScroll0 = al.scroll; }
+      const sobre = al.on || loja.on;   // álbum ou loja abertos: toques, não joystick
+      if (d.on && !dPrev) { dSX = d.sx; dSY = d.sy; dMax = 0; dNova = sobre; joyOK = !sobre; dScroll0 = al.scroll; }
       if (d.on) { dMax = Math.max(dMax, Math.hypot(d.dx, d.dy)); dLX = d.dx; dLY = d.dy; }
       if (!d.on && dPrev) {
-        if (dNova && al.on) {
+        if (dNova && sobre) {
           if (dMax < 16) r.clique = { x: dSX, y: dSY };
           else if (Math.abs(dLX) > 60 && Math.abs(dLX) > Math.abs(dLY) * 1.3) r.swipe = dLX;
         }
@@ -929,7 +947,8 @@
     dt = Math.min(dt || 0.016, 1 / 30);
     const I = G.input;
     const pt = ponteiro();
-    if (I && (I.justPressed('door') || I.justPressed('campo'))) alternaAlbum();
+    if (I && (I.justPressed('door') || I.justPressed('campo'))) { if (loja.on) fechaLoja(); else alternaAlbum(); }
+    if (loja.on) { transPend = false; atualizaLoja(dt, pt); hum(0); classes(); return; }   // 7.ª ronda: a loja pára o jogo
     if (al.on) { transPend = false; atualizaAlbum(dt, pt); hum(0); classes(); return; }
     tempo += dt;
     const inp = leInput();
@@ -953,6 +972,8 @@
     atualizaAnimais(dt);
     atualizaHorta(dt);
     atualizaCidade(dt);
+    atualizaMercado(dt);
+    atualizaBalao(dt);
     // o vídeo: uma imagem a cada meio segundo e o caminho do drone
     if (rec) {
       rec.t += dt;
@@ -1091,6 +1112,8 @@
     if (d.modo === 'robo') return arena && arena.estado === 'luta' ? '🛡️' : null;
     const ho = acaoHorta();   // 5.ª ronda: 🌱 semear, 💧 regar, 🧺 colher (drone baixinho, carro ou mota em cima do canteiro)
     if (ho) return ho;
+    const me = acaoMercado();   // 7.ª ronda: 🛒 vender e 🛍️ comprar no mercado
+    if (me) return me;
     if (d.modo === 'carro' || d.modo === 'mota') return pertoArena() ? '🤖' : null;
     if (d.modo !== 'ar') return null;
     if (pertoToca()) return '🦊';
@@ -1102,6 +1125,7 @@
     const d = drone;
     if (!d || d.estado !== 'voa') return;
     if (acaoHorta()) { fazHorta(); return; }
+    if (acaoMercado()) { fazMercado(); return; }
     if (d.modo === 'agua' || d.modo === 'jet') fazPesca();
     else if (d.modo === 'toca') saiToca();
     else if (d.modo === 'robo') escudo();
@@ -2346,6 +2370,7 @@
     desenhaOndinhas(c);
     if (drone.modo !== 'agua' && !noChao()) sombraDrone(c);
     desenhaDrone(c, tempo);
+    desenhaBalao(c);
     desenhaPesca(c);
     desenhaParts(c);
     for (const tx of textos) {
@@ -2371,7 +2396,9 @@
     }
     joystick(c, u);
     hud(c, u, t);
+    hudMoedas(c, u, t);
     hudBalde(c, u, vs, hudCesto(c, u, vs));
+    desenhaVoaMercado(c, u, vs);
     hudLuta(c, u, t);
     miniMapa(c, u, t);
     if (voaFoto) fotoAVoar(c, u, sx, sy, vs);
@@ -2393,6 +2420,7 @@
       c.globalAlpha = 1;
     }
     if (flash > 0) { c.fillStyle = 'rgba(255,255,255,' + Math.min(0.85, flash) + ')'; c.fillRect(0, 0, W, H); }
+    if (loja.on) desenhaLoja(c, t);
     if (al.on) desenhaAlbum(c, t);
   };
 
@@ -2403,6 +2431,7 @@
     quinta(c);
     if (vis(HORTA.x + HORTA.w / 2, HORTA.y + HORTA.h / 2, 220)) desenhaHorta(c);
     estradas(c);
+    if (vis(MERCADO.x + MERCADO.w / 2, MERCADO.y + MERCADO.h / 2, 320)) desenhaMercado(c);
     agua(c);
     if (drone && (drone.modo === 'agua' || drone.modo === 'jet')) desenhaPeixes(c);
     if (rasto.length) desenhaRasto(c);
@@ -3042,9 +3071,10 @@
       c.fillStyle = q < 2 ? '#ff8c42' : '#343a40'; circ(c, mx, my, 4.5); c.fill();
     }
     // corpo
-    c.fillStyle = '#f8f9fa'; rr(c, -17, -13, 34, 26, 10); c.fill();
+    const ci = loja.tem.cor ? loja.cor : 0;   // 7.ª ronda: as cores novas da loja
+    c.fillStyle = COR_DRONE[ci]; rr(c, -17, -13, 34, 26, 10); c.fill();
     c.strokeStyle = '#adb5bd'; c.lineWidth = 2; rr(c, -17, -13, 34, 26, 10); c.stroke();
-    c.fillStyle = '#ff8c42'; rr(c, -6, -13, 7, 26, 3); c.fill();
+    c.fillStyle = COR_RISCA[ci]; rr(c, -6, -13, 7, 26, 3); c.fill();
     // olhinhos (a câmara) à frente
     c.fillStyle = '#1b1b1b'; circ(c, 10, -6, 3.6); c.fill(); circ(c, 10, 6, 3.6); c.fill();
     c.fillStyle = '#ffffff'; circ(c, 11, -7, 1.2); c.fill(); circ(c, 11, 5, 1.2); c.fill();
@@ -3053,6 +3083,7 @@
     const pis = (t * (rec ? 4 : 1.6)) % 1 < 0.5;
     c.fillStyle = pis ? (rec ? '#ff0033' : '#ff4d6d') : '#7a1f2e'; circ(c, -14, 0, 3.4); c.fill();
     c.fillStyle = (t * 1.6 + 0.5) % 1 < 0.5 ? '#52b788' : '#1b4332'; circ(c, 15, -11, 1.8); c.fill(); circ(c, 15, 11, 1.8); c.fill();
+    enfeitesDrone(c, t);   // 7.ª ronda: o boné e as luzes de festa
     c.restore();
   }
 
@@ -3544,6 +3575,7 @@
     emoji(c, '🌊', x + CASCATA.x * s, y + 640 * s, 12 * u);
     emoji(c, '🤖', x + ARENA.x * s, y + ARENA.y * s, 12 * u);
     emoji(c, '🥕', x + (HORTA.x + HORTA.w / 2) * s, y + (HORTA.y + HORTA.h / 2) * s, 12 * u);
+    emoji(c, '🛒', x + (MERCADO.x + MERCADO.w / 2) * s, y + (MERCADO.y + MERCADO.h / 2) * s, 12 * u);
     // o que se vê no ecrã e o drone
     const v = vista();
     c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.2;
@@ -3709,7 +3741,7 @@
   // as plantas crescem enquanto têm água (aoVivo: no jogo, com avisos; senão: o tempo em que não se jogou)
   function cresceHorta(dt, aoVivo) {
     if (!horta || !(dt > 0)) return;
-    const k = aoVivo && vento ? DIF.VENTO_CRESCE : 1;
+    const k = (aoVivo && vento ? DIF.VENTO_CRESCE : 1) * (loja.tem.sementes ? 2 : 1);   // as sementes mágicas da loja: 2× mais depressa
     horta.c.forEach(function (q, i) {
       if (!q.p || q.g >= 1 || q.agua <= 0) return;
       const usa = Math.min(dt, q.agua);
@@ -3785,7 +3817,8 @@
       parts.push({ x: drone.x + rnd(-6, 6), y: drone.y + rnd(-6, 6), vx: (tx - drone.x) * 2.6, vy: (ty - drone.y) * 2.6, t: 0, life: rnd(0.5, 0.8), tipo: 'semente', rot: rnd(0, TAU) });
     }
     sfx('pop');
-    texto('🌱 ' + k.ic, p.x, p.y - 34, '#ffffff');
+    if (loja.tem.sementes) poof(p.x, p.y, 'brilho', 8);   // sementes mágicas: brilham
+    texto((loja.tem.sementes ? '✨ ' : '🌱 ') + k.ic, p.x, p.y - 34, '#ffffff');
     diz(k.semeia, true);
     if (stats) stats.semeou = (stats.semeou || 0) + 1;
     guardaHorta();
@@ -4055,9 +4088,10 @@
   function podePescar() { const d = drone; return !!d && d.estado === 'voa' && (d.modo === 'agua' || d.modo === 'jet'); }
   function sorteiaEspecie() {
     let tot = 0;
-    for (const e of ESPECIES) tot += e.p;
+    const pe = function (e) { return e.p * (loja.tem.isco ? (ISCO_P[e.id] || 1) : 1); };   // o isco dourado da loja: mais peixes raros
+    for (const e of ESPECIES) tot += pe(e);
     let r = Math.random() * tot;
-    for (const e of ESPECIES) { r -= e.p; if (r <= 0) return e.id; }
+    for (const e of ESPECIES) { r -= pe(e); if (r <= 0) return e.id; }
     return 'azul';
   }
   // onde cai a boia: para a frente, na água (se não der, um bocadinho para o lado ou mais perto)
@@ -4076,7 +4110,7 @@
     if (!podePescar()) return null;
     if (pesca && pesca.fase !== 'puxa') return pesca.fase;
     const s = sitioBoia();
-    pesca = { fase: 'lanca', t: 0, x0: drone.x, y0: drone.y, bx: s.x, by: s.y, espera: rnd(DIF.PESCA_ESPERA[0], DIF.PESCA_ESPERA[1]), peixe: null, tipo: null };
+    pesca = { fase: 'lanca', t: 0, x0: drone.x, y0: drone.y, bx: s.x, by: s.y, espera: rnd(DIF.PESCA_ESPERA[0], DIF.PESCA_ESPERA[1]) * (loja.tem.isco ? 0.45 : 1), peixe: null, tipo: null };
     sfx('whoosh');
     if (stats) stats.lancou = (stats.lancou || 0) + 1;
     return 'lanca';
@@ -4284,7 +4318,7 @@
     c.save();
     if (morde) c.globalAlpha = 0.75 + 0.25 * Math.sin(P.t * 18);
     c.fillStyle = '#ffffff'; circ(c, bx, yb, 7); c.fill();
-    c.fillStyle = '#e63946'; c.beginPath(); c.arc(bx, yb, 7, Math.PI, TAU); c.closePath(); c.fill();
+    c.fillStyle = loja.tem.isco ? '#ffd60a' : '#e63946'; c.beginPath(); c.arc(bx, yb, 7, Math.PI, TAU); c.closePath(); c.fill();   // boia dourada com o isco dourado
     c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1.2; circ(c, bx, yb, 7); c.stroke();
     c.fillStyle = '#e63946'; c.fillRect(bx - 1, yb - 12, 2, 6);
     c.restore();
@@ -4321,6 +4355,620 @@
     }
   }
 
+  /* =====================================================================
+     7.ª RONDA (Isaac): "Lá nós podemos levar ao mercado."
+     O MERCADO fica ao lado da aldeia, entre o campo castanho, a casa e a estrada grande: uma praça
+     de pedrinhas com bancas de toldos às riscas (fruta, a banca da Dona Rosa, flores e pão), o
+     AQUÁRIO grande da Dona Rosa, bandeirinhas e gente às compras que acena ao drone.
+     Com o drone baixinho (ou de carro ou de mota) dentro do mercado e com coisas no cesto 🧺 ou no
+     balde 🪣, o botão de ação é o 🛒 "Vender": as coisas voam do ecrã para a banca uma a uma, a
+     Dona Rosa agradece e saltam moedas 🪙 para o contador. Os peixes não se comem: vão viver no
+     aquário grande do mercado (vêem-se lá a nadar). A bota velha faz rir a Dona Rosa, que faz um
+     vaso de flores com ela (fica na banca).
+     Sem nada para vender e com moedas, o botão é o 🛍️ "Comprar": abre a loja (o jogo fica parado,
+     ✖ grande para fechar) com coisas para o drone: boné, balão, cores novas, sementes mágicas
+     (as plantas crescem 2× mais depressa), isco dourado (os peixes mordem mais depressa e vêm mais
+     peixes raros) e luzes de festa. O que se veste liga e desliga com outro toque.
+     Paz: nunca se perde moedas nem nada é roubado; se faltarem moedas, a Dona Rosa diz quantas.
+     As moedas e a loja ficam guardadas no telemóvel.
+     ===================================================================== */
+  const KM = 'isaac-drone-moedas', KL = 'isaac-drone-loja';
+  const ROSA = { x: 1255, y: 1206 };                 // a Dona Rosa, atrás do balcão dela
+  const BALCAO = { x: 1255, y: 1234 };               // onde chegam os legumes (e a bota)
+  const AQUARIO = { x: 1318, y: 1158, w: 96, h: 78 };
+  const AQ_C = { x: AQUARIO.x + AQUARIO.w / 2, y: AQUARIO.y + AQUARIO.h / 2 };
+  const BANCAS = [
+    { x: 1092, y: 1150, w: 104, cor: '#e63946', coisas: ['🍎', '🍐', '🍊', '🍋'], vend: { cor: '#457b9d', cab: '#3b2a1a', pele: '#d9a07a' } },
+    { x: 1203, y: 1150, w: 104, cor: '#2a9d8f', coisas: ['🥕', '🌽', '🎃', '🥬'], rosa: true },
+    { x: 1100, y: 1335, w: 120, cor: '#ff8fab', coisas: ['🌷', '🌻', '🌼', '💐'], vend: { cor: '#90be6d', cab: '#e0b050', pele: '#f2c6a0' } },
+    { x: 1290, y: 1335, w: 120, cor: '#ffb703', coisas: ['🥖', '🧀', '🥚', '🍯'], vend: { cor: '#e76f51', cab: '#1b1b1b', pele: '#8d5a3b' } }
+  ];
+  const PONTOS_MERC = [[1144, 1282], [1255, 1290], [1366, 1270], [1160, 1462], [1350, 1462], [1255, 1395], [1180, 1470], [1310, 1300]];
+  // quanto a Dona Rosa paga (moedas)
+  const PRECO = { cenoura: 1, alface: 1, milho: 2, morango: 2, girassol: 3, abobora: 3,
+    azul: 2, palhaco: 3, dourado: 4, balao: 4, polvo: 5, arcoiris: 10, bota: 1 };
+  const ELOGIO = { cenoura: 'Que cenouras tão boas!', milho: 'Que milho tão bom!', abobora: 'Que abóboras tão bonitas!',
+    morango: 'Que morangos tão docinhos!', girassol: 'Que girassóis tão bonitos!', alface: 'Que alfaces tão fresquinhas!' };
+  // a loja (veste: liga e desliga; cores: cada toque muda a cor)
+  const LOJA = [
+    { id: 'bone', ic: '🧢', nome: 'Boné', preco: 6, veste: true, diz: 'Um boné para o drone! Que estiloso!', on: 'O drone pôs o boné!', off: 'O drone tirou o boné.' },
+    { id: 'balao', ic: '🎈', nome: 'Balão', preco: 10, veste: true, diz: 'Um balão vermelho! Vai sempre atrás do drone!', on: 'O balão voltou!', off: 'O balão foi descansar.' },
+    { id: 'cor', ic: '🎨', nome: 'Cores novas', preco: 12, cores: true, diz: 'Cores novas! Toca outra vez para mudar a cor do drone!' },
+    { id: 'sementes', ic: '🌱', nome: 'Sementes mágicas', preco: 18, diz: 'Sementes mágicas! As plantas da horta crescem duas vezes mais depressa!' },
+    { id: 'isco', ic: '✨', nome: 'Isco dourado', preco: 22, diz: 'Isco dourado! Os peixes mordem mais depressa e vêm peixes raros!' },
+    { id: 'luzes', ic: '💡', nome: 'Luzes de festa', preco: 30, veste: true, diz: 'Luzes de festa! O drone está todo iluminado!', on: 'Luzes ligadas! Festa!', off: 'Luzes desligadas.' }
+  ];
+  const LOJA_ID = {};
+  LOJA.forEach(function (l) { LOJA_ID[l.id] = l; });
+  const COR_DRONE = ['#f8f9fa', '#4cc9f0', '#ff8fab', '#80ed99', '#ffd60a', '#c77dff'];
+  const COR_RISCA = ['#ff8c42', '#ffffff', '#ffffff', '#2a9d8f', '#e63946', '#ffd60a'];
+  const NOME_COR = ['branco', 'azul', 'cor-de-rosa', 'verde', 'amarelo', 'roxo'];
+  const ISCO_P = { dourado: 2, balao: 1.6, polvo: 2, arcoiris: 3, bota: 0.4 };   // com o isco dourado os raros vêm mais
+  let moedas = 0, moedasHud = 0, ganhas = 0, vasos = 0, aqua = {}, moedaPulso = 0;
+  let venda = null, voaMercado = [], voaMoedas = [], clientes = [], mercadoVisto = false, rosaFala = null, rosaSalta = 0;
+  let balaoP = null, doorIc = null, moedaHudPos = { x: 300, y: 30 };
+  const loja = { on: false, sel: 0, tem: {}, usa: {}, cor: 0, t: 0, brilho: null, falta: null };
+
+  function carregaMercado() {
+    let m = null, l = null;
+    try { m = JSON.parse(localStorage.getItem(KM) || 'null'); } catch (e) { m = null; }
+    try { l = JSON.parse(localStorage.getItem(KL) || 'null'); } catch (e) { l = null; }
+    moedas = m ? Math.max(0, Math.floor(+m.n || 0)) : 0;
+    ganhas = m ? Math.max(0, Math.floor(+m.ganhas || 0)) : 0;
+    vasos = m ? clamp(Math.floor(+m.vasos || 0), 0, 99) : 0;
+    aqua = {};
+    if (m && m.aqua) ESPECIES.forEach(function (e) { const n = Math.floor(+m.aqua[e.id] || 0); if (n > 0 && e.id !== 'bota') aqua[e.id] = n; });
+    moedasHud = moedas;
+    loja.tem = {}; loja.usa = {}; loja.cor = 0;
+    if (l && l.tem) LOJA.forEach(function (it) { if (l.tem[it.id]) { loja.tem[it.id] = true; if (it.veste && l.usa && l.usa[it.id]) loja.usa[it.id] = true; } });
+    if (l && loja.tem.cor) loja.cor = clamp(l.cor | 0, 0, COR_DRONE.length - 1);
+  }
+  function guardaMoedas() {
+    try { localStorage.setItem(KM, JSON.stringify({ n: moedas, ganhas: ganhas, vasos: vasos, aqua: aqua })); return true; } catch (e) { return false; }
+  }
+  function guardaLoja() {
+    try { localStorage.setItem(KL, JSON.stringify({ tem: loja.tem, usa: loja.usa, cor: loja.cor })); return true; } catch (e) { return false; }
+  }
+  function usaLoja(id) { return !!loja.tem[id] && !!loja.usa[id]; }
+  function rosaDiz(t, dur) { rosaFala = { txt: t, t: dur || 3 }; }
+
+  /* ---------- a gente do mercado ---------- */
+  function criaClientes() {
+    clientes = [];
+    for (let i = 0; i < 4; i++) {
+      const p = PONTOS_MERC[(i * 3) % PONTOS_MERC.length];
+      clientes.push({ x: p[0], y: p[1], tx: p[0], ty: p[1], espera: rnd(0.3, 3), ang: -Math.PI / 2, passo: rnd(0, 10), acena: 0, ola: rnd(0, 3),
+        cor: CAMISOLAS[(i * 3 + 1) % CAMISOLAS.length], cab: CABELOS[i % CABELOS.length], pele: PELES[(i + 1) % PELES.length], saco: ['#e9c46a', '#90be6d', '#f4a261', '#bde0fe'][i] });
+    }
+  }
+  function pertoMercado() { return !!drone && drone.modo !== 'toca' && noRect(drone.x, drone.y, MERCADO, 40); }
+  function podeMercado() {
+    const d = drone;
+    if (!d || d.estado !== 'voa' || !pertoMercado()) return false;
+    if (d.modo === 'ar') return d.alt < 0.6;
+    return d.modo === 'carro' || d.modo === 'mota';
+  }
+  function contaParaVender() {
+    let n = 0;
+    if (horta) for (const k in horta.cesto) n += horta.cesto[k] > 0 ? horta.cesto[k] : 0;
+    if (balde) for (const k in balde.n) n += balde.n[k] > 0 ? balde.n[k] : 0;
+    return n;
+  }
+  function acaoMercado() {
+    if (venda || loja.on || !podeMercado()) return null;
+    if (contaParaVender() > 0) return '🛒';
+    if (moedas > 0 || Object.keys(loja.tem).length) return '🛍️';
+    return null;
+  }
+  function fazMercado() {
+    const a = acaoMercado();
+    if (a === '🛒') return comecaVenda();
+    if (a === '🛍️') return abreLoja();
+    return null;
+  }
+
+  /* ---------- vender à Dona Rosa ---------- */
+  function itensParaVender() {
+    const l = [];
+    if (horta) CULT.forEach(function (k) { for (let i = 0; i < (horta.cesto[k.id] || 0); i++) l.push({ tipo: 'horta', id: k.id, ic: k.ic, preco: PRECO[k.id] || 1 }); });
+    if (balde) ESPECIES.forEach(function (e) { for (let i = 0; i < (balde.n[e.id] || 0); i++) l.push({ tipo: 'peixe', id: e.id, preco: PRECO[e.id] || 2 }); });
+    return l;
+  }
+  function comecaVenda() {
+    if (venda) return null;
+    const l = itensParaVender();
+    if (!l.length) return null;
+    let total = 0, nh = {};
+    l.forEach(function (it) { total += it.preco; if (it.tipo === 'horta') nh[it.id] = (nh[it.id] || 0) + 1; });
+    venda = { fila: l, i: 0, t: 0, prox: 0.15, dt: clamp(3.2 / l.length, 0.1, 0.32), ganho: 0, total: total, nh: nh,
+      peixes: l.some(function (it) { return it.tipo === 'peixe' && it.id !== 'bota'; }), bota: l.some(function (it) { return it.id === 'bota'; }),
+      arco: l.some(function (it) { return it.id === 'arcoiris'; }) };
+    sfx('pop');
+    rosaDiz('Olá! Deixa ver! 😊', 2);
+    return { itens: l.length, moedas: total };
+  }
+  // tira uma coisa do cesto ou do balde (e diz de onde sai no ecrã, para voar de lá)
+  function tiraDoStock(it) {
+    const u = uHud();
+    let sx = 10 + 20 * u, sy = yHudLado(u) + 18 * u;
+    if (it.tipo === 'horta' && horta) {
+      const ids = CULT.filter(function (k) { return horta.cesto[k.id] > 0; });
+      const i = ids.findIndex(function (k) { return k.id === it.id; });
+      if (i >= 0) sx = 10 + 46 * u + i * 31 * u;
+      horta.cesto[it.id] = (horta.cesto[it.id] || 0) - 1;
+      if (horta.cesto[it.id] <= 0) delete horta.cesto[it.id];
+      guardaHorta();
+    } else if (balde) {
+      const temCesto = !!horta && CULT.some(function (k) { return horta.cesto[k.id] > 0; });
+      if (temCesto) sy += 42 * u;
+      const ids = ESPECIES.filter(function (e) { return balde.n[e.id] > 0; });
+      const i = ids.findIndex(function (e) { return e.id === it.id; });
+      if (i >= 0) sx = 10 + 48 * u + i * 31 * u;
+      balde.n[it.id] = (balde.n[it.id] || 0) - 1;
+      if (balde.n[it.id] <= 0) delete balde.n[it.id];
+      guardaPesca();
+    }
+    return { x: sx, y: sy };
+  }
+  function alvoDe(it) { return it.tipo === 'peixe' && it.id !== 'bota' ? AQ_C : BALCAO; }
+  // a coisa chegou à banca: moedas!
+  function chegouBanca(it) {
+    const a = alvoDe(it);
+    moedas += it.preco; ganhas += it.preco;
+    if (venda) venda.ganho += it.preco;
+    const n = Math.min(it.preco, 4);
+    for (let j = 0; j < n; j++) {
+      const v = Math.floor(it.preco / n) + (j < it.preco % n ? 1 : 0);
+      voaMoedas.push({ x: a.x + rnd(-14, 14), y: a.y + rnd(-10, 6), t: -j * 0.09, v: v });
+    }
+    poof(a.x, a.y - 8, 'brilho', 5);
+    texto('+' + it.preco + ' 🪙', a.x, a.y - 34, '#ffd60a');
+    rosaSalta = 0.45;
+    if (it.id === 'bota') {
+      vasos = Math.min(99, vasos + 1);
+      sfx('giggle');
+      texto('Ahah! 👢🌸', ROSA.x, ROSA.y - 52, '#ffffff');
+      rosaDiz('Ahah! Vou fazer um vaso de flores! 🌸', 2.6);
+    } else if (it.tipo === 'peixe') {
+      aqua[it.id] = (aqua[it.id] || 0) + 1;
+      for (let j = 0; j < 6; j++) parts.push({ x: AQ_C.x + rnd(-20, 20), y: AQUARIO.y + 8, vx: rnd(-60, 60), vy: rnd(-90, -20), t: 0, life: 0.5, tipo: 'gota', cor: '#caf0f8' });
+      if (it.id === 'arcoiris') { sfx('magia'); texto('Uau! 🌈', AQ_C.x, AQ_C.y - 56, '#ffffff'); }
+      else sfx('ping');
+    } else sfx('ping');
+    guardaMoedas();
+  }
+  function frasesVenda(v) {
+    const f = ['Obrigada!'];
+    let melhor = null;
+    for (const k in v.nh) if (!melhor || v.nh[k] > v.nh[melhor]) melhor = k;
+    if (melhor) f.push(ELOGIO[melhor]);
+    if (v.arco) f.push('Um peixe arco-íris! Que maravilha!');
+    if (v.peixes) f.push('Os peixes vão viver no meu aquário grande!');
+    if (v.bota) f.push('E com a bota velha faço um vaso de flores! Ahah!');
+    f.push('Ganhaste ' + v.ganho + (v.ganho === 1 ? ' moeda!' : ' moedas!'));
+    return f.join(' ');
+  }
+  function acabaVenda(calado) {
+    if (!venda) return null;
+    const v = venda;
+    while (v.i < v.fila.length) { const it = v.fila[v.i++]; tiraDoStock(it); chegouBanca(it); }
+    for (const q of voaMercado) if (!q.chegou) { q.chegou = true; chegouBanca(q.it); }
+    voaMercado = [];
+    venda = null;
+    if (stats) stats.vendas = (stats.vendas || 0) + 1;
+    if (!calado) {
+      const frase = frasesVenda(v);
+      diz(frase, true);
+      rosaDiz(v.bota ? 'Obrigada! Ahah, a bota! 😂' : 'Obrigada! 😊', 3.2);
+      if (G.addStars) G.addStars(1);
+      sfx('tada');
+      texto('⭐ +1', ROSA.x, ROSA.y - 80, '#ffd60a');
+      poof(ROSA.x, ROSA.y - 20, 'confete', 18);
+      const barato = LOJA.filter(function (l) { return !loja.tem[l.id] && l.preco <= moedas; })[0];
+      if (barato) popup = { txt: '🛍️ Já podes comprar na loja!', t: 3 };
+    } else { moedasHud = moedas; voaMoedas = []; }
+    return { ganho: v.ganho, moedas: moedas };
+  }
+  function atualizaMercado(dt) {
+    // a gente às compras
+    const voa = drone.estado !== 'carrega';
+    for (const k of clientes) {
+      if (k.espera > 0) {
+        k.espera -= dt;
+        if (k.espera <= 0) { const p = escolhe(PONTOS_MERC); k.tx = p[0] + rnd(-10, 10); k.ty = p[1] + rnd(-6, 6); }
+      } else {
+        const dx = k.tx - k.x, dy = k.ty - k.y, d = Math.hypot(dx, dy);
+        if (d < 3) { k.espera = rnd(1.5, 4.5); k.ang = k.ty < 1320 ? -Math.PI / 2 : (k.ty < 1420 ? Math.PI / 2 : -Math.PI / 2); }
+        else { const v = 34 * (k.acena > 0 ? 0.3 : 1); k.x += dx / d * Math.min(v * dt, d); k.y += dy / d * Math.min(v * dt, d); k.ang = Math.atan2(dy, dx); k.passo += dt * 6; }
+      }
+      const perto = voa && dist(k.x, k.y, drone.x, drone.y) < 150;
+      k.acena = perto ? 1 : Math.max(0, k.acena - dt);
+      k.ola -= dt;
+      if (perto && k.ola <= 0) { k.ola = rnd(6, 10); texto(escolhe(['Olá drone!', 'Bom dia!', 'Que giro!', 'Olá!']), k.x, k.y - 22); }
+    }
+    rosaSalta = Math.max(0, rosaSalta - dt);
+    if (rosaFala) { rosaFala.t -= dt; if (rosaFala.t <= 0) rosaFala = null; }
+    // a venda: uma coisa de cada vez sai do ecrã para a banca
+    if (venda) {
+      venda.t += dt;
+      while (venda.i < venda.fila.length && venda.t >= venda.prox) {
+        const it = venda.fila[venda.i++];
+        venda.prox += venda.dt;
+        const s = tiraDoStock(it);
+        voaMercado.push({ it: it, t: 0, sx: s.x, sy: s.y, chegou: false });
+        sfx('pop');
+      }
+    }
+    for (const q of voaMercado) { q.t += dt; if (q.t >= 0.8 && !q.chegou) { q.chegou = true; chegouBanca(q.it); } }
+    voaMercado = voaMercado.filter(function (q) { return q.t < 0.85; });
+    if (venda && venda.i >= venda.fila.length && !voaMercado.length) acabaVenda(false);
+    // as moedas a voar para o contador
+    for (const m of voaMoedas) { m.t += dt; if (m.t >= 0.75 && !m.ok) { m.ok = true; moedasHud = Math.min(moedas, moedasHud + m.v); moedaPulso = 1; } }
+    voaMoedas = voaMoedas.filter(function (m) { return !m.ok; });
+    if (!voaMoedas.length && !venda) moedasHud = moedas;
+    moedasHud = Math.min(moedasHud, moedas);
+    moedaPulso = Math.max(0, moedaPulso - dt * 3);
+    // a primeira vez que se chega ao mercado (em cada visita) explica-se o botão
+    const dentro = drone.modo !== 'toca' && noRect(drone.x, drone.y, MERCADO, 0);
+    if (!mercadoVisto && dentro) {
+      mercadoVisto = true;
+      if (contaParaVender() > 0) { popup = { txt: '🛒 vende à Dona Rosa', t: 3.2 }; diz('O mercado! A Dona Rosa compra legumes e peixes! Carrega no carrinho!', true); }
+      else if (moedas > 0) { popup = { txt: '🛍️ a loja da Dona Rosa', t: 3.2 }; diz('O mercado! Tens moedas para a loja da Dona Rosa!', true); }
+      else { popup = { txt: '🥕 horta  +  🎣 lago  →  🛒 mercado', t: 3.6 }; diz('O mercado da Dona Rosa! Traz legumes da horta e peixes do lago para vender!', true); }
+      rosaDiz('Olá! Bem-vindo ao mercado! 😊', 3);
+    } else if (mercadoVisto && !noRect(drone.x, drone.y, MERCADO, 700)) mercadoVisto = false;
+  }
+
+  /* ---------- a loja (por cima do jogo; o mundo fica parado) ---------- */
+  function abreLoja() {
+    if (loja.on) return true;
+    if (rec) paraGravar();
+    loja.on = true; loja.sel = 0; loja.t = 0; loja.brilho = null; loja.falta = null;
+    hum(0); sfx('pop');
+    diz('Bem-vindo à loja da Dona Rosa! O que queres comprar?', true);
+    classes();
+    return true;
+  }
+  function fechaLoja() {
+    if (!loja.on) return false;
+    loja.on = false;
+    sfx('door');
+    classes();
+    return false;
+  }
+  function compraLoja(id) {
+    const L = LOJA_ID[id];
+    if (!L) return { ok: false, motivo: 'não existe' };
+    if (loja.tem[id]) {   // já é nosso: liga e desliga, ou muda a cor
+      if (L.veste) { loja.usa[id] = !loja.usa[id]; diz(loja.usa[id] ? L.on : L.off, true); sfx(loja.usa[id] ? 'star' : 'pop'); }
+      else if (L.cores) { loja.cor = (loja.cor + 1) % COR_DRONE.length; diz('Drone ' + NOME_COR[loja.cor] + '!', true); sfx('magia'); }
+      else { diz('Já temos ' + L.nome.toLowerCase() + '! Estão a funcionar!', true); sfx('pop'); }
+      loja.brilho = { id: id, t: 0.8 };
+      guardaLoja();
+      return { ok: true, ja: true, usa: !!loja.usa[id], cor: loja.cor, moedas: moedas };
+    }
+    if (moedas < L.preco) {   // faltam moedas: não faz mal, diz quantas
+      const f = L.preco - moedas;
+      loja.falta = { id: id, t: 1.2 };
+      sfx('boing');
+      diz('Faltam ' + f + (f === 1 ? ' moeda' : ' moedas') + '! Vende mais legumes e peixes à Dona Rosa!', true);
+      return { ok: false, falta: f, moedas: moedas };
+    }
+    moedas -= L.preco; moedasHud = moedas; voaMoedas = [];
+    loja.tem[id] = true;
+    if (L.veste) loja.usa[id] = true;
+    if (L.cores) loja.cor = 1;
+    if (id === 'balao') balaoP = null;
+    loja.brilho = { id: id, t: 1.2 };
+    guardaMoedas(); guardaLoja();
+    sfx('tada');
+    diz(L.diz, true);
+    if (stats) stats.compras = (stats.compras || 0) + 1;
+    return { ok: true, moedas: moedas };
+  }
+  function layoutLoja() {
+    const u = uHud(), W = G.W, H = G.H;
+    const cols = W >= H * 1.1 ? 3 : 2, rows = Math.ceil(LOJA.length / cols);
+    const top = 96 * u, gap = 14 * u, pad = 16 * u, bot = 46 * u;
+    let cw = Math.min(250 * u, (W - pad * 2 - gap * (cols - 1)) / cols);
+    let ch = Math.min(cw * 0.92, (H - top - bot - gap * (rows - 1)) / rows);
+    cw = Math.min(cw, ch * 1.45);
+    const x0 = (W - (cw * cols + gap * (cols - 1))) / 2;
+    const R = LOJA.map(function (l, i) { const col = i % cols, row = Math.floor(i / cols); return { x: x0 + col * (cw + gap), y: top + row * (ch + gap), w: cw, h: ch }; });
+    return { u: u, R: R, cols: cols, fx: 44 * u, fy: 44 * u, fr: 30 * u };
+  }
+  function atualizaLoja(dt, pt) {
+    const I = G.input, L = layoutLoja();
+    loja.t += dt;
+    if (loja.brilho) { loja.brilho.t -= dt; if (loja.brilho.t <= 0) loja.brilho = null; }
+    if (loja.falta) { loja.falta.t -= dt; if (loja.falta.t <= 0) loja.falta = null; }
+    if (pt.clique && loja.t >= 0.2) {
+      const c = pt.clique;
+      if (dist(c.x, c.y, L.fx, L.fy) < L.fr + 10) { fechaLoja(); return; }
+      for (let i = 0; i < L.R.length; i++) {
+        const r = L.R[i];
+        if (c.x > r.x && c.x < r.x + r.w && c.y > r.y && c.y < r.y + r.h) { loja.sel = i; compraLoja(LOJA[i].id); return; }
+      }
+    }
+    if (!I || loja.t < 0.35) return;   // o toque que abriu a loja não compra nada
+    const n = LOJA.length;
+    if (I.justPressed('left')) { loja.sel = (loja.sel + n - 1) % n; sfx('pop'); }
+    if (I.justPressed('right')) { loja.sel = (loja.sel + 1) % n; sfx('pop'); }
+    if (I.justPressed('up')) { loja.sel = (loja.sel + n - L.cols) % n; sfx('pop'); }
+    if (I.justPressed('down')) { loja.sel = (loja.sel + L.cols) % n; sfx('pop'); }
+    if (I.justPressed('fire') || I.justPressed('chama') || I.justPressed('jump')) compraLoja(LOJA[loja.sel].id);
+  }
+  function desenhaLoja(c, t) {
+    const W = G.W, H = G.H, L = layoutLoja(), u = L.u;
+    c.fillStyle = 'rgba(43,29,20,0.95)'; c.fillRect(0, 0, W, H);
+    // o toldo às riscas lá em cima
+    const sw = 34 * u;
+    for (let i = 0; i * sw < W; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#2a9d8f'; c.fillRect(i * sw, 0, sw, 14 * u); }
+    for (let i = 0; i * sw < W; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#2a9d8f'; c.beginPath(); c.arc(i * sw + sw / 2, 14 * u, sw / 2, 0, Math.PI); c.fill(); }
+    // ✖ para fechar
+    c.fillStyle = '#ff6b6b'; circ(c, L.fx, L.fy, L.fr); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 3; circ(c, L.fx, L.fy, L.fr); c.stroke();
+    label(c, '✖', L.fx, L.fy + 1, 30 * u, '#ffffff', 'center', 'none');
+    label(c, '🛍️ A loja da Dona Rosa', W / 2, 62 * u, 28 * u, '#ffffff', 'center', 'rgba(0,0,0,.4)');
+    // as moedas
+    const pw = 112 * u, px = W - pw - 14 * u, py = 40 * u;
+    c.fillStyle = 'rgba(255,255,255,0.92)'; rr(c, px, py, pw, 40 * u, 20 * u); c.fill();
+    emoji(c, '🪙', px + 22 * u, py + 20 * u, 22 * u);
+    label(c, String(moedas), px + 44 * u, py + 21 * u, 24 * u, '#1d3557', 'left', 'none');
+    LOJA.forEach(function (it, i) {
+      const r = L.R[i], tem = !!loja.tem[it.id], sel = i === loja.sel;
+      const br = loja.brilho && loja.brilho.id === it.id ? loja.brilho.t : 0;
+      const fa = loja.falta && loja.falta.id === it.id ? loja.falta.t : 0;
+      c.save();
+      c.translate(r.x + r.w / 2 + (fa > 0 ? Math.sin(fa * 40) * 5 * u : 0), r.y + r.h / 2);
+      const k = 1 + br * 0.08;
+      c.scale(k, k);
+      c.fillStyle = tem ? '#e9fbe9' : '#ffffff'; rr(c, -r.w / 2, -r.h / 2, r.w, r.h, 18 * u); c.fill();
+      if (sel || br > 0) { c.strokeStyle = br > 0 ? '#52d273' : '#ffd60a'; c.lineWidth = 5 * u; rr(c, -r.w / 2, -r.h / 2, r.w, r.h, 18 * u); c.stroke(); }
+      const iy = -r.h * 0.17, is = Math.min(r.h * 0.36, 54 * u);
+      if (it.cores) {   // as cores à volta do pincel
+        COR_DRONE.forEach(function (q, j) { const a = j / COR_DRONE.length * TAU + t * 0.6; c.fillStyle = q; circ(c, Math.cos(a) * is * 0.75, iy + Math.sin(a) * is * 0.55, 7 * u); c.fill(); c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1; c.stroke(); });
+      }
+      emoji(c, it.ic, 0, iy + (sel ? Math.sin(t * 5) * 3 * u : 0), is);
+      if (it.id === 'sementes') emoji(c, '✨', is * 0.38, iy - is * 0.3, is * 0.45);
+      label(c, it.nome, 0, r.h * 0.17, Math.min(20 * u, r.w / 8), '#1d3557', 'center', 'none');
+      let txt, cor;
+      if (tem) {
+        if (it.veste) { txt = loja.usa[it.id] ? '✔ Ligado' : '○ Desligado'; cor = loja.usa[it.id] ? '#2a9d8f' : '#8d99ae'; }
+        else if (it.cores) { txt = '✔ Toca: ' + NOME_COR[loja.cor]; cor = '#2a9d8f'; }
+        else { txt = '✔ Já é teu'; cor = '#2a9d8f'; }
+      } else { txt = '🪙 ' + it.preco; cor = moedas >= it.preco ? '#e09f3e' : '#8d99ae'; }
+      label(c, txt, 0, r.h * 0.36, Math.min(19 * u, r.w / 8.5), cor, 'center', 'none');
+      if (!tem && moedas < it.preco && fa > 0) label(c, 'Faltam ' + (it.preco - moedas) + ' 🪙', 0, -r.h * 0.42, 15 * u, '#e63946', 'center', 'none');
+      c.restore();
+    });
+    label(c, 'Toca numa coisa para comprar ou para ligar e desligar', W / 2, H - 22 * u, 16 * u, '#ffe8c2', 'center', 'none');
+  }
+
+  /* ---------- o mercado: desenho ---------- */
+  function desenhaMercado(c) {
+    const M = MERCADO, t = tempo;
+    // o caminho até à estrada grande e a praça de pedrinhas
+    c.fillStyle = '#e6c993'; c.fillRect(M.x + M.w / 2 - 34, M.y + M.h - 10, 68, 1575 - (M.y + M.h - 10));
+    c.fillStyle = 'rgba(0,0,0,0.1)'; rr(c, M.x + 4, M.y + 6, M.w, M.h, 26); c.fill();
+    c.fillStyle = '#ead7b0'; rr(c, M.x, M.y, M.w, M.h, 26); c.fill();
+    c.save(); rr(c, M.x, M.y, M.w, M.h, 26); c.clip();
+    c.strokeStyle = 'rgba(160,120,70,0.22)'; c.lineWidth = 1.5;
+    c.beginPath();
+    for (let y = M.y + 18; y < M.y + M.h; y += 18) { c.moveTo(M.x, y); c.lineTo(M.x + M.w, y); }
+    for (let y = M.y, j = 0; y < M.y + M.h; y += 18, j++) for (let x = M.x + (j % 2 ? 0 : 13); x < M.x + M.w; x += 26) { c.moveTo(x, y); c.lineTo(x, y + 18); }
+    c.stroke();
+    c.restore();
+    c.strokeStyle = '#c9a66b'; c.lineWidth = 4; rr(c, M.x, M.y, M.w, M.h, 26); c.stroke();
+    // canteiros de flores nos cantos
+    [[M.x + 22, M.y + M.h - 22], [M.x + M.w - 22, M.y + M.h - 22]].forEach(function (p) {
+      c.fillStyle = '#6a994e'; circ(c, p[0], p[1], 15); c.fill();
+      ['#ff8fab', '#ffd60a', '#ffffff', '#cdb4ff'].forEach(function (q, j) { const a = j * TAU / 4 + 0.4; c.fillStyle = q; circ(c, p[0] + Math.cos(a) * 7, p[1] + Math.sin(a) * 7, 3.5); c.fill(); });
+    });
+    for (const B of BANCAS) banca(c, B, t);
+    aquario(c, t);
+    // os vasos de flores feitos com as botas velhas (ao lado do balcão da Dona Rosa)
+    for (let i = 0; i < Math.min(vasos, 6); i++) {
+      const vx = 1212 + i * 17, vy = 1262;
+      c.fillStyle = 'rgba(0,0,0,0.15)'; elipse(c, vx + 2, vy + 9, 8, 3); c.fill();
+      c.fillStyle = '#8d6e63'; rr(c, vx - 5, vy - 4, 9, 13, 2); c.fill(); rr(c, vx - 5, vy + 4, 14, 6, 3); c.fill();
+      ['#ff4d6d', '#ffd60a', '#c77dff'].forEach(function (q, j) { c.fillStyle = q; circ(c, vx - 4 + j * 4, vy - 7 - (j % 2) * 3, 3); c.fill(); });
+      c.fillStyle = '#52b788'; circ(c, vx, vy - 3, 2); c.fill();
+    }
+    // a gente às compras (com o saco)
+    for (const k of clientes) {
+      pessoa(c, k.x, k.y, k.ang, k.cor, k.cab, k.pele, k.acena, k.passo, 1);
+      const sa = k.ang + Math.PI / 2;
+      c.fillStyle = k.saco; rr(c, k.x + Math.cos(sa) * 9 - 4, k.y + Math.sin(sa) * 9 - 4, 8, 8, 2); c.fill();
+      c.fillStyle = '#52b788'; circ(c, k.x + Math.cos(sa) * 9, k.y + Math.sin(sa) * 9 - 4, 2.4); c.fill();
+    }
+    // as bandeirinhas por cima de tudo
+    bandeirinhas(c, M.x + 10, M.y + 172, M.x + M.w - 10, M.y + 172, t);
+    bandeirinhas(c, M.x + 10, M.y + 326, M.x + M.w - 10, M.y + 326, t + 1);
+    // a placa à entrada
+    const px = M.x + M.w / 2, py = M.y + M.h - 14;
+    c.fillStyle = '#7f5539'; c.fillRect(px - 44, py - 4, 5, 22); c.fillRect(px + 39, py - 4, 5, 22);
+    c.fillStyle = '#deb887'; rr(c, px - 58, py - 16, 116, 28, 7); c.fill();
+    c.strokeStyle = '#8d6e4f'; c.lineWidth = 2; rr(c, px - 58, py - 16, 116, 28, 7); c.stroke();
+    label(c, 'MERCADO', px - 8, py - 1, 15, '#5a3d25', 'center', 'none');
+    emoji(c, '🛒', px + 42, py - 2, 15);
+    // a Dona Rosa a falar
+    if (rosaFala) {
+      const a = Math.min(1, rosaFala.t * 2);
+      c.globalAlpha = a;
+      c.font = 'bold 15px sans-serif';
+      const tw = c.measureText(rosaFala.txt).width + 22, bx = ROSA.x, by = ROSA.y - 62;
+      c.fillStyle = '#ffffff'; rr(c, bx - tw / 2, by - 15, tw, 28, 12); c.fill();
+      c.beginPath(); c.moveTo(bx - 7, by + 12); c.lineTo(bx + 1, by + 24); c.lineTo(bx + 7, by + 12); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.2)'; c.lineWidth = 1.5; rr(c, bx - tw / 2, by - 15, tw, 28, 12); c.stroke();
+      label(c, rosaFala.txt, bx, by - 1, 15, '#1d3557', 'center', 'none');
+      c.globalAlpha = 1;
+    }
+  }
+  function bandeirinhas(c, x0, y0, x1, y1, t) {
+    const n = Math.max(2, Math.floor((x1 - x0) / 22));
+    const CF = ['#e63946', '#ffd60a', '#3a86ff', '#52b788', '#ff8fab', '#ff8c42'];
+    c.strokeStyle = 'rgba(80,60,40,0.7)'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo((x0 + x1) / 2, y0 + 16, x1, y1); c.stroke();
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f + 32 * f * (1 - f);
+      const bal = Math.sin(t * 3 + i) * 2;
+      c.fillStyle = CF[i % CF.length];
+      c.beginPath(); c.moveTo(x - 7, y); c.lineTo(x + 7, y); c.lineTo(x + bal, y + 13); c.closePath(); c.fill();
+    }
+  }
+  function banca(c, B, t) {
+    const x = B.x, y = B.y, w = B.w;
+    c.fillStyle = 'rgba(0,0,0,0.14)'; rr(c, x + 4, y + 6, w, 96, 8); c.fill();
+    c.fillStyle = '#7f5539'; c.fillRect(x + 3, y + 6, 5, 90); c.fillRect(x + w - 8, y + 6, 5, 90);
+    // quem vende (atrás do balcão)
+    const sx = x + w / 2, sy = y + 56;
+    if (B.rosa) donaRosa(c, ROSA.x, ROSA.y - rosaSalta * 8 * Math.sin(rosaSalta / 0.45 * Math.PI), t);
+    else if (B.vend) pessoa(c, sx, sy, Math.PI / 2, B.vend.cor, B.vend.cab, B.vend.pele, drone && dist(sx, sy, drone.x, drone.y) < 150 ? 1 : 0, 0, 1.15);
+    // o balcão com as caixas
+    c.fillStyle = '#c08552'; rr(c, x, y + 70, w, 28, 6); c.fill();
+    c.fillStyle = '#deb887'; rr(c, x, y + 70, w, 6, 3); c.fill();
+    B.coisas.forEach(function (ic, i) {
+      const cx = x + w * (i + 0.5) / B.coisas.length;
+      c.fillStyle = '#a47148'; rr(c, cx - 11, y + 76, 22, 18, 3); c.fill();
+      c.strokeStyle = '#7f5539'; c.lineWidth = 1.2; rr(c, cx - 11, y + 76, 22, 18, 3); c.stroke();
+      emoji(c, ic, cx, y + 85, 15);
+    });
+    // o toldo às riscas
+    c.save(); rr(c, x - 4, y, w + 8, 36, 6); c.clip();
+    for (let i = 0, xx = x - 4; xx < x + w + 4; i++, xx += 13) { c.fillStyle = i % 2 ? '#ffffff' : B.cor; c.fillRect(xx, y, 13, 36); }
+    c.fillStyle = 'rgba(0,0,0,0.07)'; c.fillRect(x - 4, y + 22, w + 8, 14);
+    c.restore();
+    for (let i = 0, xx = x - 4; xx < x + w + 4; i++, xx += 13) { c.fillStyle = i % 2 ? '#ffffff' : B.cor; c.beginPath(); c.arc(xx + 6.5, y + 36, 6.5, 0, Math.PI); c.fill(); }
+    if (B.rosa) { c.fillStyle = 'rgba(255,255,255,0.9)'; rr(c, x + w / 2 - 34, y + 8, 68, 20, 8); c.fill(); label(c, 'Dona Rosa', x + w / 2, y + 18, 12, '#2a9d8f', 'center', 'none'); }
+  }
+  // a Dona Rosa: senhora simpática de avental branco, lenço vermelho e uma flor no cabelo (vista meio de frente)
+  function donaRosa(c, x, y, t) {
+    const perto = !!drone && dist(x, y, drone.x, drone.y) < 170 && drone.estado !== 'carrega';
+    c.save(); c.translate(x, y); c.scale(1.3, 1.3);
+    c.fillStyle = 'rgba(0,0,0,0.15)'; elipse(c, 2, 9, 12, 4); c.fill();
+    c.fillStyle = '#ff6b9a'; elipse(c, 0, 3, 11, 8); c.fill();                          // o vestido
+    c.fillStyle = '#ffffff'; rr(c, -6, -1, 12, 10, 3); c.fill();                       // o avental
+    c.strokeStyle = '#e0e0e0'; c.lineWidth = 1; rr(c, -3, 3, 6, 4, 1.5); c.stroke();  // o bolso
+    c.strokeStyle = '#ffffff'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-5, -1); c.lineTo(-3, -5); c.moveTo(5, -1); c.lineTo(3, -5); c.stroke();
+    c.fillStyle = '#f2c6a0';                                                           // os braços (um acena)
+    circ(c, -11, 4, 2.8); c.fill();
+    if (perto) { const w = Math.sin(t * 9) * 0.5; c.strokeStyle = '#f2c6a0'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(9, 0); c.lineTo(13 + Math.cos(-1.2 + w) * 6, -2 + Math.sin(-1.2 + w) * 6); c.stroke(); circ(c, 13 + Math.cos(-1.2 + w) * 8, -2 + Math.sin(-1.2 + w) * 8, 2.8); c.fill(); }
+    else { circ(c, 11, 4, 2.8); c.fill(); }
+    c.fillStyle = '#f2c6a0'; circ(c, 0, -7, 7); c.fill();                            // a cara
+    c.fillStyle = '#b0b0b0'; c.beginPath(); c.arc(0, -8, 7.3, Math.PI * 1.05, Math.PI * 1.95); c.fill();   // o cabelo grisalho
+    circ(c, 0, -15, 3.6); c.fill();                                                    // o carrapito
+    c.fillStyle = '#e63946'; c.beginPath(); c.arc(0, -9, 7.6, Math.PI * 1.15, Math.PI * 1.85); c.lineTo(0, -9); c.closePath(); c.globalAlpha = 0.85; c.fill(); c.globalAlpha = 1;   // o lenço
+    c.fillStyle = '#ffd60a'; circ(c, 5.5, -12, 2.2); c.fill();                        // a flor no cabelo
+    c.fillStyle = '#ff8fab'; for (let j = 0; j < 5; j++) { const a = j * TAU / 5; circ(c, 5.5 + Math.cos(a) * 2.6, -12 + Math.sin(a) * 2.6, 1.5); c.fill(); }
+    c.fillStyle = '#1d3557'; circ(c, -2.5, -7, 1); c.fill(); circ(c, 2.5, -7, 1); c.fill();   // os olhos
+    c.fillStyle = 'rgba(255,120,120,0.5)'; circ(c, -4.2, -4.6, 1.4); c.fill(); circ(c, 4.2, -4.6, 1.4); c.fill();   // bochechas
+    c.strokeStyle = '#1d3557'; c.lineWidth = 1; c.beginPath(); c.arc(0, -5, 2.4, 0.2, Math.PI - 0.2); c.stroke();  // a sorrir
+    c.restore();
+  }
+  function aquario(c, t) {
+    const A = AQUARIO;
+    c.fillStyle = 'rgba(0,0,0,0.15)'; rr(c, A.x + 4, A.y + 6, A.w, A.h, 10); c.fill();
+    c.fillStyle = '#7f5539'; rr(c, A.x - 4, A.y + A.h - 6, A.w + 8, 14, 4); c.fill();   // o móvel
+    const g = c.createLinearGradient(0, A.y, 0, A.y + A.h);
+    g.addColorStop(0, '#90e0ef'); g.addColorStop(1, '#0096c7');
+    c.fillStyle = g; rr(c, A.x, A.y, A.w, A.h, 10); c.fill();
+    c.fillStyle = '#f1dca7'; rr(c, A.x + 3, A.y + A.h - 14, A.w - 6, 11, 5); c.fill();   // areia
+    c.strokeStyle = '#2d6a4f'; c.lineWidth = 3; c.lineCap = 'round';                       // algas
+    [A.x + 14, A.x + 80].forEach(function (sx, j) { c.beginPath(); c.moveTo(sx, A.y + A.h - 8); c.quadraticCurveTo(sx + Math.sin(t * 2 + j) * 6, A.y + A.h - 28, sx + Math.sin(t * 2 + j + 1) * 4, A.y + A.h - 42); c.stroke(); });
+    // os peixes que já vieram viver para aqui (até 10 a nadar)
+    const lista = [];
+    ESPECIES.forEach(function (e) { for (let i = 0; i < (aqua[e.id] || 0) && lista.length < 10; i++) lista.push(e.id); });
+    lista.forEach(function (id, i) {
+      const sp = 0.35 + (i % 3) * 0.12, f = (t * sp + i * 0.37) % 2, dir = f < 1 ? 1 : -1, k = f < 1 ? f : 2 - f;
+      const fx = A.x + 14 + k * (A.w - 28), fy = A.y + 14 + ((i * 13) % (A.h - 34)) + Math.sin(t * 2 + i) * 3;
+      c.save(); c.translate(fx, fy); if (dir < 0) c.scale(-1, 1);
+      desenhaEspecie(c, id, 0, 0, 0.55, 0);
+      c.restore();
+    });
+    c.fillStyle = 'rgba(255,255,255,0.6)';   // bolhinhas
+    for (let i = 0; i < 4; i++) { const f = (t * 0.5 + i * 0.27) % 1; circ(c, A.x + 20 + i * 18, A.y + A.h - 14 - f * (A.h - 20), 2 + f); c.fill(); }
+    c.fillStyle = 'rgba(255,255,255,0.25)'; rr(c, A.x + 6, A.y + 5, 10, A.h - 22, 5); c.fill();   // o brilho do vidro
+    c.strokeStyle = '#caf0f8'; c.lineWidth = 3; rr(c, A.x, A.y, A.w, A.h, 10); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.92)'; rr(c, A.x + A.w / 2 - 38, A.y + A.h + 8, 76, 18, 7); c.fill();
+    label(c, '🐠 AQUÁRIO', A.x + A.w / 2, A.y + A.h + 17, 11, '#0077b6', 'center', 'none');
+  }
+
+  /* ---------- as coisas da loja no drone ---------- */
+  function atualizaBalao(dt) {
+    if (!usaLoja('balao') || !drone || drone.modo === 'toca') { balaoP = null; return; }
+    const d = drone, tx = d.x - Math.cos(d.ang) * 46, ty = d.y - Math.sin(d.ang) * 46 - 18;
+    if (!balaoP || dist(balaoP.x, balaoP.y, d.x, d.y) > 260) balaoP = { x: tx, y: ty, vx: 0, vy: 0 };
+    const b = balaoP;
+    b.vx += ((tx - b.x) * 9 + Math.sin(tempo * 1.7) * 30) * dt; b.vy += ((ty - b.y) * 9 + Math.cos(tempo * 1.3) * 20) * dt;
+    const e = Math.exp(-3 * dt); b.vx *= e; b.vy *= e;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    const dd = dist(b.x, b.y, d.x, d.y), L = 70;
+    if (dd > L) { b.x = d.x + (b.x - d.x) / dd * L; b.y = d.y + (b.y - d.y) / dd * L; }
+  }
+  function desenhaBalao(c) {
+    if (!balaoP || !drone) return;
+    const b = balaoP, d = drone, k = 1 + 0.35 * (d.hgt || 0);
+    c.fillStyle = 'rgba(0,0,0,0.12)'; elipse(c, b.x + 30, b.y + 40, 11, 8); c.fill();   // a sombra no chão
+    c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1.4;
+    c.beginPath(); c.moveTo(d.x, d.y); c.quadraticCurveTo((d.x + b.x) / 2 + 8, (d.y + b.y) / 2 + 10, b.x, b.y + 15 * k); c.stroke();
+    c.fillStyle = '#e63946'; elipse(c, b.x, b.y, 13 * k, 15 * k); c.fill();
+    c.beginPath(); c.moveTo(b.x - 3, b.y + 16 * k); c.lineTo(b.x + 3, b.y + 16 * k); c.lineTo(b.x, b.y + 13 * k); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.55)'; elipse(c, b.x - 4 * k, b.y - 6 * k, 3.5 * k, 5 * k, -0.4); c.fill();
+  }
+  // o boné e as luzes de festa (desenhados por cima do drone, já rodados)
+  function enfeitesDrone(c, t) {
+    if (usaLoja('luzes')) {
+      const n = 12, CL = ['#ff4d6d', '#ffd60a', '#52d273', '#4cc9f0', '#c77dff'];
+      c.strokeStyle = 'rgba(30,30,30,0.6)'; c.lineWidth = 1; elipse(c, 0, 0, 22, 18); c.stroke();
+      for (let i = 0; i < n; i++) {
+        const a = i / n * TAU, x = Math.cos(a) * 22, y = Math.sin(a) * 18;
+        const on = (i + Math.floor(t * 4)) % 2 === 0, cor = CL[i % CL.length];
+        if (on) { c.globalAlpha = 0.35; c.fillStyle = cor; circ(c, x, y, 5.5); c.fill(); c.globalAlpha = 1; }
+        c.fillStyle = on ? cor : 'rgba(80,80,80,0.8)'; circ(c, x, y, 2.6); c.fill();
+      }
+    }
+    if (usaLoja('bone')) {
+      c.fillStyle = '#c1121f'; elipse(c, 4, 0, 3.2, 8.5); c.fill();                    // a pala
+      c.fillStyle = '#e63946'; circ(c, -5, 0, 9); c.fill();                           // o boné
+      c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(-14, 0); c.lineTo(4, 0); c.moveTo(-5, -9); c.lineTo(-5, 9); c.stroke();
+      c.fillStyle = '#ffffff'; circ(c, -5, 0, 2.2); c.fill();
+      c.fillStyle = '#ffd60a'; label(c, '★', -9, -4, 7, '#ffd60a', 'center', 'none');
+    }
+  }
+  // o contador de moedas no ecrã (ao lado da bateria) e as coisas a voar para a banca / as moedas a voar para o contador
+  function hudMoedas(c, u, t) {
+    const ver = moedas > 0 || moedasHud > 0 || !!venda || voaMoedas.length || pertoMercado();
+    const px = 10 + 236 * u + 8 * u, py = 10, pw = 100 * u, ph = 40 * u;
+    moedaHudPos = { x: px + 22 * u, y: py + ph / 2 };
+    if (!ver) return;
+    const k = 1 + 0.18 * moedaPulso;
+    c.save(); c.translate(px + pw / 2, py + ph / 2); c.scale(k, k);
+    c.fillStyle = 'rgba(255,255,255,0.88)'; rr(c, -pw / 2, -ph / 2, pw, ph, ph / 2); c.fill();
+    c.strokeStyle = '#e9c46a'; c.lineWidth = 2.5; rr(c, -pw / 2, -ph / 2, pw, ph, ph / 2); c.stroke();
+    emoji(c, '🪙', -pw / 2 + 22 * u, 0, 24 * u);
+    label(c, String(moedasHud), -pw / 2 + 44 * u, 1, 24 * u, '#1d3557', 'left', 'none');
+    c.restore();
+  }
+  function desenhaVoaMercado(c, u, vs) {
+    const W = G.W, H = G.H;
+    for (const q of voaMercado) {
+      const f = clamp(q.t / 0.8, 0, 1), e = f * f * (3 - 2 * f), a = alvoDe(q.it);
+      const tx = W / 2 + (a.x - camX) * vs, ty = H / 2 + (a.y - camY) * vs;
+      const px = q.sx + (tx - q.sx) * e, py = q.sy + (ty - q.sy) * e - Math.sin(Math.PI * f) * 90 * u;
+      if (q.it.tipo === 'horta') emoji(c, q.it.ic, px, py, (22 + 8 * Math.sin(Math.PI * f)) * u);
+      else desenhaEspecie(c, q.it.id, px, py, (0.9 + 0.4 * Math.sin(Math.PI * f)) * u, Math.sin(q.t * 14) * 0.3);
+    }
+    for (const m of voaMoedas) {
+      if (m.t < 0) continue;
+      const f = clamp(m.t / 0.75, 0, 1), e = f * f * (3 - 2 * f);
+      const sx = W / 2 + (m.x - camX) * vs, sy = H / 2 + (m.y - camY) * vs;
+      const px = sx + (moedaHudPos.x - sx) * e, py = sy + (moedaHudPos.y - sy) * e - Math.sin(Math.PI * f) * 80 * u;
+      emoji(c, '🪙', px, py, (26 - 6 * e) * u);
+    }
+  }
+
   /* ---------- testes ---------- */
   S.debug = function () {
     if (!drone) return { ativo: false, fotos: album.length };
@@ -4347,7 +4995,13 @@
       cesto: horta ? Object.assign({}, horta.cesto) : {}, canteiro: canteiroPerto(), colhidas: horta ? horta.colhidas : 0,
       // 6.ª ronda: a pesca
       pesca: pesca ? { fase: pesca.fase, t: +pesca.t.toFixed(2), espera: pesca.espera ? +pesca.espera.toFixed(2) : 0, tipo: pesca.tipo, peixeReal: !!pesca.peixe, boia: { x: Math.round(pesca.bx), y: Math.round(pesca.by) } } : null,
-      balde: balde ? Object.assign({}, balde.n) : {}, pescados: balde ? balde.total : 0
+      balde: balde ? Object.assign({}, balde.n) : {}, pescados: balde ? balde.total : 0,
+      // 7.ª ronda: o mercado e a loja
+      moedas: moedas, moedasHud: moedasHud, moedasGanhas: ganhas,
+      mercado: { perto: pertoMercado(), pode: podeMercado(), acao: acaoMercado(), paraVender: contaParaVender(),
+        venda: venda ? { falta: venda.fila.length - venda.i, aVoar: voaMercado.length, ganho: venda.ganho, total: venda.total } : null,
+        moedasAVoar: voaMoedas.length, vasos: vasos, aquario: Object.assign({}, aqua), clientes: clientes.length, rosaDiz: rosaFala ? rosaFala.txt : null },
+      loja: { aberta: loja.on, sel: loja.sel, tem: Object.assign({}, loja.tem), usa: Object.assign({}, loja.usa), cor: loja.cor, balao: !!balaoP }
     };
   };
   S.api = {
@@ -4371,7 +5025,7 @@
     animais: function () { return animais.map(function (a) { return { tipo: a.tipo, x: Math.round(a.x), y: Math.round(a.y), estado: a.estado, escondido: a.escondido }; }); },
     lugares: { casa: { x: 565, y: 1475 }, pad: PAD, cascata: { x: 3760, y: 600 }, casaarvore: CASA_ARV, coruja: { x: 4130, y: 2720 }, toca: TOCA, lama: LAMA,
       veados: { x: 3150, y: 900 }, coelhos: { x: 3950, y: 1550 }, ponte: PONTE, lago: LAGO, futebol: { x: 1760, y: 1140 }, parque: { x: 2185, y: 1145 }, pasto: { x: 480, y: 900 },
-      arena: ARENA, cidade: CIDADE, horta: { x: HORTA.x + HORTA.w / 2, y: HORTA.y + HORTA.h / 2 } },
+      arena: ARENA, cidade: CIDADE, horta: { x: HORTA.x + HORTA.w / 2, y: HORTA.y + HORTA.h / 2 }, mercado: { x: ROSA.x, y: ROSA.y + 90 } },
     agua: function () { if (!drone) return null; if (drone.modo === 'agua') saiAgua(); else { drone.estado = 'voa'; drone.modo = 'ar'; S.api.voa(LAGO.x, LAGO.y); entraAgua(); } return drone.modo; },
     toca: function () { if (!drone) return null; if (drone.modo === 'toca') saiToca(); else { drone.estado = 'voa'; drone.modo = 'ar'; drone.alt = 0; S.api.voa(TOCA.x, TOCA.y); entraToca(); } return drone.modo; },
     cascata: function () { if (!drone) return null; drone.estado = 'voa'; drone.modo = 'ar'; drone.alt = 0; drone.cascCd = 0; S.api.voa(CASCATA.x, 500); comecaCai(); return drone.modo; },
@@ -4488,6 +5142,36 @@
     carregaPesca: function () { carregaPesca(); return Object.assign({}, balde.n); },
     limpaPesca: function () { balde = baldeVazio(); pesca = null; voaBalde = []; try { localStorage.removeItem(KP); } catch (e) { /* nada */ } return 0; },
     especies: ESPECIES.map(function (e) { return e.id; }),
+    // 7.ª ronda: o mercado e a loja
+    mercado: function () {   // o drone baixinho à frente da banca da Dona Rosa
+      if (!drone) return null;
+      if (noChao()) viraDrone(true);
+      if (drone.modo !== 'ar') drone.modo = 'ar';
+      drone.estado = 'voa'; drone.auto = false; drone.inicio = false;
+      S.api.voa(ROSA.x, ROSA.y + 90);
+      drone.alt = 0;
+      return { x: drone.x, y: drone.y, acao: acaoDisponivel(), moedas: moedas, paraVender: contaParaVender() };
+    },
+    vende: function (ja) {   // vende tudo à Dona Rosa (ja = true: acaba logo, sem esperar pela animação)
+      if (!drone) return null;
+      if (!podeMercado()) S.api.mercado();
+      const r = comecaVenda() || { itens: 0, moedas: 0 };
+      if (ja && venda) acabaVenda(false);
+      r.agora = moedas;
+      return r;
+    },
+    moedas: function (n) { if (n !== undefined) { moedas = Math.max(0, Math.floor(+n) || 0); moedasHud = moedas; voaMoedas = []; guardaMoedas(); } return moedas; },
+    compra: function (id) { return compraLoja(id); },   // 'bone', 'balao', 'cor', 'sementes', 'isco', 'luzes' (se já é nosso: liga/desliga ou muda a cor)
+    loja: function (on) { const quer = on === undefined ? !loja.on : !!on; if (quer) abreLoja(); else fechaLoja(); return loja.on; },
+    lojaBotoes: function () { const L = layoutLoja(); return { fechar: { x: L.fx, y: L.fy }, itens: LOJA.map(function (it, i) { const r = L.R[i]; return { id: it.id, x: Math.round(r.x + r.w / 2), y: Math.round(r.y + r.h / 2) }; }) }; },   // para usar com toque(x, y)
+    carregaMercado: function () { carregaMercado(); return { moedas: moedas, tem: Object.assign({}, loja.tem), usa: Object.assign({}, loja.usa), cor: loja.cor }; },
+    limpaMercado: function () {
+      moedas = 0; moedasHud = 0; ganhas = 0; vasos = 0; aqua = {}; voaMoedas = []; venda = null; voaMercado = [];
+      loja.tem = {}; loja.usa = {}; loja.cor = 0; balaoP = null;
+      try { localStorage.removeItem(KM); localStorage.removeItem(KL); } catch (e) { /* nada */ }
+      return 0;
+    },
+    precos: PRECO, lojaItens: LOJA.map(function (l) { return { id: l.id, nome: l.nome, preco: l.preco }; }), mercadoRect: MERCADO,
     dif: DIF
   };
 
