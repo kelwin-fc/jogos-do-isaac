@@ -1149,3 +1149,64 @@ body.scene-laika.lk-casa .ctl { display: none !important; }
   body.scene-laika #btnHorn { bottom: calc(110px + env(safe-area-inset-bottom)); }
 }
 #btnPlayLaika { background: linear-gradient(#4361ee, #10002b); }
+
+/* O MORCEGO NEGRO: ◀ ▶ volante à esquerda; acelerador, travão, ⚡ redes e 🚪 à direita.
+   A pé só ficam o ⚡ (corda) e a 🚪 — anda-se com o dedo no ecrã. */
+body.scene-morcegonegro #btnLeft,
+body.scene-morcegonegro #btnRight,
+body.scene-morcegonegro #btnGas,
+body.scene-morcegonegro #btnBrake,
+body.scene-morcegonegro #btnFire,
+body.scene-morcegonegro #btnDoor { display: block; }
+body.scene-morcegonegro #btnFire {
+  bottom: calc(188px + env(safe-area-inset-bottom));
+  background: rgba(157, 78, 221, 0.6);
+}
+body.scene-morcegonegro #btnDoor {
+  right: calc(112px + env(safe-area-inset-right));
+  bottom: calc(120px + env(safe-area-inset-bottom));
+  width: 72px;
+  height: 72px;
+  font-size: 34px;
+}
+body.scene-morcegonegro.mn-pe #btnLeft,
+body.scene-morcegonegro.mn-pe #btnRight,
+body.scene-morcegonegro.mn-pe #btnGas,
+body.scene-morcegonegro.mn-pe #btnBrake { display: none; }
+body.scene-morcegonegro.mn-pe #btnFire { bottom: calc(20px + env(safe-area-inset-bottom)); }
+body.scene-morcegonegro.mn-pe #btnDoor {
+  right: calc(122px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+}
+body.scene-morcegonegro.mn-festa .ctl,
+body.scene-morcegonegro.mn-festa .pedal { display: none !important; }
+@media (max-width: 420px) {
+  /* telemóvel ao alto: o ▶ não pode tocar no travão */
+  body.scene-morcegonegro #btnLeft,
+  body.scene-morcegonegro #btnRight { width: 80px; height: 80px; font-size: 38px; }
+  body.scene-morcegonegro #btnRight { left: calc(106px + env(safe-area-inset-left)); }
+}
+@media (max-height: 360px) {
+  /* telemóvel pequenino deitado: o ⚡ passa para o lado do acelerador, senão sai do ecrã */
+  body.scene-morcegonegro:not(.mn-pe) #btnFire {
+    right: calc(178px + env(safe-area-inset-right));
+    bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  body.scene-morcegonegro:not(.mn-pe) #btnDoor {
+    right: calc(112px + env(safe-area-inset-right));
+    bottom: calc(118px + env(safe-area-inset-bottom));
+  }
+}
+/* telemóvel deitado: a faixa vai para baixo, entre os botões, para não tapar o mapa */
+@media (max-height: 520px) {
+  body.scene-morcegonegro #banner {
+    top: auto;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    font-size: 20px;
+    padding: 6px 18px;
+    border-width: 3px;
+    max-width: calc(100vw - 480px);
+    min-width: 200px;
+  }
+}
+#btnPlayMorcegoNegro { background: linear-gradient(#5a189a, #10002b); }
