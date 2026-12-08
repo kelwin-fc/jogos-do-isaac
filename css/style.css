@@ -1209,5 +1209,34 @@ body.scene-morcegonegro.mn-festa .pedal { display: none !important; }
     min-width: 200px;
   }
 }
+/* O MORCEGO NEGRO no MAR: ◀ ▶ à esquerda; ⬆ ⬇ (subir, descer), 🦇 e 🚪 à direita */
+body.scene-morcegonegro.mn-mar #btnGas,
+body.scene-morcegonegro.mn-mar #btnBrake { display: none; }
+body.scene-morcegonegro.mn-mar #btnJump,
+body.scene-morcegonegro.mn-mar #btnDesliza { display: block; }
+body.scene-morcegonegro.mn-mar #btnDesliza {
+  left: auto;
+  right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  background: rgba(140, 220, 255, 0.5);
+}
+body.scene-morcegonegro.mn-mar #btnJump { left: auto; right: calc(18px + env(safe-area-inset-right)); bottom: calc(126px + env(safe-area-inset-bottom)); }
+body.scene-morcegonegro.mn-mar #btnFire { right: calc(122px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); }
+body.scene-morcegonegro.mn-mar #btnDoor { right: calc(132px + env(safe-area-inset-right)); bottom: calc(126px + env(safe-area-inset-bottom)); }
+@media (max-width: 420px) {
+  body.scene-morcegonegro.mn-mar #btnJump,
+  body.scene-morcegonegro.mn-mar #btnDesliza,
+  body.scene-morcegonegro.mn-mar #btnFire { width: 80px; height: 80px; font-size: 38px; }
+  body.scene-morcegonegro.mn-mar #btnJump { bottom: calc(110px + env(safe-area-inset-bottom)); }
+  body.scene-morcegonegro.mn-mar #btnFire { right: calc(106px + env(safe-area-inset-right)); }
+  body.scene-morcegonegro.mn-mar #btnDoor { right: calc(112px + env(safe-area-inset-right)); bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+/* dentro da boca do tubarão: só 🦇 e 🚪 */
+body.scene-morcegonegro.mn-boca #btnLeft,
+body.scene-morcegonegro.mn-boca #btnRight,
+body.scene-morcegonegro.mn-boca #btnJump,
+body.scene-morcegonegro.mn-boca #btnDesliza { display: none; }
+body.scene-morcegonegro.mn-boca #btnFire { right: calc(18px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); }
+body.scene-morcegonegro.mn-boca #btnDoor { left: calc(18px + env(safe-area-inset-left)); right: auto; bottom: calc(20px + env(safe-area-inset-bottom)); width: 92px; height: 92px; font-size: 44px; }
 #btnPlayMorcegoNegro { background: linear-gradient(#5a189a, #10002b); }
 #btnPlayNaveBranca { background: linear-gradient(#caf0f8, #0077b6); }

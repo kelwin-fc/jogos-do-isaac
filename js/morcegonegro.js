@@ -53,6 +53,7 @@
   const MUNDO = N * CEL;
   const GRUTA = { i: 1, j: 0 }, PRISAO = { i: 5, j: 4 };
   const PORTAO = { x: PRISAO.i * CEL, y: (PRISAO.j + 0.5) * CEL };
+  const RAMPA = { x0: 2620, x1: 2780 };   // na margem sul: por aqui o carro entra no mar
   const PARQUES = { '3,3': 1, '2,6': 1, '6,1': 1 };
 
   const VILOES = {
@@ -94,7 +95,7 @@
   function texto(t, x, y, cor) { textos.push({ t: t, x: x, y: y, age: 0, life: 1.2, cor: cor || '#ffd60a' }); }
   function fala(alvo, txt) { falas = falas.filter(function (f) { return f.alvo !== alvo; }); falas.push({ alvo: alvo, txt: txt, t: 0 }); }
   function classe(nome, on) { if (typeof document !== 'undefined' && document.body) document.body.classList.toggle(nome, !!on); }
-  function limpaClasses() { if (typeof document !== 'undefined' && document.body) document.body.classList.remove('mn-pe', 'mn-festa'); }
+  function limpaClasses() { if (typeof document !== 'undefined' && document.body) document.body.classList.remove('mn-pe', 'mn-festa', 'mn-mar', 'mn-boca'); }
   function btn(id) { return typeof document !== 'undefined' && document.getElementById ? document.getElementById(id) : null; }
   function circ(c, x, y, r, cor) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = cor; c.fill(); }
   function rr(c, x, y, w, h, r) {
@@ -170,7 +171,9 @@
     paredes.push({ x0: -3000, y0: -3000, x1: -L, y1: MUNDO + 3000 });
     paredes.push({ x0: MUNDO + L, y0: -3000, x1: MUNDO + 3000, y1: MUNDO + 3000 });
     paredes.push({ x0: -3000, y0: -3000, x1: MUNDO + 3000, y1: -L });
-    paredes.push({ x0: -3000, y0: MUNDO + L, x1: MUNDO + 3000, y1: MUNDO + 3000 });
+    paredes.push({ x0: -3000, y0: MUNDO + L, x1: RAMPA.x0, y1: MUNDO + 3000 });
+    paredes.push({ x0: RAMPA.x1, y0: MUNDO + L, x1: MUNDO + 3000, y1: MUNDO + 3000 });
+    paredes.push({ x0: RAMPA.x0, y0: MUNDO + L + 320, x1: RAMPA.x1, y1: MUNDO + 3000 });
   }
 
   function naRelva(x, y) {
@@ -330,8 +333,8 @@
      ===================================================================== */
   S.enter = function () {
     limpaClasses();
-    nId = 1; piloto = null;
-    stats = { tempo: 0, batidas: 0, redes: 0, acertos: 0, carrosPartidos: 0, algemados: 0, presos: 0, policia: 0, tartes: 0, desmontes: 0, estrelas: 0, rondas: 0 };
+    nId = 1; piloto = null; mar = null;
+    stats = { mar: 0, bocas: 0, espirros: 0, tempo: 0, batidas: 0, redes: 0, acertos: 0, carrosPartidos: 0, algemados: 0, presos: 0, policia: 0, tartes: 0, desmontes: 0, estrelas: 0, rondas: 0 };
     constroiCidade();
     tempo = 0; falaT = 0;
     const p0 = noPos(GRUTA.i, GRUTA.j + 1);
@@ -417,8 +420,10 @@
      ===================================================================== */
   function ctl() {
     const I = G.input;
-    const o = { volante: 0, gas: false, trava: false, fire: false, porta: false, ax: 0, ay: 0 };
-    if (piloto) return conduzPiloto(o);
+    const o = { volante: 0, gas: false, trava: false, fire: false, porta: false, ax: 0, ay: 0, sobe: false, desce: false };
+    if (piloto && !mar) return conduzPiloto(o);
+    o.sobe = !!(I.held.jump || I.held.up);
+    o.desce = !!(I.held.desliza || I.held.down);
     if (I.held.left) o.volante -= 1;
     if (I.held.right) o.volante += 1;
     o.gas = !!(I.held.gas || I.held.up);
@@ -436,6 +441,7 @@
     falaT = Math.max(0, falaT - dt);
     const I = G.input;
     const k = ctl();
+    if (mar) { atualizaMar(dt, k); return; }
 
     if (fase === 'jogo') {
       if (heroi.noCarro) atualizaCarro(dt, k);
@@ -538,6 +544,7 @@
 
     car.x += car.vx * dt; car.y += car.vy * dt;
     colisoesCarro();
+    if (car.y > MUNDO + MEIA + 60 && naRampa(car.x)) { entraMar(); return; }
 
     if (k.fire && car.cd <= 0) disparaRede();
     if (k.porta) saiDoCarro();
@@ -982,6 +989,7 @@
       heroi.anda += dt * 9 * s;
       const ox = heroi.x, oy = heroi.y;
       empurra(heroi, 15);
+      if (heroi.y > MUNDO + MEIA - 20 && naRampa(heroi.x)) { heroi.y = MUNDO + MEIA - 20; heroi.alvo = null; fala(heroi, 'Para o mar preciso do carro!'); }
       if (heroi.alvo && Math.hypot(heroi.x - ox, heroi.y - oy) > 1.5 * DIF.PE_V * dt * 0.9) { /* a deslizar na parede */ }
     }
     if (k.fire && heroi.cd <= 0) atiraCorda();
@@ -1091,6 +1099,7 @@
   S.draw = function (c, t) {
     const W = G.W, H = G.H;
     sa = seguro();
+    if (mar) { desenhaMar(c, t); return; }
     c.fillStyle = '#0b1d33'; c.fillRect(0, 0, W, H);
     const z = cam.z;
     c.save();
@@ -1190,6 +1199,7 @@
     // cais à beira-rio
     c.strokeStyle = '#8d99ae'; c.lineWidth = 8;
     c.strokeRect(-MEIA + 4, -MEIA + 4, MUNDO + 2 * MEIA - 8, MUNDO + 2 * MEIA - 8);
+    desenhaRampa(c, t);
     // traços das faixas
     c.strokeStyle = '#ffd166'; c.lineWidth = 4; c.setLineDash([34, 30]);
     for (let i = 0; i <= N; i++) {
@@ -1685,6 +1695,8 @@
       if (q.tipo === 'gruta') { c.fillStyle = '#5a189a'; c.fillRect(px(q.x0) + 1, py(q.y0) + 1, (q.x1 - q.x0) * k - 2, (q.y1 - q.y0) * k - 2); }
       if (q.tipo === 'prisao') { c.fillStyle = '#457b9d'; c.fillRect(px(q.x0) + 1, py(q.y0) + 1, (q.x1 - q.x0) * k - 2, (q.y1 - q.y0) * k - 2); }
     });
+    // a rampa do mar
+    c.fillStyle = '#4cc9f0'; c.beginPath(); c.moveTo(px((RAMPA.x0 + RAMPA.x1) / 2), py(MUNDO + MEIA) + 4); c.lineTo(px(RAMPA.x0) - 2, py(MUNDO) + 2); c.lineTo(px(RAMPA.x1) + 2, py(MUNDO) + 2); c.closePath(); c.fill();
     viloes.forEach(function (v) {
       if (!vivo(v) || v.estado === 'banco' || v.estado === 'segue') return;
       circ(c, px(v.x), py(v.y), 4 + (v.estado === 'carro' ? Math.sin(t * 6) * 1.2 : 0), v.estado === 'carro' ? '#ff4d4d' : '#80ed99');
@@ -1753,6 +1765,490 @@
     c.restore();
   }
 
+  function desenhaRampa(c, t) {
+    const x0 = RAMPA.x0, x1 = RAMPA.x1, y0 = MUNDO + MEIA - 8;
+    // a rampa de cimento a descer para a água
+    const g = c.createLinearGradient(0, y0, 0, y0 + 300);
+    g.addColorStop(0, '#6c757d'); g.addColorStop(1, 'rgba(72,202,228,0.2)');
+    c.fillStyle = g; c.fillRect(x0, y0, x1 - x0, 300);
+    c.fillStyle = '#ffd60a';
+    for (let k = 0; k < 3; k++) {
+      const y = y0 + 40 + k * 70 + (t * 40) % 70;
+      c.beginPath(); c.moveTo((x0 + x1) / 2 - 30, y); c.lineTo((x0 + x1) / 2 + 30, y); c.lineTo((x0 + x1) / 2, y + 30); c.closePath(); c.fill();
+    }
+    // a barbatana de um tubarão amigo a passear no rio
+    const fx = (x0 + x1) / 2 + Math.sin(t * 0.6) * 260, fy = y0 + 200;
+    c.fillStyle = '#6c8ea4'; c.beginPath(); c.moveTo(fx - 26, fy); c.lineTo(fx + 4, fy - 46); c.lineTo(fx + 22, fy); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 3; c.beginPath(); c.moveTo(fx - 40, fy + 4); c.lineTo(fx + 36, fy + 4); c.stroke();
+    // placa
+    c.fillStyle = '#023e8a'; rr(c, x1 + 10, y0 - 96, 150, 58, 10); c.fill();
+    c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.stroke();
+    G.gfx.label(c, 'MAR 🦈', x1 + 85, y0 - 66, 28, '#ffffff', 'center', 'none');
+  }
+
+  /* =====================================================================
+     O MAR (pedido do Isaac, 2026-12-08): "podemos ir para o fundo da água e ver os peixes,
+     tubarões, e até podemos entrar na boca dos tubarões e deitar os morcegos e depois saímos".
+     Na RAMPA da margem sul o Trovão Negro entra na água e vira SUBMARINO. Lá em baixo, visto de
+     lado: peixes, corais, algas e quatro tubarões AMIGOS que abrem a boca. Entrar na boca abre a
+     vista de dentro; os morcegos de lata fazem cócegas na campainha e na língua, e às seis
+     cócegas o tubarão dá um ATCHIM e cospe-nos cá para fora. A 🚪 sai da boca ou volta à cidade.
+     Ninguém é comido a sério e ninguém se magoa.
+     ===================================================================== */
+  const MAR_W = 4200, MAR_H = 1500;
+  let mar = null;
+  function fundoMar(x) { return MAR_H - 120 + Math.sin(x * 0.004) * 40 + Math.sin(x * 0.011 + 1) * 18; }
+  function naRampa(x) { return x > RAMPA.x0 + 20 && x < RAMPA.x1 - 20; }
+
+  function entraMar() {
+    mar = { t: 0, sub: { x: 260, y: 140, vx: 160, vy: 90, dir: 1, cd: 0, helice: 0 }, peixes: [], tubaroes: [], bolhas: [], morcegos: [],
+      parts: [], textos: [], falas: [], boca: null, cam: { x: 260, y: 300 }, algas: [], corais: [], pedras: [], falaT: 0 };
+    stats.mar++;
+    const CP = [['#ffbe0b', '#fb5607'], ['#ff006e', '#ffd6e0'], ['#3a86ff', '#ffbe0b'], ['#06d6a0', '#118ab2'], ['#f15bb5', '#fee440'], ['#ff9f1c', '#ffffff'], ['#8338ec', '#ffbe0b']];
+    for (let i = 0; i < 48; i++) {
+      const c2 = CP[i % CP.length], x = rnd(200, MAR_W - 200);
+      mar.peixes.push({ x: x, y: rnd(180, fundoMar(x) - 80), vx: rnd(55, 130) * (Math.random() < 0.5 ? -1 : 1), cor: c2[0], cor2: c2[1],
+        tam: rnd(0.7, 1.4), fase: Math.random() * TAU, riscas: Math.random() < 0.4, roda: 0, y0: 0 });
+    }
+    mar.peixes.forEach(function (p) { p.y0 = p.y; });
+    const CT = ['#6c8ea4', '#5b7c99', '#7d8fa0', '#4f6d7a'];
+    for (let i = 0; i < 4; i++) {
+      mar.tubaroes.push({ x: 900 + i * 850, y: 420 + (i % 2) * 380, y0: 420 + (i % 2) * 380, dir: i % 2 ? -1 : 1, v: rnd(60, 85), boca: 0, bocaT: rnd(0, 5),
+        amigo: false, coracao: 0, tam: i === 2 ? 1.25 : 1, cor: CT[i], fase: Math.random() * TAU, ri: 0 });
+    }
+    for (let i = 0; i < 70; i++) mar.algas.push({ x: rnd(0, MAR_W), h: rnd(70, 190), cor: Math.random() < 0.5 ? '#2d6a4f' : '#40916c', f: Math.random() * TAU });
+    for (let i = 0; i < 30; i++) mar.corais.push({ x: rnd(0, MAR_W), r: rnd(18, 40), cor: ['#ff6b6b', '#ff9f1c', '#f15bb5', '#c77dff', '#ffd166'][i % 5], ramos: 3 + Math.floor(Math.random() * 3) });
+    for (let i = 0; i < 16; i++) mar.pedras.push({ x: rnd(0, MAR_W), r: rnd(30, 70) });
+    sfx('splash');
+    classe('mn-mar', true); classe('mn-boca', false);
+    const bd = btn('btnDesliza'); if (bd) bd.textContent = '⬇';
+    if (G.audio && G.audio.engineSet) G.audio.engineSet(0);
+    diz('Splash! O Trovão Negro virou submarino! Vamos ver os peixes e os tubarões!', true);
+  }
+  function saiMar() {
+    mar = null;
+    classe('mn-mar', false); classe('mn-boca', false);
+    const bd = btn('btnDesliza'); if (bd) bd.textContent = '🦶';
+    if (!heroi.noCarro) { heroi.noCarro = true; }
+    car.x = (RAMPA.x0 + RAMPA.x1) / 2; car.y = MUNDO + MEIA - 70; car.a = -Math.PI / 2; car.vx = 0; car.vy = -140;
+    cam.x = car.x; cam.y = car.y;
+    sfx('splash');
+    diz('De volta à cidade!', true);
+  }
+
+  function atualizaMar(dt, k) {
+    mar.t += dt;
+    mar.falaT = Math.max(0, mar.falaT - dt);
+    mar.textos.forEach(function (tx) { tx.age += dt; tx.y -= 40 * dt; });
+    mar.textos = mar.textos.filter(function (tx) { return tx.age < tx.life; });
+    mar.falas.forEach(function (f) { f.t += dt; });
+    mar.falas = mar.falas.filter(function (f) { return f.t < 2; });
+    mar.parts.forEach(function (p) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-2 * dt); p.vy *= Math.exp(-2 * dt); });
+    mar.parts = mar.parts.filter(function (p) { return p.t < p.life; });
+    mar.bolhas.forEach(function (b) { b.t += dt; b.y -= b.v * dt; b.x += Math.sin(b.t * 4 + b.f) * 12 * dt; });
+    mar.bolhas = mar.bolhas.filter(function (b) { return b.y > 0 && b.t < 6; });
+    if (Math.random() < dt * 3) { const x = rnd(0, MAR_W); mar.bolhas.push({ x: x, y: fundoMar(x) - 10, r: rnd(3, 8), v: rnd(40, 90), t: 0, f: Math.random() * TAU }); }
+    mar.tubaroes.forEach(function (sh) { atualizaTubarao(sh, dt); });
+    if (mar.boca) { atualizaBoca(dt, k); return; }
+
+    const s = mar.sub;
+    s.cd = Math.max(0, s.cd - dt);
+    let ax = k.volante, ay = (k.desce ? 1 : 0) - (k.sobe ? 1 : 0);
+    if (!ax && !ay) { ax = k.ax; ay = k.ay; }
+    s.vx += ax * 720 * dt; s.vy += ay * 720 * dt;
+    s.vx *= Math.exp(-1.5 * dt); s.vy *= Math.exp(-1.5 * dt);
+    const v = Math.hypot(s.vx, s.vy);
+    if (v > 430) { s.vx *= 430 / v; s.vy *= 430 / v; }
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    if (s.x < 70) { s.x = 70; s.vx = Math.abs(s.vx) * 0.3; }
+    if (s.x > MAR_W - 70) { s.x = MAR_W - 70; s.vx = -Math.abs(s.vx) * 0.3; }
+    if (s.y < 60) { s.y = 60; s.vy = Math.abs(s.vy) * 0.3; }
+    const chao = fundoMar(s.x) - 46;
+    if (s.y > chao) { s.y = chao; s.vy = -Math.abs(s.vy) * 0.4; if (Math.random() < 0.3) bolhasEm(s.x, s.y + 30, 3); }
+    if (Math.abs(s.vx) > 30) s.dir = s.vx > 0 ? 1 : -1;
+    s.helice += dt * (6 + v / 20);
+    if (Math.random() < dt * (4 + v / 60)) mar.bolhas.push({ x: s.x - s.dir * 74, y: s.y + rnd(-8, 8), r: rnd(2, 6), v: rnd(50, 110), t: 0, f: Math.random() * TAU });
+
+    if (k.fire && s.cd <= 0) {
+      s.cd = 0.35; sfx('guincho');
+      mar.morcegos.push({ x: s.x + s.dir * 80, y: s.y, vx: s.dir * 560 + s.vx * 0.5, vy: s.vy * 0.3, t: 0 });
+    }
+    mar.morcegos.forEach(function (m) {
+      m.t += dt;
+      // vai ter com o peixe mais perto à frente (para lhe dar um olá)
+      let alvo = null, md = 380;
+      mar.peixes.forEach(function (p) { if (p.roda > 0) return; const d = dist(m.x, m.y, p.x, p.y); if (d < md && (p.x - m.x) * Math.sign(m.vx || 1) > -40) { md = d; alvo = p; } });
+      if (alvo) { m.vx += (alvo.x - m.x) * 3 * dt; m.vy += (alvo.y - m.y) * 3 * dt; }
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      if (Math.random() < dt * 10) mar.bolhas.push({ x: m.x, y: m.y, r: 2.5, v: 60, t: 0, f: 0 });
+      mar.peixes.forEach(function (p) {
+        if (m.morto || p.roda > 0) return;
+        if (dist(m.x, m.y, p.x, p.y) < 30 * p.tam + 10) {
+          m.morto = true; p.roda = 1.2; sfx('pop'); estrelas(1);
+          mar.textos.push({ t: '♥', x: p.x, y: p.y - 20, age: 0, life: 1, cor: '#ff4d6d' });
+        }
+      });
+      if (m.t > 1.6 || m.y < 20 || m.y > fundoMar(m.x)) m.morto = true;
+    });
+    mar.morcegos = mar.morcegos.filter(function (m) { return !m.morto; });
+
+    mar.peixes.forEach(function (p) {
+      p.fase += dt * 8;
+      p.roda = Math.max(0, p.roda - dt);
+      const d = dist(p.x, p.y, s.x, s.y);
+      let fx = p.vx;
+      if (d < 150 && p.roda <= 0) { p.vx = Math.abs(p.vx) * Math.sign(p.x - s.x || 1); fx = p.vx * 2.2; p.y0 += Math.sign(p.y - s.y || 1) * 90 * dt; }
+      p.x += fx * dt;
+      p.y0 = clamp(p.y0, 120, fundoMar(p.x) - 60);
+      p.y = p.y0 + Math.sin(p.fase * 0.3) * 12;
+      if (p.x < 40 || p.x > MAR_W - 40) { p.vx = -p.vx; p.x = clamp(p.x, 40, MAR_W - 40); }
+    });
+
+    // entrar na boca de um tubarão
+    mar.tubaroes.forEach(function (sh) {
+      if (mar.boca) return;
+      const b = bocaPos(sh);
+      if (sh.boca > 0.55 && dist(s.x + s.dir * 40, s.y, b.x, b.y) < 95 * sh.tam) entraBoca(sh);
+    });
+
+    // câmara
+    const z = camZMar();
+    const hw = G.W / 2 / z, hh = G.H / 2 / z;
+    const lx = s.x + s.vx * 0.35, ly = s.y + s.vy * 0.25;
+    mar.cam.x += (lx - mar.cam.x) * Math.min(1, dt * 4); mar.cam.y += (ly - mar.cam.y) * Math.min(1, dt * 4);
+    mar.cam.x = clamp(mar.cam.x, Math.min(hw, MAR_W / 2), Math.max(MAR_W - hw, MAR_W / 2));
+    mar.cam.y = clamp(mar.cam.y, -hh * 0.25, Math.max(MAR_H - hh + 60, -hh * 0.25));
+
+    if (k.porta) saiMar();
+  }
+  function camZMar() { return clamp(Math.min(G.W, G.H) / 640, 0.5, 1.05); }
+  function bolhasEm(x, y, n) { for (let i = 0; i < n; i++) mar.bolhas.push({ x: x + rnd(-10, 10), y: y, r: rnd(2, 6), v: rnd(60, 120), t: 0, f: Math.random() * TAU }); }
+  function bocaPos(sh) { return { x: sh.x + sh.dir * 178 * sh.tam, y: sh.y + 22 * sh.tam }; }
+  function falaMar(alvo, txt) { mar.falas = mar.falas.filter(function (f) { return f.alvo !== alvo; }); mar.falas.push({ alvo: alvo, txt: txt, t: 0 }); }
+
+  function atualizaTubarao(sh, dt) {
+    sh.fase += dt;
+    sh.coracao = Math.max(0, sh.coracao - dt);
+    sh.ri = Math.max(0, sh.ri - dt);
+    if (mar.boca && mar.boca.sh === sh) { sh.boca += (1 - sh.boca) * Math.min(1, dt * 6); return; }
+    sh.x += sh.dir * sh.v * dt;
+    if (sh.x < 260 && sh.dir < 0) sh.dir = 1;
+    if (sh.x > MAR_W - 260 && sh.dir > 0) sh.dir = -1;
+    sh.y = sh.y0 + Math.sin(sh.fase * 0.5) * 40;
+    sh.bocaT += dt;
+    // abre a boca de vez em quando, e muito quando o submarino está à frente dele
+    const s = mar.sub, b = bocaPos(sh);
+    const frente = (s.x - sh.x) * sh.dir > 0 && dist(s.x, s.y, b.x, b.y) < 420;
+    const quer = frente || (sh.bocaT % 7) > 4.6 ? 1 : 0;
+    sh.boca += (quer - sh.boca) * Math.min(1, dt * 4);
+    if (frente && mar.falaT <= 0 && !mar.boca) {
+      mar.falaT = 4;
+      falaMar(sh, sh.amigo ? 'Olá outra vez! Entra!' : 'Aaaah! Queres entrar?');
+      diz(sh.amigo ? 'O tubarão amigo abriu a boca!' : 'O tubarão abriu a boca! Entra lá dentro!');
+    }
+  }
+
+  /* ---------- dentro da boca do tubarão ---------- */
+  function entraBoca(sh) {
+    mar.boca = { sh: sh, t: 0, morcegos: [], cocegas: 0, uvula: 0, espirro: 0, ri: 0 };
+    mar.sub.vx = 0; mar.sub.vy = 0;
+    stats.bocas++;
+    sfx('gulp');
+    classe('mn-boca', true);
+    diz('Estamos dentro da boca do tubarão! Atira os morcegos para lhe fazer cócegas!', true);
+  }
+  const BOCA_W = 1000, BOCA_H = 600, UVULA = { x: 500, y: 190 };
+  function atualizaBoca(dt, k) {
+    const b = mar.boca;
+    b.t += dt;
+    b.ri = Math.max(0, b.ri - dt);
+    b.uvula += dt * (2 + b.ri * 8);
+    if (b.espirro > 0) {
+      b.espirro -= dt;
+      if (b.espirro <= 0) saiBoca(true);
+      return;
+    }
+    if (k.fire && (!b.cd || b.cd <= 0)) {
+      b.cd = 0.3;
+      sfx('guincho');
+      b.morcegos.push({ x: 500, y: 410, vx: rnd(-380, 380), vy: rnd(-520, -360), t: 0, cd: 0 });
+    }
+    b.cd = Math.max(0, (b.cd || 0) - dt);
+    b.morcegos.forEach(function (m) {
+      m.t += dt; m.cd = Math.max(0, m.cd - dt);
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      if (m.x < 110 || m.x > BOCA_W - 110) { m.vx = -m.vx; m.x = clamp(m.x, 110, BOCA_W - 110); }
+      if (m.y < 110 || m.y > 470) { m.vy = -m.vy; m.y = clamp(m.y, 110, 470); }
+      // cócegas na campainha (a "uvula" lá ao fundo) ou na língua
+      const ux = UVULA.x + Math.sin(b.uvula) * 22, uy = UVULA.y + 40;
+      const naUvula = dist(m.x, m.y, ux, uy) < 60;
+      const naLingua = m.y > 440 && Math.abs(m.x - 500) < 300;
+      if ((naUvula || naLingua) && m.cd <= 0) {
+        m.cd = 0.8; b.cocegas++; b.ri = 1; b.sh.ri = 1;
+        sfx('giggle');
+        mar.textos.push({ t: naUvula ? 'Ih ih ih!' : 'Ah ah!', x: m.x, y: m.y - 30, age: 0, life: 1, cor: '#ffffff', ecra: true });
+        if (b.cocegas >= 6) {
+          b.espirro = 1.0; sfx('atchim'); abana(0.5);
+          mar.textos.push({ t: 'ATCHIM!', x: 500, y: 280, age: 0, life: 1.2, cor: '#ffd60a', ecra: true });
+        }
+      }
+    });
+    b.morcegos = b.morcegos.filter(function (m) { return m.t < 4; });
+    if (k.porta) saiBoca(false);
+  }
+  function saiBoca(espirro) {
+    const b = mar.boca, sh = b.sh;
+    mar.boca = null;
+    classe('mn-boca', false);
+    const p = bocaPos(sh);
+    const s = mar.sub;
+    s.x = clamp(p.x + sh.dir * 90, 70, MAR_W - 70); s.y = clamp(p.y, 70, fundoMar(p.x) - 50);
+    s.vx = sh.dir * (espirro ? 650 : 260); s.vy = 0; s.dir = sh.dir;
+    sh.bocaT = 0; sh.boca = 0.4; sh.coracao = 4;
+    bolhasEm(s.x, s.y, espirro ? 26 : 10);
+    if (!sh.amigo) { sh.amigo = true; estrelas(espirro ? 5 : 2); }
+    else estrelas(1);
+    if (espirro) stats.espirros++;
+    sfx(espirro ? 'whee' : 'pop');
+    falaMar(sh, espirro ? 'Que cócegas! Somos amigos!' : 'Adeus! Volta sempre!');
+    diz(espirro ? 'Atchim! O tubarão espirrou-nos cá para fora! Agora é nosso amigo!' : 'Saímos da boca do tubarão!', true);
+  }
+
+  /* ---------- desenhar o mar ---------- */
+  function desenhaMar(c, t) {
+    const W = G.W, H = G.H;
+    if (mar.boca) { desenhaBoca(c, t, W, H); hudMar(c, t); return; }
+    const z = camZMar(), cx = mar.cam.x, cy = mar.cam.y;
+    const vx0 = cx - W / 2 / z - 40, vx1 = cx + W / 2 / z + 40, vy0 = cy - H / 2 / z - 40, vy1 = cy + H / 2 / z + 40;
+    c.save();
+    c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-cx, -cy);
+    // céu à noite por cima da água
+    if (vy0 < 0) {
+      c.fillStyle = '#0b1d33'; c.fillRect(vx0, vy0, vx1 - vx0, -vy0);
+      circ(c, 3200, -260, 60, '#f1faee'); circ(c, 3222, -272, 52, '#0b1d33');
+      c.fillStyle = '#1b263b'; c.fillRect(-200, -140, 360, 140);   // o cais da cidade
+      c.fillStyle = '#8d99ae'; c.fillRect(-200, -12, 360, 12);
+    }
+    const g = c.createLinearGradient(0, 0, 0, MAR_H);
+    g.addColorStop(0, '#48cae4'); g.addColorStop(0.35, '#0096c7'); g.addColorStop(0.7, '#023e8a'); g.addColorStop(1, '#03045e');
+    c.fillStyle = g; c.fillRect(vx0, Math.max(0, vy0), vx1 - vx0, vy1 - Math.max(0, vy0));
+    // raios de luz
+    c.save(); c.globalAlpha = 0.08; c.fillStyle = '#ffffff';
+    for (let i = Math.floor(vx0 / 400); i <= vx1 / 400; i++) {
+      const x = i * 400 + Math.sin(t * 0.4 + i) * 40;
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 80, 0); c.lineTo(x + 260, 900); c.lineTo(x + 120, 900); c.closePath(); c.fill();
+    }
+    c.restore();
+    // superfície com ondas
+    c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 5; c.beginPath();
+    for (let x = vx0; x <= vx1; x += 30) { const y = Math.sin(x * 0.02 + t * 2) * 5; if (x === vx0) c.moveTo(x, y); else c.lineTo(x, y); }
+    c.stroke();
+    // fundo de areia
+    c.fillStyle = '#d4b483'; c.beginPath(); c.moveTo(vx0, MAR_H + 400);
+    for (let x = vx0; x <= vx1 + 30; x += 30) c.lineTo(x, fundoMar(x));
+    c.lineTo(vx1 + 30, MAR_H + 400); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(0,0,0,0.12)';
+    for (let x = Math.floor(vx0 / 90) * 90; x < vx1; x += 90) circ(c, x + 20, fundoMar(x) + 40, 6, 'rgba(120,90,50,0.35)');
+    mar.pedras.forEach(function (p) { if (p.x > vx0 - 80 && p.x < vx1 + 80) { circ(c, p.x, fundoMar(p.x) + 10, p.r, '#6c757d'); circ(c, p.x - p.r * 0.3, fundoMar(p.x) - p.r * 0.3, p.r * 0.35, '#8d99ae'); } });
+    mar.algas.forEach(function (a) {
+      if (a.x < vx0 - 40 || a.x > vx1 + 40) return;
+      const y0 = fundoMar(a.x);
+      c.strokeStyle = a.cor; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.moveTo(a.x, y0);
+      for (let k = 1; k <= 6; k++) c.lineTo(a.x + Math.sin(t * 1.5 + a.f + k * 0.6) * k * 4, y0 - a.h * k / 6);
+      c.stroke();
+    });
+    mar.corais.forEach(function (co) {
+      if (co.x < vx0 - 60 || co.x > vx1 + 60) return;
+      const y0 = fundoMar(co.x);
+      c.strokeStyle = co.cor; c.lineWidth = 9; c.lineCap = 'round';
+      for (let k = 0; k < co.ramos; k++) {
+        const a = -Math.PI / 2 + (k - (co.ramos - 1) / 2) * 0.45;
+        c.beginPath(); c.moveTo(co.x, y0); c.lineTo(co.x + Math.cos(a) * co.r * 1.4, y0 + Math.sin(a) * co.r * 1.4); c.stroke();
+        circ(c, co.x + Math.cos(a) * co.r * 1.4, y0 + Math.sin(a) * co.r * 1.4, 7, co.cor);
+      }
+    });
+    mar.peixes.forEach(function (p) { if (p.x > vx0 - 60 && p.x < vx1 + 60 && p.y > vy0 - 60 && p.y < vy1 + 60) peixe(c, p, t); });
+    mar.tubaroes.forEach(function (sh) { if (sh.x > vx0 - 300 && sh.x < vx1 + 300) tubarao(c, sh, t); });
+    mar.morcegos.forEach(function (m) { morcegoLata(c, m.x, m.y, Math.atan2(m.vy, m.vx), m.t * 30, 1.9); });
+    submarino(c, mar.sub, t);
+    mar.bolhas.forEach(function (b) {
+      if (b.x < vx0 || b.x > vx1 || b.y < vy0 || b.y > vy1) return;
+      c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 1.5; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke();
+    });
+    mar.textos.forEach(function (tx) { if (tx.ecra) return; c.save(); c.globalAlpha = 1 - tx.age / tx.life; G.gfx.label(c, tx.t, tx.x, tx.y, 34, tx.cor, 'center', '#1b1b2f'); c.restore(); });
+    mar.falas.forEach(function (f) {
+      const a = f.alvo; const x = a.x + (a.dir || 1) * 60, y = a.y - 110 * (a.tam || 1);
+      c.save(); c.globalAlpha = f.t > 1.7 ? (2 - f.t) / 0.3 : 1; balao(c, x, y, f.txt); c.restore();
+    });
+    c.restore();
+    // quanto mais fundo, mais escuro à volta (a luz do submarino ajuda)
+    const fundura = clamp(mar.sub.y / MAR_H, 0, 1);
+    const sx = W / 2 + (mar.sub.x - cx) * z, sy = H / 2 + (mar.sub.y - cy) * z;
+    const gg = c.createRadialGradient(sx, sy, Math.min(W, H) * 0.25, sx, sy, Math.max(W, H) * 0.75);
+    gg.addColorStop(0, 'rgba(0,10,40,0)'); gg.addColorStop(1, 'rgba(0,10,40,' + (0.15 + fundura * 0.5) + ')');
+    c.fillStyle = gg; c.fillRect(0, 0, W, H);
+    hudMar(c, t);
+  }
+
+  function peixe(c, p, t) {
+    c.save(); c.translate(p.x, p.y);
+    const dir = p.vx >= 0 ? 1 : -1;
+    c.scale(dir * p.tam, p.tam);
+    if (p.roda > 0) c.rotate((1.2 - p.roda) * TAU);
+    const ab = Math.sin(p.fase) * 6;
+    c.fillStyle = p.cor2;
+    c.beginPath(); c.moveTo(-16, 0); c.lineTo(-32, -12 + ab); c.lineTo(-32, 12 + ab); c.closePath(); c.fill();
+    c.fillStyle = p.cor; c.beginPath(); c.ellipse(0, 0, 22, 13, 0, 0, TAU); c.fill();
+    if (p.riscas) { c.fillStyle = p.cor2; c.fillRect(-8, -12, 5, 24); c.fillRect(4, -11, 5, 22); }
+    c.fillStyle = p.cor2; c.beginPath(); c.moveTo(-4, -11); c.lineTo(6, -20); c.lineTo(10, -10); c.closePath(); c.fill();
+    circ(c, 11, -3, 4.5, '#ffffff'); circ(c, 12, -3, 2.3, '#1b1b2f');
+    c.strokeStyle = '#1b1b2f'; c.lineWidth = 1.5; c.beginPath(); c.arc(15, 4, 3, 0.2, Math.PI * 0.8); c.stroke();
+    c.restore();
+  }
+
+  function tubarao(c, sh, t) {
+    const T = sh.tam, d = sh.dir, b = sh.boca;
+    c.save(); c.translate(sh.x, sh.y); c.scale(d * T, T);
+    const cauda = Math.sin(t * 3 + sh.fase) * 0.25;
+    // cauda
+    c.fillStyle = sh.cor;
+    c.save(); c.translate(-180, 0); c.rotate(cauda);
+    c.beginPath(); c.moveTo(10, 0); c.lineTo(-70, -70); c.lineTo(-45, 0); c.lineTo(-70, 60); c.closePath(); c.fill();
+    c.restore();
+    // barbatana de cima
+    c.beginPath(); c.moveTo(-40, -52); c.lineTo(10, -125); c.lineTo(50, -48); c.closePath(); c.fill();
+    // corpo
+    c.beginPath();
+    c.moveTo(-190, 0);
+    c.quadraticCurveTo(-120, -62, 40, -60);
+    c.quadraticCurveTo(170, -55, 200, 0);
+    c.quadraticCurveTo(170, 58, 40, 60);
+    c.quadraticCurveTo(-120, 58, -190, 0);
+    c.closePath(); c.fill();
+    // barriga clara
+    c.fillStyle = '#e9ecef';
+    c.beginPath(); c.moveTo(-150, 18); c.quadraticCurveTo(0, 62, 170, 26); c.quadraticCurveTo(40, 40, -150, 18); c.fill();
+    // barbatana do lado
+    c.fillStyle = sh.cor; c.beginPath(); c.moveTo(20, 30); c.lineTo(-30, 95 + Math.sin(t * 3) * 6); c.lineTo(60, 40); c.closePath(); c.fill();
+    // guelras
+    c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 3;
+    for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(70 + k * 12, -20); c.quadraticCurveTo(64 + k * 12, 0, 70 + k * 12, 20); c.stroke(); }
+    // a boca (abre para baixo): rosa por dentro, dentes redondinhos
+    if (b > 0.05) {
+      const hx = 108, hy = 20, ang = b * 0.75;
+      c.fillStyle = '#ff8fab';
+      c.beginPath(); c.moveTo(hx, hy); c.lineTo(205, 6); c.lineTo(hx + Math.cos(ang) * 95, hy + Math.sin(ang) * 95); c.closePath(); c.fill();
+      circ(c, hx + 22, hy + 12 * b, 16 * b, '#c9184a');
+      c.fillStyle = '#ffffff';
+      for (let k = 0; k < 4; k++) { const x = 130 + k * 17; c.beginPath(); c.moveTo(x, 8 - k * 0.5); c.lineTo(x + 8, 8); c.lineTo(x + 4, 18); c.closePath(); c.fill(); }
+      for (let k = 0; k < 3; k++) {
+        const r = 40 + k * 18, x = hx + Math.cos(ang) * r, y = hy + Math.sin(ang) * r;
+        c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x + 4, y); c.lineTo(x + Math.sin(ang) * 9, y - 9); c.closePath(); c.fill();
+      }
+    } else {
+      // sorriso
+      c.strokeStyle = '#1b1b2f'; c.lineWidth = 3; c.beginPath(); c.moveTo(120, 22); c.quadraticCurveTo(160, 36, 190, 14); c.stroke();
+    }
+    // olho amigo
+    circ(c, 140, -18, 13, '#ffffff'); circ(c, 144, -18, 7, '#1b1b2f'); circ(c, 147, -21, 2.5, '#ffffff');
+    if (sh.ri > 0) { c.strokeStyle = '#1b1b2f'; c.lineWidth = 3; c.beginPath(); c.arc(140, -16, 11, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+    c.restore();
+    if (sh.amigo) G.gfx.heart(c, sh.x - d * 20 * T, sh.y - 150 * T + Math.sin(t * 3) * 6, 30, '#ff4d6d');
+    if (sh.coracao > 0) for (let k = 0; k < 3; k++) G.gfx.heart(c, sh.x + (k - 1) * 40, sh.y - 190 * T - ((t * 60 + k * 25) % 70), 18, '#ff8fab');
+  }
+
+  function submarino(c, s, t) {
+    c.save(); c.translate(s.x, s.y); c.scale(s.dir, 1);
+    // luz da frente
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const g = c.createRadialGradient(70, 0, 8, 70, 0, 340);
+    g.addColorStop(0, 'rgba(255,250,210,0.35)'); g.addColorStop(1, 'rgba(255,250,210,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(66, -8); c.lineTo(400, -110); c.lineTo(400, 110); c.lineTo(66, 8); c.closePath(); c.fill();
+    c.restore();
+    // hélice
+    const h = Math.abs(Math.sin(s.helice)) * 22 + 4;
+    c.fillStyle = '#adb5bd'; c.fillRect(-80, -3, 14, 6);
+    c.beginPath(); c.ellipse(-84, 0, 5, h, 0, 0, TAU); c.fill();
+    // barbatanas de morcego
+    c.fillStyle = '#3c096c';
+    c.beginPath(); c.moveTo(-40, -24); c.lineTo(-78, -50); c.lineTo(-66, -20); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-40, 22); c.lineTo(-78, 46); c.lineTo(-66, 18); c.closePath(); c.fill();
+    // cúpula de vidro com o herói
+    c.fillStyle = 'rgba(76,201,240,0.45)'; c.beginPath(); c.ellipse(8, -26, 30, 24, 0, Math.PI, 0); c.fill();
+    c.fillStyle = '#22223b'; circ(c, 10, -32, 11, '#22223b');
+    c.beginPath(); c.moveTo(2, -40); c.lineTo(-1, -54); c.lineTo(8, -42); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(14, -42); c.lineTo(20, -54); c.lineTo(20, -40); c.closePath(); c.fill();
+    circ(c, 16, -30, 4, '#ffd60a');
+    c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 2; c.beginPath(); c.ellipse(8, -26, 30, 24, 0, Math.PI, 0); c.stroke();
+    // corpo
+    c.fillStyle = '#23232e'; rr(c, -70, -26, 140, 52, 24); c.fill();
+    c.strokeStyle = '#9d4edd'; c.lineWidth = 3; c.stroke();
+    c.fillStyle = '#5a189a'; c.fillRect(-60, -4, 120, 8);
+    emblema(c, -18, 8, 13);
+    // janelinhas e farol
+    circ(c, 30, 8, 7, '#4cc9f0'); circ(c, 48, 8, 7, '#4cc9f0');
+    circ(c, 68, 0, 6, '#fff3b0');
+    // pinos de Lego por cima
+    for (let k = 0; k < 3; k++) circ(c, -50 + k * 16, -27, 5, '#2f2f3d');
+    c.restore();
+  }
+
+  function desenhaBoca(c, t, W, H) {
+    const b = mar.boca;
+    const k = Math.min(W / BOCA_W, H / BOCA_H), ox = (W - BOCA_W * k) / 2, oy = (H - BOCA_H * k) / 2;
+    const g = c.createRadialGradient(W / 2, H * 0.45, 40, W / 2, H / 2, Math.max(W, H) * 0.7);
+    g.addColorStop(0, '#ff8fab'); g.addColorStop(1, '#a4133c');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.save(); c.translate(ox, oy); c.scale(k, k);
+    if (b.espirro > 0) c.translate(Math.sin(t * 60) * 10, Math.cos(t * 50) * 8);
+    // a garganta lá ao fundo
+    c.fillStyle = '#590d22'; c.beginPath(); c.ellipse(500, 270, 150 + b.ri * 20, 110 + b.ri * 16, 0, 0, TAU); c.fill();
+    c.fillStyle = '#3a0516'; c.beginPath(); c.ellipse(500, 280, 90, 64, 0, 0, TAU); c.fill();
+    // a campainha que abana
+    const ux = UVULA.x + Math.sin(b.uvula) * 22;
+    c.strokeStyle = '#ff4d6d'; c.lineWidth = 22; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(500, 110); c.quadraticCurveTo(500, 150, ux, UVULA.y + 20); c.stroke();
+    circ(c, ux, UVULA.y + 40, 28, '#ff4d6d'); circ(c, ux - 8, UVULA.y + 32, 8, 'rgba(255,255,255,0.35)');
+    // língua
+    c.fillStyle = '#ff758f'; c.beginPath(); c.ellipse(500, 560, 380, 150, 0, Math.PI, 0); c.fill();
+    c.strokeStyle = '#e05780'; c.lineWidth = 6; c.beginPath(); c.moveTo(500, 440); c.lineTo(500, 560); c.stroke();
+    // dentes redondinhos em cima e em baixo (não picam!)
+    c.fillStyle = '#ffffff';
+    for (let x = -20; x < BOCA_W + 40; x += 70) {
+      c.beginPath(); c.moveTo(x, -10); c.lineTo(x + 60, -10); c.quadraticCurveTo(x + 32, 120, x + 30, 92); c.quadraticCurveTo(x + 28, 120, x, -10); c.fill();
+      c.beginPath(); c.moveTo(x + 35, BOCA_H + 10); c.lineTo(x + 95, BOCA_H + 10); c.quadraticCurveTo(x + 66, BOCA_H - 110, x + 65, BOCA_H - 84); c.quadraticCurveTo(x + 62, BOCA_H - 110, x + 35, BOCA_H + 10); c.fill();
+    }
+    // o submarino em cima da língua
+    c.save(); c.translate(500, 430); c.scale(1.3, 1.3); submarino(c, { x: 0, y: 0, dir: 1, helice: t * 6 }, t); c.restore();
+    b.morcegos.forEach(function (m) { morcegoLata(c, m.x, m.y, Math.atan2(m.vy, m.vx), m.t * 30, 2.4); });
+    // as cócegas que faltam para o ATCHIM
+    for (let i = 0; i < 6; i++) {
+      c.beginPath(); c.arc(500 + (i - 2.5) * 46, 40 + 110, 15, 0, TAU);
+      c.fillStyle = i < b.cocegas ? '#ffd60a' : 'rgba(255,255,255,0.3)'; c.fill();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.stroke();
+    }
+    mar.textos.forEach(function (tx) { if (!tx.ecra) return; c.save(); c.globalAlpha = 1 - tx.age / tx.life; G.gfx.label(c, tx.t, tx.x, tx.y, tx.t === 'ATCHIM!' ? 90 : 40, tx.cor, 'center', '#590d22'); c.restore(); });
+    c.restore();
+  }
+
+  function hudMar(c, t) {
+    const x0 = sa.l + 14, y0 = sa.t + 14;
+    G.gfx.star(c, x0 + 14, y0 + 16, 14, '#ffd60a', 0);
+    G.gfx.label(c, '' + (G.state ? G.state.stars : 0), x0 + 34, y0 + 17, 22, '#ffffff', 'left', '#1b263b');
+    // os tubarões amigos
+    mar.tubaroes.forEach(function (sh, i) {
+      const x = x0 + 22 + i * 54, y = y0 + 58;
+      circ(c, x - 2, y, 25, sh.amigo ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.35)');
+      c.save(); c.globalAlpha = sh.amigo ? 1 : 0.55;
+      c.fillStyle = sh.cor; c.beginPath(); c.ellipse(x, y, 20, 10, 0, 0, TAU); c.fill();
+      c.beginPath(); c.moveTo(x - 4, y - 8); c.lineTo(x + 2, y - 20); c.lineTo(x + 8, y - 8); c.fill();
+      c.beginPath(); c.moveTo(x - 18, y); c.lineTo(x - 28, y - 9); c.lineTo(x - 28, y + 9); c.fill();
+      circ(c, x + 11, y - 2, 2.5, '#fff');
+      c.restore();
+      if (sh.amigo) G.gfx.heart(c, x, y - 26, 12, '#ff4d6d');
+    });
+  }
+
   /* =====================================================================
      PARA TESTAR
      ===================================================================== */
@@ -1760,6 +2256,8 @@
     if (!car) return {};
     return {
       fase: fase, ronda: ronda + 1, noCarro: heroi.noCarro,
+      mar: mar ? { sub: { x: Math.round(mar.sub.x), y: Math.round(mar.sub.y) }, boca: mar.boca ? { cocegas: mar.boca.cocegas, morcegos: mar.boca.morcegos.length } : null,
+        amigos: mar.tubaroes.filter(function (s) { return s.amigo; }).length, peixes: mar.peixes.length, morcegos: mar.morcegos.length } : null,
       carro: { x: Math.round(car.x), y: Math.round(car.y), a: +car.a.toFixed(2), vel: Math.round(Math.hypot(car.vx, car.vy)), banco: car.banco.length, creme: +car.creme.toFixed(1) },
       heroi: { x: Math.round(heroi.x), y: Math.round(heroi.y), desmonta: +heroi.desmonta.toFixed(1), seguidores: heroi.seguidores.length },
       viloes: viloes.map(function (v) { return { id: v.id, estado: v.estado, hp: v.hp, x: Math.round(v.x), y: Math.round(v.y) }; }),
@@ -1786,6 +2284,11 @@
     policia: function (i) { const v = viloes[i || 0]; if (v && v.estado === 'algemado') chamaPolicia(v); return !!(v && v.policia); },
     ronda: function (r) { comecaRonda(clamp((r || 1) - 1, 0, 9)); return ronda + 1; },
     seguro: function () { return seguro(); },
+    mar: function () { if (!mar) S.api.carro((RAMPA.x0 + RAMPA.x1) / 2, MUNDO + MEIA + 80, Math.PI / 2); if (!mar) { car.vy = 200; S.update(1 / 60); } return !!mar; },
+    saiMar: function () { if (mar) saiMar(); return !mar; },
+    sub: function (x, y) { if (!mar) return null; mar.sub.x = x; mar.sub.y = y; mar.sub.vx = mar.sub.vy = 0; mar.cam.x = x; mar.cam.y = y; return true; },
+    boca: function (i) { if (!mar) S.api.mar(); entraBoca(mar.tubaroes[i || 0]); return !!mar.boca; },
+    tubaroes: function () { return mar ? mar.tubaroes.map(function (s) { const b = bocaPos(s); return { x: Math.round(s.x), y: Math.round(s.y), dir: s.dir, boca: +s.boca.toFixed(2), amigo: s.amigo, bx: Math.round(b.x), by: Math.round(b.y) }; }) : null; },
     dif: DIF
   };
 
