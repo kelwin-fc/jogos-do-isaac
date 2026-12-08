@@ -57,7 +57,7 @@
     { nome: 'a pistola média', cd: 0.3, v: 1000, vida: 0.85, dano: 1, comp: 30, grossura: 7, cor: '#48cae4', cano: 24 },
     { nome: 'a pistola comprida', cd: 0.55, v: 1300, vida: 1.35, dano: 2, comp: 56, grossura: 10, cor: '#c77dff', cano: 44 }
   ];
-  let toys, sono, luzes;
+  let toys, sono, luzes, cidade;
   let botoes, joy, held, just, toques;
   let estrelasFundo;
 
@@ -108,7 +108,7 @@
   S.enter = function () {
     tempo = 0; falaT = 0; mapaAberto = false; fade = null; ultimaAcao = null;
     stats = { tempo: 0, tiros: 0, acertos: 0, desmontados: 0, amigos: 0, geradores: 0, casasAmigas: 0, aterragens: 0, entradas: 0,
-      dentro: 0, armas: 0, aranha: 0, robos: 0, andador: 0, bandeira: 0, dormidas: 0, consertos: 0, forcas: 0, estrelas: 0, mapa: 0, autopiloto: 0 };
+      dentro: 0, armas: 0, aranha: 0, cidade: 0, lojas: 0, metros: 0, robosCidade: 0, robos: 0, andador: 0, bandeira: 0, dormidas: 0, consertos: 0, forcas: 0, estrelas: 0, mapa: 0, autopiloto: 0 };
     sa = seguro();
     casas = [
       { nome: 'a nossa casa', x: 1300, y: 3600, amiga: true, cor: 0, geradores: [] },
@@ -138,6 +138,7 @@
     ped = { piloto: { x: 0, dir: 1, anda: 0, tonto: 0 }, bebe: { x: 0, dir: 1, anda: 0, tonto: 0 } };
     camx = 0; casaAtual = 0;
     toys = []; sono = 0; luzes = 0;
+    cidade = { blocos: new Map(), lojas: 0, maior: 0 };
     criaNeve();
     held = {}; just = {}; toques = {}; botoes = [];
     joy = { id: null, cx: 0, cy: 0, dx: 0, dy: 0, R: 70, on: false };
@@ -275,7 +276,12 @@
     if (modo === 'mae') {
       if (Math.abs(eu.x - 470) < 260) return { ic: '🚀', o: 'descolar' };
       if (Math.abs(eu.x - 2280) < 200) return { ic: '💤', o: 'dormir' };
+      if (eu.x > MAE_LEN - 190) return { ic: '🏙️', o: 'cidade' };
       if (Math.abs(eu.x - 1250) < 200) return { ic: '🗺️', o: 'mapa' };
+      return null;
+    }
+    if (modo === 'cidade') {
+      if (eu.x < CASA_RUA + 120) return { ic: '🏠', o: 'voltaCasa' };
       return null;
     }
     if (modo === 'neve') {
@@ -340,6 +346,16 @@
     banner('🏠 ' + (casaAtual === 0 ? 'A NOSSA CASA' : 'CASA NOVA'), 2200);
     diz(casaAtual === 0 ? 'Chegámos a casa! O hangar, a sala dos amigos e o quarto.' : 'Esta nave-mãe agora é a nossa casa!', true);
   }
+  /* a cidade que nunca acaba (pedido do Isaac: "podemos sair da nossa casa em pessoa... e a cidade
+     nunca acaba"). A nossa casa está pousada no princípio da rua; para a direita a cidade vai-se
+     inventando aos bocadinhos (blocos de 900) à medida que se anda, sempre diferente e sem fim. */
+  function entraCidade() {
+    vaiPara('cidade'); stats.cidade++;
+    ped.piloto.x = CASA_RUA + 220; ped.bebe.x = CASA_RUA + 150; ped.piloto.dir = ped.bebe.dir = 1; quem = 'piloto';
+    camx = ped.piloto.x;
+    banner('🏙️ A CIDADE QUE NUNCA ACABA 🏙️', 2600);
+    diz('Saímos de casa a pé! Esta cidade nunca acaba!', true);
+  }
   function aterra() {
     vaiPara('neve'); stats.aterragens++;
     neve.andador.montado = false;
@@ -385,6 +401,7 @@
       else if (modo === 'dentro') atualizaDentro(dt);
       else if (modo === 'mae') atualizaMae(dt);
       else if (modo === 'neve') atualizaNeve(dt);
+      else if (modo === 'cidade') atualizaCidade(dt);
     }
     atualizaParticulas(dt);
     if (G.audio && G.audio.engineSet) G.audio.engineSet(modo === 'espaco' && !fade ? clamp(0.08 + Math.hypot(nave.vx, nave.vy) / DIF.VMAX * 0.5, 0.08, 0.6) : 0);
@@ -401,6 +418,8 @@
     else if (ac.o === 'descolar') { muda(modo === 'neve' ? descolaDaNeve : descolaDaCasa); }
     else if (ac.o === 'dormir') { dormir(); }
     else if (ac.o === 'aranha') { entraAranha(); }
+    else if (ac.o === 'cidade') { muda(entraCidade); }
+    else if (ac.o === 'voltaCasa') { muda(function () { entraCasa(casas[casaAtual]); ped.piloto.x = MAE_LEN - 230; ped.bebe.x = MAE_LEN - 300; ped.piloto.dir = ped.bebe.dir = -1; camx = ped.piloto.x; }); }
     else if (ac.o === 'saiAranha') { saiAranha(); }
     else if (ac.o === 'mapa') { mapaAberto = true; stats.mapa++; }
   }
@@ -674,6 +693,86 @@
     for (let i = textos.length - 1; i >= 0; i--) { const t = textos[i]; t.age += dt; t.y -= 40 * dt; if (t.age > t.life) textos.splice(i, 1); }
   }
   function chaoDe(x) { return modo === 'neve' ? chaoN(x) : CHAO; }
+  const CASA_RUA = 330, BLOCO = 900, CIDADE_LEN = 1e9;
+  const LOJAS = [
+    { ic: '🍦', nome: 'GELADOS', cor: '#ff8fab', fala: 'Um gelado de estrelas!' },
+    { ic: '🍕', nome: 'PIZZAS', cor: '#f77f00', fala: 'Pizza espacial!' },
+    { ic: '🧸', nome: 'BRINQUEDOS', cor: '#9d4edd', fala: 'Tantos brinquedos!' },
+    { ic: '🚀', nome: 'PEÇAS DE NAVES', cor: '#457b9d', fala: 'Peças para a nossa nave!' },
+    { ic: '🍩', nome: 'DONUTS', cor: '#e76f51', fala: 'Um donut gigante!' },
+    { ic: '🧱', nome: 'LEGOS', cor: '#e63946', fala: 'Legos novos!' },
+    { ic: '🎈', nome: 'BALÕES', cor: '#2a9d8f', fala: 'Um balão para o bebé!' },
+    { ic: '🍌', nome: 'FRUTA', cor: '#ffb703', fala: 'Fruta dos planetas!' }
+  ];
+  const CORES_PREDIO = ['#cdb4db', '#ffc8dd', '#bde0fe', '#a2d2ff', '#ffd6a5', '#caffbf', '#e9edc9', '#d8e2dc'];
+  function bloco(i) {
+    let b = cidade.blocos.get(i);
+    if (b) return b;
+    const sm = function (k) { return semente(i * 13 + k, 33); };
+    const x0 = i * BLOCO;
+    b = { i: i, predios: [], loja: null, pessoas: [], robos: [], carro: null };
+    for (let j = 0; j < 4; j++) {
+      const x = x0 + j * 225 + 10;
+      if (x < CASA_RUA + 40) continue;
+      b.predios.push({ x: x, w: 170 + sm(j) * 40, h: 170 + sm(j + 10) * 230, cor: CORES_PREDIO[Math.floor(sm(j + 20) * CORES_PREDIO.length)], luz: j + i, forma: Math.floor(sm(j + 30) * 3) });
+    }
+    if (i >= 1 || x0 + 600 > CASA_RUA) {
+      b.loja = { x: Math.max(CASA_RUA + 300, x0 + 260 + sm(40) * 300), tipo: Math.floor(sm(41) * LOJAS.length), visitada: false };
+    }
+    for (let k = 0; k < 3; k++) b.pessoas.push({ x: x0 + 100 + sm(50 + k) * 700, tipo: Math.floor(sm(60 + k) * 3), cor: CORES_PREDIO[Math.floor(sm(70 + k) * 8)], fase: sm(80 + k) * 10, v: 0.4 + sm(90 + k) * 0.6, ola: 0 });
+    if (i >= 1 && sm(100) < 0.75) b.robos.push({ x: x0 + 150 + sm(101) * 600, hp: 2, estado: 'mau', t: 0, flash: 0, anda: 0, dir: -1 });
+    b.carro = { y: 110 + sm(110) * 110, v: 70 + sm(111) * 110, fase: sm(112) * BLOCO, cor: CORES_PREDIO[Math.floor(sm(113) * 8)], dir: sm(114) < 0.5 ? -1 : 1 };
+    cidade.blocos.set(i, b);
+    return b;
+  }
+  function blocosVisiveis() {
+    const meio = G.W / 2 / (kPe || 1) + 300;
+    const a = Math.floor((camx - meio) / BLOCO), z = Math.floor((camx + meio) / BLOCO);
+    const out = [];
+    for (let i = Math.max(0, a); i <= z; i++) out.push(bloco(i));
+    return out;
+  }
+  function atualizaCidade(dt) {
+    andaPe(dt, CIDADE_LEN);
+    if (fade) return;
+    disparaPe(dt);
+    const eu = ped[quem];
+    const m = Math.floor((eu.x - CASA_RUA) / 10);
+    if (m > stats.metros) {
+      stats.metros = m;
+      if (Math.floor(m / 500) > cidade.maior) { cidade.maior = Math.floor(m / 500); diz(['Já andámos ' + m + ' metros!', 'A cidade nunca acaba!', 'Olha, mais prédios!', 'Ainda há mais cidade!'][cidade.maior % 4]); }
+    }
+    const bs = blocosVisiveis();
+    bs.forEach(function (b) {
+      b.robos.forEach(function (r) {
+        r.flash = Math.max(0, r.flash - dt); r.t += dt;
+        if (r.estado === 'mau') { r.dir = Math.sign(eu.x - r.x) || -1; r.anda += dt * 2; }
+        else if (r.estado === 'partido' && r.t > 1.4) {
+          r.estado = 'amigo'; r.t = 0; stats.robosCidade++;
+          tijolos(r.x, CHAO - 40, 6, ['#ffffff', '#8ecae6'], 140); sfx('monta'); estrelas(1);
+          texto('Desculpa! Somos amigos!', r.x, CHAO - 130, '#ffffff');
+        }
+      });
+      b.pessoas.forEach(function (p) { p.ola = Math.max(0, p.ola - dt); });
+    });
+    for (let i = tirosPe.length - 1; i >= 0; i--) {
+      const sh = tirosPe[i];
+      sh.t += dt; sh.x += sh.dir * sh.v * dt;
+      let bateu = false;
+      bs.forEach(function (b) {
+        b.robos.forEach(function (r) {
+          if (bateu || r.estado !== 'mau' || Math.abs(r.x - sh.x) > 28) return;
+          bateu = true; r.hp -= sh.dano || 1; r.flash = 0.15; stats.acertos++; sfx('pop');
+          if (r.hp <= 0) { r.estado = 'partido'; r.t = 0; tijolos(r.x, CHAO - 40, 12, ['#3a3d42', '#5c5f66', '#e63946'], 240); sfx('desmonta'); }
+        });
+      });
+      if (!bateu && sh.x < CASA_RUA) { tijolos(CASA_RUA, CHAO - 56, 3, ['#ffffff', sh.cor || '#48cae4'], 120); sfx('ping'); bateu = true; }
+      if (bateu || sh.t > sh.vida) tirosPe.splice(i, 1);
+    }
+    const ac = acaoAtual(), chave = ac ? ac.o : null;
+    if (chave === 'voltaCasa' && ultimaAcao !== 'voltaCasa' && stats.metros > 30) diz('A nossa casa! Carrega na casinha para entrar.');
+    ultimaAcao = chave;
+  }
 
   /* ---------------- A PÉ (dentro, casa e neve) ---------------- */
   function outroDe(q) { return q === 'piloto' ? 'bebe' : 'piloto'; }
@@ -996,6 +1095,24 @@
       if (w.x > 2100 && w.x < 2480 && w.y > 300) { dormir(); return; }
       return;
     }
+    if (modo === 'cidade') {
+      const bs = blocosVisiveis();
+      for (let k = 0; k < bs.length; k++) {
+        const b = bs[k], lj = b.loja;
+        if (lj && w.x > lj.x - 10 && w.x < lj.x + 200 && w.y > CHAO - 190 && w.y < CHAO + 20) {
+          const L = LOJAS[lj.tipo];
+          sfx('nham'); texto(L.ic + ' ' + L.fala, lj.x + 95, CHAO - 210, '#ffffff'); diz(L.fala, true);
+          tijolos(lj.x + 95, CHAO - 120, 5, [L.cor, '#ffffff', '#ffd166'], 160);
+          if (!lj.visitada) { lj.visitada = true; stats.lojas++; estrelas(1); }
+          return;
+        }
+        for (let j = 0; j < b.pessoas.length; j++) {
+          const p = b.pessoas[j], px = posPessoa(p);
+          if (Math.abs(w.x - px) < 40 && w.y > CHAO - 130) { p.ola = 1.6; sfx('giggle'); texto(['Olá!', 'Bem-vindos!', 'Que nave tão bonita!', 'Olá, bebé!'][j % 4], px, CHAO - 140, '#ffffff'); return; }
+        }
+      }
+      return;
+    }
     if (modo === 'neve') {
       for (let i = 0; i < neve.bonecos.length; i++) {
         const b = neve.bonecos[i];
@@ -1055,6 +1172,7 @@
     else if (modo === 'dentro') desenhaDentro(c, t);
     else if (modo === 'mae') desenhaMae(c, t);
     else if (modo === 'neve') desenhaNeve(c, t);
+    else if (modo === 'cidade') desenhaCidade(c, t);
     if (mapaAberto) desenhaMapa(c, t);
     desenhaHud(c, t);
     desenhaBotoes(c, t);
@@ -1561,6 +1679,11 @@
     c.fillStyle = '#b7e4c7'; rr(c, 2360, 420, 90, 30, 12); c.fill();
     c.fillStyle = '#6c757d'; c.fillRect(2366, 450, 8, CHAO - 450); c.fillRect(2436, 450, 8, CHAO - 450);
     c.fillText('💤', 2230, 350);
+    // a porta da rua (para a cidade)
+    c.fillStyle = '#6c757d'; rr(c, MAE_LEN - 110, 200, 90, CHAO - 200, 14); c.fill();
+    c.fillStyle = '#ffd166'; rr(c, MAE_LEN - 100, 212, 70, CHAO - 212, 10); c.fill();
+    circ(c, MAE_LEN - 42, 350, 6, '#6c757d');
+    c.font = '34px sans-serif'; c.textAlign = 'center'; c.fillText('🏙️', MAE_LEN - 65, 185);
     // SALA DOS LEGOS
     c.fillStyle = cor.borda; c.fillRect(2480, 140, 30, CHAO - 140);
     c.fillStyle = '#6c757d'; c.font = 'bold 26px sans-serif'; c.fillText('🧱 LEGOS', 2650, 170);
@@ -1766,6 +1889,137 @@
     c.restore();
   }
 
+  /* ---------------- a cidade ---------------- */
+  function posPessoa(p) { return p.x + Math.sin(tempo * p.v + p.fase) * 90; }
+  function desenhaCidadao(c, x, y, dir, t, p) {
+    c.save(); c.translate(x, y); c.scale(dir * ESC, ESC);
+    const a = Math.sin(t * 8) * 4;
+    c.fillStyle = '#3d405b'; c.fillRect(-10 + a * 0.4, -26, 9, 26); c.fillRect(1 - a * 0.4, -26, 9, 26);
+    c.fillStyle = p.cor; c.beginPath(); c.moveTo(-13, -28); c.lineTo(13, -28); c.lineTo(10, -54); c.lineTo(-10, -54); c.closePath(); c.fill();
+    if (p.ola > 0) { c.save(); c.translate(9, -50); c.rotate(-2.1 + Math.sin(t * 12) * 0.5); c.fillStyle = p.cor; c.fillRect(0, -4, 16, 8); c.restore(); }
+    if (p.tipo === 0) {        // pessoa com cabeça amarela de Lego
+      circ(c, 0, -66, 11, '#ffd166'); c.fillStyle = '#1b1b1b'; c.fillRect(2, -70, 3, 3); c.fillRect(-5, -70, 3, 3);
+      c.fillStyle = '#6f4e37'; c.fillRect(-11, -79, 22, 6);
+    } else if (p.tipo === 1) { // extraterrestre verde com antenas
+      circ(c, 0, -66, 12, '#80ed99'); circ(c, 4, -68, 4, '#ffffff'); circ(c, 5, -68, 2, '#1b1b1b');
+      c.strokeStyle = '#38b000'; c.lineWidth = 2; c.beginPath(); c.moveTo(-4, -77); c.lineTo(-8, -90); c.moveTo(4, -77); c.lineTo(8, -90); c.stroke();
+      circ(c, -8, -91, 3, '#ff8fab'); circ(c, 8, -91, 3, '#ff8fab');
+    } else {                   // extraterrestre azul de três olhos
+      c.fillStyle = '#90e0ef'; rr(c, -12, -80, 24, 26, 8); c.fill();
+      [-6, 0, 6].forEach(function (ox) { circ(c, ox, -70, 3, '#ffffff'); circ(c, ox + 1, -70, 1.4, '#1b1b1b'); });
+    }
+    c.restore();
+  }
+  function desenhaCidade(c, t) {
+    escalaPe();
+    const W = G.W, H = G.H;
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#5e60ce'); g.addColorStop(0.6, '#ffafcc'); g.addColorStop(1, '#ffc8dd');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // dois planetas no céu
+    circ(c, W * 0.8, H * 0.14, Math.min(W, H) * 0.06, '#ffd6a5'); circ(c, W * 0.2, H * 0.1, Math.min(W, H) * 0.03, '#bde0fe');
+    // prédios lá longe (parallax, inventados pela posição)
+    const pk = 0.3, off = camx * kPe * pk;
+    c.fillStyle = 'rgba(94,96,206,0.45)';
+    for (let sx = -((off % 70) + 70); sx < W + 70; sx += 70) {
+      const id = Math.floor((sx + off) / 70);
+      const h = (120 + semente(id, 5) * 200) * kPe;
+      c.fillRect(sx, oyPe + CHAO * kPe - h - 30 * kPe, 62, h);
+    }
+    c.save();
+    c.translate(G.W / 2 - camx * kPe, oyPe); c.scale(kPe, kPe);
+    const bs = blocosVisiveis();
+    // carros voadores
+    bs.forEach(function (b) {
+      const cr = b.carro, x = b.i * BLOCO + (((cr.fase + tempo * cr.v * cr.dir) % BLOCO) + BLOCO) % BLOCO;
+      c.save(); c.translate(x, cr.y + Math.sin(tempo * 2 + b.i) * 6); c.scale(cr.dir, 1);
+      c.fillStyle = cr.cor; rr(c, -40, -12, 80, 24, 12); c.fill();
+      c.fillStyle = '#caf0f8'; rr(c, -6, -22, 30, 14, 7); c.fill();
+      c.fillStyle = 'rgba(72,202,228,0.6)'; c.beginPath(); c.moveTo(-40, -6); c.lineTo(-62 - Math.sin(tempo * 30) * 4, 0); c.lineTo(-40, 6); c.closePath(); c.fill();
+      c.restore();
+    });
+    // prédios
+    bs.forEach(function (b) {
+      b.predios.forEach(function (p) {
+        const top = CHAO - p.h;
+        c.fillStyle = p.cor;
+        if (p.forma === 1) { c.beginPath(); c.moveTo(p.x, CHAO); c.lineTo(p.x, top + 40); c.quadraticCurveTo(p.x + p.w / 2, top - 40, p.x + p.w, top + 40); c.lineTo(p.x + p.w, CHAO); c.closePath(); c.fill(); }
+        else c.fillRect(p.x, top, p.w, p.h);
+        if (p.forma === 2) { c.fillStyle = '#adb5bd'; c.fillRect(p.x + p.w / 2 - 3, top - 50, 6, 50); circ(c, p.x + p.w / 2, top - 52, 7, Math.floor(tempo * 2) % 2 ? '#ff595e' : '#ffd166'); }
+        for (let yy = top + 30; yy < CHAO - 60; yy += 46) for (let xx = p.x + 18; xx < p.x + p.w - 30; xx += 40) {
+          const on = semente(Math.floor(xx), Math.floor(yy) + p.luz) > 0.35;
+          c.fillStyle = on ? '#fff3b0' : 'rgba(61,64,91,0.35)'; rr(c, xx, yy, 24, 28, 5); c.fill();
+        }
+      });
+    });
+    // passeio e estrada
+    const x0 = camx - W / 2 / kPe - 50, x1 = camx + W / 2 / kPe + 50;
+    c.fillStyle = '#dee2e6'; c.fillRect(x0, CHAO, x1 - x0, 30);
+    c.fillStyle = '#495057'; c.fillRect(x0, CHAO + 30, x1 - x0, 400);
+    c.fillStyle = '#ffd166'; for (let x = Math.floor(x0 / 120) * 120; x < x1; x += 120) c.fillRect(x, CHAO + 70, 60, 8);
+    // candeeiros e placas com os metros
+    for (let x = Math.ceil(x0 / 300) * 300; x < x1; x += 300) {
+      if (x < CASA_RUA + 50) continue;
+      c.fillStyle = '#6c757d'; c.fillRect(x - 4, CHAO - 170, 8, 170);
+      circ(c, x, CHAO - 176, 13, '#fff3b0');
+      if (x % 1800 === 0) {
+        c.fillStyle = '#2a9d8f'; rr(c, x + 12, CHAO - 150, 110, 40, 8); c.fill();
+        c.fillStyle = '#ffffff'; c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
+        c.fillText('📍 ' + Math.round((x - CASA_RUA) / 10) + ' m', x + 67, CHAO - 123);
+      }
+    }
+    // a nossa casa, pousada no princípio da rua
+    if (x0 < CASA_RUA + 50) {
+      c.fillStyle = '#f8f9fa'; c.strokeStyle = '#adb5bd'; c.lineWidth = 6;
+      c.beginPath(); c.moveTo(-400, CHAO); c.lineTo(-400, 40); c.quadraticCurveTo(CASA_RUA, 20, CASA_RUA, 200); c.lineTo(CASA_RUA, CHAO); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#f77f00'; c.fillRect(-400, 150, CASA_RUA + 380, 14);
+      for (let i = 0; i < 5; i++) circ(c, -300 + i * 110, 110, 18, '#48cae4');
+      c.fillStyle = '#ffd166'; rr(c, CASA_RUA - 130, 290, 90, CHAO - 290, 12); c.fill();
+      circ(c, CASA_RUA - 58, 380, 6, '#6c757d');
+      c.font = '40px sans-serif'; c.textAlign = 'center'; c.fillText('🏠', CASA_RUA - 85, 270);
+    }
+    // lojas
+    bs.forEach(function (b) {
+      const lj = b.loja; if (!lj) return;
+      const L = LOJAS[lj.tipo];
+      c.fillStyle = '#ffffff'; c.fillRect(lj.x, CHAO - 170, 190, 170);
+      c.fillStyle = '#caf0f8'; c.fillRect(lj.x + 14, CHAO - 120, 90, 80);
+      c.fillStyle = '#8d99ae'; c.fillRect(lj.x + 120, CHAO - 120, 56, 120);
+      for (let k = 0; k < 6; k++) { c.fillStyle = k % 2 ? '#ffffff' : L.cor; c.fillRect(lj.x - 6 + k * 34, CHAO - 170, 34, 30); }
+      c.fillStyle = L.cor; rr(c, lj.x + 10, CHAO - 230, 170, 52, 12); c.fill();
+      c.fillStyle = '#ffffff'; c.font = 'bold 19px sans-serif'; c.textAlign = 'center';
+      c.fillText(L.nome, lj.x + 95, CHAO - 197);
+      c.font = '44px sans-serif'; c.fillText(L.ic, lj.x + 59, CHAO - 64);
+      if (lj.visitada) c.fillText('⭐', lj.x + 170, CHAO - 238);
+    });
+    // pessoas e robôs
+    bs.forEach(function (b) {
+      b.pessoas.forEach(function (p) {
+        const px = posPessoa(p);
+        desenhaCidadao(c, px, CHAO, Math.cos(tempo * p.v + p.fase) >= 0 ? 1 : -1, tempo + p.fase, p);
+      });
+      b.robos.forEach(function (r) {
+        if (r.estado === 'partido') return;
+        desenhaRoboLado(c, r.x, CHAO, r.dir, r.anda, r.estado, r.flash, tempo + r.x);
+        if (r.estado === 'mau' && r.hp < 2) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(r.x - 22, CHAO - 140, 44, 7); c.fillStyle = '#ffd166'; c.fillRect(r.x - 22, CHAO - 140, 22, 7); }
+      });
+    });
+    desenhaPares(c, t);
+    desenhaTirosPe(c);
+    pecas.forEach(function (p) { desenhaPeca(c, p); });
+    textos.forEach(function (tx) { desenhaTexto(c, tx, 1); });
+    c.restore();
+    const yb = oyPe + (CHAO + 430) * kPe;
+    if (yb < H) { c.fillStyle = '#495057'; c.fillRect(0, yb, W, H - yb); }
+    // os metros andados
+    c.fillStyle = 'rgba(10,14,40,0.55)'; const tx = '📍 ' + stats.metros + ' m';
+    c.font = 'bold 20px sans-serif'; const tw = c.measureText(tx).width + 20;
+    const bm = botoes.find(function (x) { return x.nome === 'mapa'; });
+    const yy = bm ? bm.y + bm.r + 66 : 120;
+    rr(c, sa.l + 14, yy - 16, tw, 32, 16); c.fill();
+    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(tx, sa.l + 24, yy + 1); c.textBaseline = 'alphabetic';
+  }
+
   /* ---------------- o mapa ---------------- */
   function desenhaMapa(c, t) {
     const W = G.W, H = G.H;
@@ -1903,6 +2157,7 @@
     peX: function (x) { ped[quem].x = x; ped[outroDe(quem)].x = x - 70; camx = x; },
     arma: function (i) { if (i != null) arma = i; return ARMAS[arma].nome; },
     aranha: function () { if (neve.andador.estado !== 'amigo') { S.api.andadorAmigo(); neve.andador.estado = 'amigo'; } entraAranha(); return neve.andador.montado; },
+    cidade: function () { fade = null; mapaAberto = false; entraCidade(); return modo; },
     andadorAmigo: function () { neve.andador.hp = 1; acertaAndador(1); }
   };
 
