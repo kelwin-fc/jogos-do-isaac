@@ -4666,16 +4666,32 @@
     if (stats) stats.compras = (stats.compras || 0) + 1;
     return { ok: true, moedas: moedas };
   }
+  // a zona do iPhone (entalhe, relógio, cantos redondos) em unidades do canvas, para o ✖ não ficar lá por baixo
+  let safeEl = null;
+  function zonaSegura() {
+    const z = { t: 0, l: 0, r: 0, k: 1 };
+    if (typeof document === 'undefined' || !document.body || typeof getComputedStyle === 'undefined') return z;
+    if (!safeEl) {
+      safeEl = document.createElement('div');
+      safeEl.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
+      document.body.appendChild(safeEl);
+    }
+    const cs = getComputedStyle(safeEl), k = G.W / Math.max(1, window.innerWidth || G.W);
+    z.k = k;
+    z.t = (parseFloat(cs.paddingTop) || 0) * k; z.l = (parseFloat(cs.paddingLeft) || 0) * k; z.r = (parseFloat(cs.paddingRight) || 0) * k;
+    return z;
+  }
   function layoutLoja() {
-    const u = uHud(), W = G.W, H = G.H;
+    const u = uHud(), W = G.W, H = G.H, Z = zonaSegura();
+    const ex = Math.max(Z.l, (W > H ? 48 : 14) * Z.k) + 10 * u, ey = Math.max(Z.t + 8 * Z.k, (H > W ? 62 : 26) * Z.k);   // mesmo sem saber o entalhe, o ✖ fica abaixo da barra do relógio
     const cols = W >= H * 1.1 ? 3 : 2, rows = Math.ceil(LOJA.length / cols);
-    const top = 96 * u, gap = 14 * u, pad = 16 * u, bot = 46 * u;
+    const estreito = W < 560, top = 96 * u + ey * 0.6 + (estreito ? 60 * u : 0), gap = 14 * u, pad = 16 * u + Math.max(Z.l, Z.r), bot = 46 * u;
     let cw = Math.min(250 * u, (W - pad * 2 - gap * (cols - 1)) / cols);
     let ch = Math.min(cw * 0.92, (H - top - bot - gap * (rows - 1)) / rows);
     cw = Math.min(cw, ch * 1.45);
     const x0 = (W - (cw * cols + gap * (cols - 1))) / 2;
     const R = LOJA.map(function (l, i) { const col = i % cols, row = Math.floor(i / cols); return { x: x0 + col * (cw + gap), y: top + row * (ch + gap), w: cw, h: ch }; });
-    return { u: u, R: R, cols: cols, fx: 44 * u, fy: 44 * u, fr: 30 * u };
+    return { u: u, R: R, cols: cols, fx: ex + 34 * u, fy: ey + 34 * u, fr: 34 * u, ty: ey + 34 * u, cr: Z.r, my: estreito ? ey + 34 * u + 30 * u : ey + 14 * u };
   }
   function atualizaLoja(dt, pt) {
     const I = G.input, L = layoutLoja();
@@ -4684,7 +4700,7 @@
     if (loja.falta) { loja.falta.t -= dt; if (loja.falta.t <= 0) loja.falta = null; }
     if (pt.clique && loja.t >= 0.2) {
       const c = pt.clique;
-      if (dist(c.x, c.y, L.fx, L.fy) < L.fr + 10) { fechaLoja(); return; }
+      if (dist(c.x, c.y, L.fx, L.fy) < L.fr + 22) { fechaLoja(); return; }   // alvo grande para dedos pequenos
       for (let i = 0; i < L.R.length; i++) {
         const r = L.R[i];
         if (c.x > r.x && c.x < r.x + r.w && c.y > r.y && c.y < r.y + r.h) { loja.sel = i; compraLoja(LOJA[i].id); return; }
@@ -4709,9 +4725,9 @@
     c.fillStyle = '#ff6b6b'; circ(c, L.fx, L.fy, L.fr); c.fill();
     c.strokeStyle = '#fff'; c.lineWidth = 3; circ(c, L.fx, L.fy, L.fr); c.stroke();
     label(c, '✖', L.fx, L.fy + 1, 30 * u, '#ffffff', 'center', 'none');
-    label(c, '🛍️ A loja da Dona Rosa', W / 2, 62 * u, 28 * u, '#ffffff', 'center', 'rgba(0,0,0,.4)');
+    label(c, '🛍️ A loja da Dona Rosa', W / 2, L.ty, 28 * u, '#ffffff', 'center', 'rgba(0,0,0,.4)');
     // as moedas
-    const pw = 112 * u, px = W - pw - 14 * u, py = 40 * u;
+    const pw = 112 * u, px = W - pw - 14 * u - L.cr, py = L.my;
     c.fillStyle = 'rgba(255,255,255,0.92)'; rr(c, px, py, pw, 40 * u, 20 * u); c.fill();
     emoji(c, '🪙', px + 22 * u, py + 20 * u, 22 * u);
     label(c, String(moedas), px + 44 * u, py + 21 * u, 24 * u, '#1d3557', 'left', 'none');
