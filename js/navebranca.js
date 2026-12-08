@@ -36,7 +36,7 @@
     VMAX: 430, TIRO_V: 980, TIRO_T: 0.85, TIRO_CD: 0.17, MIRA: 720, MIRA_ANG: 1.0,
     MAUS: 6, MAUS_CASA: 3, MAU_V: 235, MAU_HP: 3, MAU_TIRO: [2.4, 4.0], BALA_V: 320,
     ESCUDO: 5, CONSERTO: 2.6, FORCA_CD: 9, GERADOR_HP: 4, CASA_SEGURA: 900,
-    PE_V: 260, ROBO_HP: 3, ANDADOR_HP: 12
+    PE_V: 260, ROBO_HP: 3, ANDADOR_HP: 12, ARANHA_V: 210
   };
 
   const MUNDO = 7000;
@@ -108,7 +108,7 @@
   S.enter = function () {
     tempo = 0; falaT = 0; mapaAberto = false; fade = null; ultimaAcao = null;
     stats = { tempo: 0, tiros: 0, acertos: 0, desmontados: 0, amigos: 0, geradores: 0, casasAmigas: 0, aterragens: 0, entradas: 0,
-      dentro: 0, armas: 0, robos: 0, andador: 0, bandeira: 0, dormidas: 0, consertos: 0, forcas: 0, estrelas: 0, mapa: 0, autopiloto: 0 };
+      dentro: 0, armas: 0, aranha: 0, robos: 0, andador: 0, bandeira: 0, dormidas: 0, consertos: 0, forcas: 0, estrelas: 0, mapa: 0, autopiloto: 0 };
     sa = seguro();
     casas = [
       { nome: 'a nossa casa', x: 1300, y: 3600, amiga: true, cor: 0, geradores: [] },
@@ -159,7 +159,7 @@
     [1250, 1700, 2100, 2600, 3000, 4300, 4700].forEach(function (x) {
       neve.robos.push({ x: x, casa: x, dir: -1, hp: DIF.ROBO_HP, estado: 'mau', t: 0, cd: rnd(1.5, 3), flash: 0, tonto: 0, anda: 0, fila: 0 });
     });
-    neve.andador = { x: 3700, dir: -1, hp: DIF.ANDADOR_HP, estado: 'mau', t: 0, cd: 3, flash: 0, tonto: 0, anda: 0 };
+    neve.andador = { x: 3700, dir: -1, hp: DIF.ANDADOR_HP, estado: 'mau', t: 0, cd: 3, flash: 0, tonto: 0, anda: 0, montado: false };
     tirosPe = []; bolas = [];
     if (arma == null) arma = 1;
     flocos = []; for (let i = 0; i < 90; i++) flocos.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.5, v: 0.04 + Math.random() * 0.08, f: Math.random() * TAU });
@@ -238,7 +238,7 @@
     const ac = acaoAtual();
     const temFogo = true;
     out.push({ nome: 'fogo', x: fx, y: fy, r: R, ic: pe && quem === 'bebe' ? '✨' : '🔫', cor: '#e63946' });
-    if (pe && quem === 'piloto') {
+    if (pe && quem === 'piloto' && !(modo === 'neve' && neve.andador.montado)) {
       const wx = deitado ? fx - R * 2.4 : fx - R * 2.4, wy = deitado && modo === 'neve' ? fy - R * 2.4 : fy;
       out.push({ nome: 'arma', x: wx, y: wy, r: R * 0.9, ic: '', cor: '#6c757d', arma: arma });
     }
@@ -279,7 +279,10 @@
       return null;
     }
     if (modo === 'neve') {
+      const ar = neve.andador;
+      if (ar.montado) return { ic: '🚪', o: 'saiAranha' };
       if (Math.abs(eu.x - NAVE_NEVE) < 230) return { ic: '🚀', o: 'descolar' };
+      if (ar.estado === 'amigo' && Math.abs(eu.x - ar.x) < 230) return { ic: '🕷️', o: 'aranha' };
       return null;
     }
     return null;
@@ -339,6 +342,7 @@
   }
   function aterra() {
     vaiPara('neve'); stats.aterragens++;
+    neve.andador.montado = false;
     ped.piloto.x = NAVE_NEVE + 140; ped.bebe.x = NAVE_NEVE + 80; ped.piloto.dir = 1; ped.bebe.dir = 1; quem = 'piloto';
     camx = ped.piloto.x;
     banner('❄️ O PLANETA DE NEVE ❄️', 2400);
@@ -396,6 +400,8 @@
     else if (ac.o === 'pilotar') { muda(function () { vaiPara('espaco'); diz('Ao comando! Vamos voar!', true); }); }
     else if (ac.o === 'descolar') { muda(modo === 'neve' ? descolaDaNeve : descolaDaCasa); }
     else if (ac.o === 'dormir') { dormir(); }
+    else if (ac.o === 'aranha') { entraAranha(); }
+    else if (ac.o === 'saiAranha') { saiAranha(); }
     else if (ac.o === 'mapa') { mapaAberto = true; stats.mapa++; }
   }
 
@@ -679,10 +685,16 @@
     const dirIn = (segura('dir') ? 1 : 0) - (segura('esq') ? 1 : 0);
     const eu = ped[quem], ou = ped[outroDe(quem)];
     eu.tonto = Math.max(0, eu.tonto - dt); ou.tonto = Math.max(0, ou.tonto - dt);
-    if (dirIn && eu.tonto <= 0) { eu.x += dirIn * DIF.PE_V * (quem === 'bebe' ? 0.85 : 1) * dt; eu.dir = dirIn; eu.anda += dt * 11; }
+    const ar = modo === 'neve' && neve.andador.montado ? neve.andador : null;
+    if (ar) {
+      if (dirIn) { ar.x += dirIn * DIF.ARANHA_V * dt; ar.dir = dirIn; ar.anda += dt * 5; }
+      ar.x = clamp(ar.x, 260, larg - 260);
+      eu.x = ou.x = ar.x; eu.dir = ou.dir = ar.dir; eu.tonto = ou.tonto = 0;
+    } else if (dirIn && eu.tonto <= 0) { eu.x += dirIn * DIF.PE_V * (quem === 'bebe' ? 0.85 : 1) * dt; eu.dir = dirIn; eu.anda += dt * 11; }
     eu.x = clamp(eu.x, 50, larg - 50);
     const alvo = eu.x - eu.dir * 75, d = alvo - ou.x;
-    if (Math.abs(d) > 10 && ou.tonto <= 0) { ou.x += Math.sign(d) * Math.min(Math.abs(d), DIF.PE_V * 1.1 * dt); ou.dir = Math.sign(d); ou.anda += dt * 11; }
+    if (ar) { /* lá dentro vão os dois juntos */ }
+    else if (Math.abs(d) > 10 && ou.tonto <= 0) { ou.x += Math.sign(d) * Math.min(Math.abs(d), DIF.PE_V * 1.1 * dt); ou.dir = Math.sign(d); ou.anda += dt * 11; }
     else if (Math.abs(eu.x - ou.x) > 4) ou.dir = Math.sign(eu.x - ou.x);
     ou.x = clamp(ou.x, 40, larg - 40);
     escalaPe();
@@ -739,6 +751,13 @@
       sfx('clic'); sfx('pop');
       diz(['Pistola pequena! Dispara depressa.', 'Pistola média!', 'Pistola comprida! Vai muito longe.'][arma], true);
     }
+    const ar = modo === 'neve' && neve.andador.montado ? neve.andador : null;
+    if (ar && segura('fogo') && nave.cd <= 0) {
+      nave.cd = 0.35;
+      tirosPe.push({ x: ar.x + ar.dir * 120, dir: ar.dir, t: 0, forca: false, v: 1100, vida: 1.3, dano: 3, comp: 70, gros: 14, cor: '#48cae4', alto: 250 });
+      stats.tiros++; sfx('zap');
+      return;
+    }
     if (segura('fogo') && nave.cd <= 0 && eu.tonto <= 0) {
       const A = ARMAS[arma];
       const bebe = quem === 'bebe';
@@ -760,7 +779,7 @@
   }
   function desenhaTirosPe(c) {
     tirosPe.forEach(function (s) {
-      const sy = chaoDe(s.x) - 56;
+      const sy = chaoDe(s.x) - (s.alto || 56);
       if (s.forca) { circ(c, s.x, sy, 14, 'rgba(183,228,199,0.5)'); circ(c, s.x, sy, 8, '#b7e4c7'); return; }
       const L = s.comp, g = s.gros;
       c.globalAlpha = 0.45; c.fillStyle = s.cor; rr(c, s.x - L / 2 - 4, sy - g / 2 - 4, L + 8, g + 8, (g + 8) / 2); c.fill();
@@ -865,7 +884,10 @@
       const b = bolas[i];
       b.t += dt; b.vy += 520 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
       const ey = chaoN(eu.x);
-      if (Math.abs(b.x - eu.x) < (b.grande ? 44 : 30) && b.y > ey - 110 && b.y < ey + 6 && eu.tonto <= 0) {
+      if (an.montado && Math.abs(b.x - an.x) < 170 && b.y > chaoN(an.x) - 330) {
+        bolas.splice(i, 1); sfx('boing'); texto('Boing!', b.x, b.y - 20, '#ffffff'); continue;
+      }
+      if (!an.montado && Math.abs(b.x - eu.x) < (b.grande ? 44 : 30) && b.y > ey - 110 && b.y < ey + 6 && eu.tonto <= 0) {
         bolas.splice(i, 1);
         eu.tonto = 0.9; sfx('boing'); abana(0.15);
         tijolos(eu.x, ey - 30, 5, ['#ffffff', '#dff3ff'], 160);
@@ -899,6 +921,23 @@
     if (chave === 'descolar' && ultimaAcao !== 'descolar' && stats.tempo > 3) diz('A nossa nave! Carrega no foguetão para voltar ao espaço.');
     ultimaAcao = chave;
   }
+  /* entrar na aranha gigante (pedido do Isaac: "e nós podíamos entrar na aranha gigante").
+     Quando ela já é amiga, o 🕷️ põe o piloto e o bebé lá dentro, na janela da cúpula: as setas
+     fazem-na andar, o 🔫 dispara raios grandes pelos olhos e as bolas dos mauzões fazem boing. */
+  function entraAranha() {
+    const ar = neve.andador;
+    ar.montado = true; ar.t = 0; stats.aranha++;
+    sfx('monta'); abana(0.15);
+    banner('🕷️ Dentro da aranha gigante!', 2400);
+    diz('Entrámos na aranha gigante! Anda com as setas e dispara raios!', true);
+  }
+  function saiAranha() {
+    const ar = neve.andador;
+    ar.montado = false;
+    ped.piloto.x = clamp(ar.x + 190, 60, NEVE_LEN - 60); ped.bebe.x = ped.piloto.x - 70; ped.piloto.dir = ped.bebe.dir = 1;
+    sfx('door'); diz('Saímos da aranha. Até já, aranha!', true);
+  }
+
   function lanca(x, y, tx, grande) {
     const T = grande ? 1.4 : 1.15;
     const ty = chaoN(tx) - 40;
@@ -1340,6 +1379,7 @@
   }
   function desenhaPares(c, t) {
     const ord = quem === 'piloto' ? ['bebe', 'piloto'] : ['piloto', 'bebe'];
+    if (modo === 'neve' && neve.andador.montado) return;
     ord.forEach(function (q) {
       const p = ped[q], y = chaoDe(p.x);
       if (q === 'piloto') desenhaPiloto(c, p.x, y, p.dir, p.anda, t, p.tonto);
@@ -1591,12 +1631,12 @@
     const mau = an.estado === 'mau', amigo = !mau;
     const corpo = an.flash > 0 ? '#ffffff' : (mau ? '#4a4e57' : '#f1f3f5'), esc = mau ? '#1f2125' : '#adb5bd';
     c.save(); c.translate(an.x, y); c.scale(an.dir, 1);
-    const sent = amigo ? 70 : 0;
+    const sent = amigo && !an.montado ? 70 : 0;
     // o robô-aranha gigante: 6 pernas dobradas e uma cúpula redonda com 3 olhos
     c.strokeStyle = esc; c.lineWidth = 16; c.lineCap = 'round'; c.lineJoin = 'round';
     [-1, 1].forEach(function (lado) {
       [60, 120, 175].forEach(function (lx, i) {
-        const p = mau ? Math.sin(an.anda * 2 + i * 2 + (lado > 0 ? 1 : 0)) * 14 : 0;
+        const p = mau || an.montado ? Math.sin(an.anda * 2 + i * 2 + (lado > 0 ? 1 : 0)) * 14 : 0;
         c.beginPath(); c.moveTo(lado * lx * 0.5, -200 + sent); c.lineTo(lado * (lx + 30) + p, -300 + sent * 1.4 + i * 20); c.lineTo(lado * (lx + 60) + p * 0.5, 0); c.stroke();
       });
     });
@@ -1607,7 +1647,20 @@
     for (let i = 0; i < 5; i++) circ(c, -88 + i * 44, -296 + sent + Math.abs(i - 2) * 14, 9, corpo);
     c.fillStyle = mau ? '#e63946' : '#52b788'; c.fillRect(-140, -195 + sent, 280, 12);
     [-50, 0, 50].forEach(function (ox) { circ(c, ox, -245 + sent, 17, esc); circ(c, ox + 3, -247 + sent, 11, mau ? '#ff595e' : '#48cae4'); });
-    if (amigo) { c.strokeStyle = '#1b1b1b'; c.lineWidth = 4; c.beginPath(); c.arc(0, -220 + sent, 26, 0.3, Math.PI - 0.3); c.stroke(); }
+    if (amigo && !an.montado) { c.strokeStyle = '#1b1b1b'; c.lineWidth = 4; c.beginPath(); c.arc(0, -220 + sent, 26, 0.3, Math.PI - 0.3); c.stroke(); }
+    if (an.montado) {
+      // a janela da cúpula com o piloto e o bebé lá dentro
+      c.fillStyle = '#caf0f8'; c.strokeStyle = '#adb5bd'; c.lineWidth = 5;
+      c.beginPath(); c.ellipse(0, -232, 64, 40, 0, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+      c.save(); c.beginPath(); c.ellipse(0, -232, 62, 38, 0, Math.PI, 0); c.closePath(); c.clip();
+      circ(c, 18, -252, 15, '#ffffff'); c.fillStyle = '#0077b6'; rr(c, 18, -258, 16, 7, 3); c.fill();
+      circ(c, -20, -246, 11, '#74c69d'); c.fillStyle = '#74c69d';
+      c.beginPath(); c.moveTo(-28, -250); c.lineTo(-46, -258); c.lineTo(-28, -244); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(-12, -250); c.lineTo(6, -258); c.lineTo(-12, -244); c.closePath(); c.fill();
+      circ(c, -17, -248, 2.5, '#1b1b1b'); circ(c, -23, -248, 2.5, '#1b1b1b');
+      c.restore();
+      c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.ellipse(-24, -258, 16, 6, -0.3, 0, TAU); c.fill();
+    }
     c.restore();
     if (mau) {
       c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(an.x - 80, y - 350, 160, 12);
@@ -1849,6 +1902,7 @@
     robosAmigos: function () { neve.robos.forEach(function (r) { if (r.estado === 'mau') { r.hp = 1; acertaRobo(r, 1); } }); },
     peX: function (x) { ped[quem].x = x; ped[outroDe(quem)].x = x - 70; camx = x; },
     arma: function (i) { if (i != null) arma = i; return ARMAS[arma].nome; },
+    aranha: function () { if (neve.andador.estado !== 'amigo') { S.api.andadorAmigo(); neve.andador.estado = 'amigo'; } entraAranha(); return neve.andador.montado; },
     andadorAmigo: function () { neve.andador.hp = 1; acertaAndador(1); }
   };
 
