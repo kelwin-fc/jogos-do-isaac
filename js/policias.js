@@ -62,6 +62,7 @@
   let eu, gente, presos, veiculos, tiros, manchas, textos, predios, lugares;
   let botoes, joy, held, just, toques;
   let cam, camYaw, prisao, ultimaAcao, avisoT;
+  let guarda, trancada;   // de guarda à porta da prisão (somos polícia)
 
   /* ---------- pequenas ajudas ---------- */
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -205,7 +206,7 @@
   S.enter = function () {
     tempo = 0; falaT = 0; fade = null; ultimaAcao = null; avisoT = 0;
     stats = { tempo: 0, tiros: 0, acertos: 0, roubos: 0, guardados: 0, prisoes: 0, apanhados: 0, devolvidos: 0, entradas: 0,
-      mascaras: 0, armas: 0, vistas: 0, policia: 0, mauzao: 0, comeu: 0, dormiu: 0, estrelas: 0, guardadoTotal: 0 };
+      mascaras: 0, armas: 0, guardaVezes: 0, fugasTravadas: 0, fugiram: 0, vistas: 0, policia: 0, mauzao: 0, comeu: 0, dormiu: 0, estrelas: 0, guardadoTotal: 0 };
     sa = seguro();
     criaCidade();
     const esc = lugares.esconderijo;
@@ -229,7 +230,7 @@
     cam = { x: 0, y: 0, z: 120, cs: 1, sn: 0, F: 400, hor: 200 };
     held = {}; just = {}; toques = {}; botoes = [];
     joy = { id: null, cx: 0, cy: 0, dx: 0, dy: 0, R: 70, on: false };
-    prisao = null;
+    prisao = null; guarda = null; trancada = false;
     modo = 'rua';
     ligaToques();
     banner('🦹 POLÍCIAS E MAUZÕES 🚓', 2600);
@@ -345,6 +346,12 @@
       if (ac) out.push({ nome: 'acao', x: fx, y: fy - R * 2.4, r: R, ic: ac.ic, cor: '#2a9d8f', pisca: true });
       if (eu.veiculo) out.push({ nome: 'sair', x: fx, y: fy - R * (ac ? 4.8 : 2.4), r: R * 0.9, ic: '🚪', cor: '#bc6c25' });
       out.push({ nome: 'vista', x: tx, y: ty, r: r2, ic: '🎥', cor: '#3d405b', etiqueta: NOMEVISTA[vista] });
+    } else if (modo === 'guarda') {
+      const fx = W - sa.r - 18 - R, fy = H - sa.b - 18 - R;
+      out.push({ nome: 'fogo', x: fx, y: fy, r: R, ic: '🔫', cor: '#e63946', pisca: !!(guarda && guarda.fuga) });
+      out.push({ nome: 'arma', x: fx - R * 2.4, y: fy, r: R * 0.9, cor: '#6c757d', arma: eu.arma });
+      out.push({ nome: 'tranca', x: fx, y: fy - R * 2.4, r: R, ic: trancada ? '🔒' : '🔓', cor: trancada ? '#2a9d8f' : '#6c757d' });
+      out.push({ nome: 'sair', x: tx, y: ty, r: r2, ic: '🚪', cor: '#bc6c25' });
     } else if (modo === 'escolha') {
       const bw = Math.min(W * 0.84, 440), bh = clamp(H * 0.12, 64, 92);
       out.push({ nome: 'serPolicia', x: W / 2, y: H * 0.58, w: bw, h: bh, ic: '👮 Sim! Quero ser polícia', cor: '#1d4e89' });
@@ -376,6 +383,7 @@
       }
     } else {
       if (!v && dist(eu.x, eu.y, lugares.esconderijo.x, lugares.esconderijo.y) < r) return { ic: '🦹', o: 'serMau' };
+      if (!v && dist(eu.x, eu.y, lugares.esquadra.x, lugares.esquadra.y) < r) return { ic: '💂', o: 'guarda' };
     }
     return entrar;
   }
@@ -515,12 +523,14 @@
     textos = textos.filter(function (t) { return t.age < t.life; });
     if (modo === 'rua') atualizaRua(dt);
     else if (modo === 'prisao') atualizaPrisao(dt);
+    else if (modo === 'guarda') atualizaGuarda(dt);
     else if (modo === 'escolha') {
       if (carregou('serPolicia')) { modo = 'saindo'; saiDaPrisao(true); }
       else if (carregou('serMau')) { modo = 'saindo'; saiDaPrisao(false); }
     }
     // os presos (mauzões da rua) saem ao fim de um bocado
-    presos.forEach(function (p) { p.t -= dt; });
+    // com a porta trancada, ou connosco de guarda, ficam lá para sempre
+    if (!trancada && modo !== 'guarda') presos.forEach(function (p) { p.t -= dt; });
     const livres = presos.filter(function (p) { return p.t <= 0; });
     presos = presos.filter(function (p) { return p.t > 0; });
     livres.forEach(function (p) {
@@ -639,6 +649,7 @@
       diz('O polícia simpático diz: queres ser polícia? Tira a máscara!', true);
       viraPolicia();
     } else if (ac.o === 'serMau') viraMau();
+    else if (ac.o === 'guarda') entraGuarda();
   }
 
   /* ---------- disparar ---------- */
@@ -798,7 +809,7 @@
       const i = gente.indexOf(g);
       if (i < 0) return;
       gente.splice(i, 1);
-      presos.push({ t: DIF.PRISAO_NPC, mascara: g.mascara, arma: g.arma });
+      presos.push(novoPreso(g));
       if (g.sacos) devolve(g.sacos, g);
       if (o.por === eu) {
         stats.apanhados++;
@@ -855,6 +866,245 @@
         diz('O guarda diz: portaste-te bem! Queres ser polícia?', true);
       } else { modo = 'saindo'; saiDaPrisao(false); }
     }
+  }
+
+  /* =====================================================================
+     DE GUARDA À PRISÃO — ideia do Isaac (2026-12-08): "estar fora da prisão com a pistola à
+     frente para ele não sair nunca mais da prisão... os maus dois".
+     Somos polícia, ficamos do lado de fora das grades com a pistola. Os mauzões lá dentro dormem,
+     comem e jogam às cartas. De vez em quando um tenta sair pela porta: um esguicho e ele volta
+     para dentro a dizer "Está bem, está bem!". 🔒 tranca a porta: assim ninguém tenta fugir e
+     ficam lá para sempre (também depois de sairmos). Se ninguém disparar, ele foge para a rua e
+     é só ir apanhá-lo outra vez. Nunca há derrota.
+     ===================================================================== */
+  const ATIVIDADES = ['dorme', 'come', 'cartas'];
+  function novoPreso(g) {
+    return { t: DIF.PRISAO_NPC, mascara: g ? g.mascara : Math.floor(Math.random() * MASCARAS.length), arma: g ? g.arma : Math.floor(Math.random() * ARMAS.length),
+      pele: g && g.pele ? g.pele : escolhe(PELES), atv: escolhe(ATIVIDADES), x: 0, anda: 0, molhado: 0, fala: 0, efeito: null, efT: 0 };
+  }
+  function areasGuarda() {
+    const W = G.W, H = G.H, alto = H > W;
+    const k = clamp(Math.min(W / 520, H / 560), 0.55, 1.6);
+    const ch = H * (alto ? 0.66 : 0.8);
+    const grade = W * (alto ? 0.6 : 0.64);
+    return { k: k, chao: ch, grade: grade, porta: grade, eu: W * (alto ? 0.82 : 0.82),
+      cama: W * 0.04, mesa: grade * 0.62, sitios: { dorme: W * 0.04 + 100 * k, come: grade * 0.62 - 30 * k, cartas: grade * 0.62 + 40 * k } };
+  }
+  // cada mauzão tem o seu lugar (à mesa ficam um de cada lado)
+  function sitio(A, m) {
+    const i = Math.max(0, presos.indexOf(m));
+    if (m.atv === 'dorme') return A.sitios.dorme;
+    return clamp(A.mesa + (i % 2 ? 95 : -45) * A.k + Math.floor(i / 2) * 20 * A.k, 40 * A.k, A.grade - 70 * A.k);   // nunca em cima das grades
+  }
+  function entraGuarda() {
+    muda(function () {
+      largaToques();
+      // os maus dois: se a prisão tiver menos de dois, chega mais um (de brincar)
+      while (presos.length < 2) presos.push(novoPreso(null));
+      const A = areasGuarda();
+      guarda = { t: 0, cd: rnd(3, 5), fuga: null, jatos: [], troca: 6, maus: presos };
+      // não podem fazer os dois a mesma coisa à mesma hora (a não ser as cartas, que é a dois)
+      guarda.maus.forEach(function (m, i) { m.atv = i === 0 ? 'dorme' : 'cartas'; m.x = sitio(A, m); m.efT = 0; });
+      modo = 'guarda'; stats.guardaVezes++;
+      eu.a = Math.PI;
+      diz(trancada ? 'A porta está trancada. Os mauzões ficam lá para sempre!' : 'Estás de guarda à prisão! Se um mauzão tentar sair, dá-lhe um esguicho!', true);
+      banner('💂 DE GUARDA À PRISÃO', 2000);
+    });
+  }
+  function saiGuarda() {
+    muda(function () {
+      guarda = null; modo = 'rua'; largaToques();
+      const e = lugares.esquadra;
+      eu.x = e.x; eu.y = e.y + 40; eu.a = Math.PI / 2;
+      if (trancada) diz('A prisão fica trancada. Os mauzões ficam lá dentro.', true);
+    });
+  }
+  function atualizaGuarda(dt) {
+    const A = areasGuarda(), k = A.k;
+    guarda.t += dt;
+    eu.cd = Math.max(0, eu.cd - dt);
+    guarda.maus = presos;
+    guarda.maus.forEach(function (m) { m.efT = Math.max(0, m.efT - dt); m.fala = Math.max(0, m.fala - dt); if (m.x === 0) { m.atv = escolhe(ATIVIDADES); m.x = sitio(A, m); } });
+    if (carregou('sair')) { saiGuarda(); return; }
+    if (carregou('arma')) { eu.arma = (eu.arma + 1) % ARMAS.length; stats.armas++; sfx('pop'); diz('Agora tens ' + ARMAS[eu.arma].nome + '!', true); }
+    if (carregou('tranca')) {
+      trancada = !trancada; sfx(trancada ? 'algemas' : 'door');
+      diz(trancada ? 'Porta trancada! Ficam lá dentro para sempre.' : 'Porta destrancada.', true);
+      if (trancada && guarda.fuga) voltaParaDentro(guarda.fuga.m, false);
+    }
+    // disparar através das grades
+    if (segura('fogo') && eu.cd <= 0) {
+      const Ar = ARMAS[eu.arma];
+      eu.cd = Ar.cd; stats.tiros++;
+      const n = Ar.id === 'confetes' ? 3 : 1;
+      for (let q = 0; q < n; q++) guarda.jatos.push({ x: A.eu - 40 * k, y: A.chao - (66 + (q - (n - 1) / 2) * 8) * k, v: Ar.v * k, arma: Ar.id, r: Ar.r * k, cor: Ar.id === 'tinta' || Ar.id === 'confetes' ? escolhe(TINTAS) : Ar.cor, t: 0 });
+      sfx(Ar.id === 'agua' ? 'splash' : Ar.id === 'espuma' ? 'poof' : Ar.id === 'confetes' ? 'pop' : 'pew');
+    }
+    guarda.jatos.forEach(function (j) {
+      j.t += dt; j.x -= j.v * dt;
+      const f = guarda.fuga;
+      if (f && j.x < f.m.x + 18 * k && j.x > f.m.x - 30 * k) { j.t = 9; travaFuga(f.m, j); }
+    });
+    guarda.jatos = guarda.jatos.filter(function (j) { return j.t < 1.2 && j.x > -40; });
+    // o que fazem lá dentro
+    guarda.troca -= dt;
+    if (guarda.troca <= 0) {
+      guarda.troca = rnd(5, 8);
+      const quietos = guarda.maus.filter(function (m) { return !guarda.fuga || guarda.fuga.m !== m; });
+      if (quietos.length) { const m = escolhe(quietos); m.atv = escolhe(ATIVIDADES); m.alvoX = sitio(A, m); }
+    }
+    guarda.maus.forEach(function (m) {
+      if (guarda.fuga && guarda.fuga.m === m) return;
+      if (m.alvoX != null) {
+        const d = m.alvoX - m.x;
+        if (Math.abs(d) < 3) { m.alvoX = null; m.movendo = false; }
+        else { m.x += Math.sign(d) * Math.min(Math.abs(d), 70 * k * dt); m.movendo = true; m.anda += dt * 9; m.dir = Math.sign(d); }
+      }
+    });
+    // alguém tenta fugir?
+    if (!trancada && !guarda.fuga && guarda.maus.length) {
+      guarda.cd -= dt;
+      if (guarda.cd <= 0) {
+        const m = escolhe(guarda.maus);
+        guarda.fuga = { m: m, fase: 'vai', t: 0 }; m.alvoX = null;
+        sfx('guincho'); diz('Olha! Um mauzão quer fugir! Dispara!', true);
+      }
+    }
+    const f = guarda.fuga;
+    if (f) {
+      const m = f.m; f.t += dt;
+      if (f.fase === 'vai') {
+        m.x += 62 * k * dt; m.movendo = true; m.anda += dt * 9; m.dir = 1;
+        if (m.x >= A.porta - 24 * k) { f.fase = 'abre'; f.t = 0; sfx('door'); }
+      } else if (f.fase === 'abre') {
+        m.movendo = false;
+        if (f.t > 1.4) { f.fase = 'sai'; f.t = 0; }
+      } else if (f.fase === 'sai') {
+        m.x += 80 * k * dt; m.movendo = true; m.anda += dt * 10;
+        if (m.x > A.porta + 70 * k) fugiu(m);
+      } else if (f.fase === 'volta') {
+        m.x -= 90 * k * dt; m.movendo = true; m.anda += dt * 10; m.dir = -1;
+        if (m.x <= m.alvoX || f.t > 4) { m.movendo = false; m.alvoX = null; guarda.fuga = null; guarda.cd = rnd(5, 9); }
+      }
+    }
+  }
+  function travaFuga(m, j) {
+    const f = guarda.fuga;
+    if (!f || f.fase === 'volta') return;
+    m.efeito = j.arma; m.efT = 4; m.efCor = j.cor;
+    stats.fugasTravadas++; estrelas(1);
+    sfx('splash');
+    voltaParaDentro(m, true);
+  }
+  function voltaParaDentro(m, molhado) {
+    const A = areasGuarda();
+    m.fala = 2.2;
+    diz(molhado ? 'Está bem, está bem! Eu volto para dentro!' : 'Está bem, está bem! Já não saio!', true);
+    m.atv = escolhe(ATIVIDADES); m.alvoX = sitio(A, m);
+    guarda.fuga = { m: m, fase: 'volta', t: 0 };
+  }
+  function fugiu(m) {
+    const i = presos.indexOf(m);
+    if (i >= 0) presos.splice(i, 1);
+    const e = lugares.esquadra;
+    const n = novaPessoa('mau', e.x + rnd(-30, 30), e.y + 30);
+    n.mascara = m.mascara; n.arma = m.arma; n.pele = m.pele;
+    gente.push(n);
+    stats.fugiram++;
+    guarda.fuga = null; guarda.cd = rnd(5, 9);
+    sfx('whoosh'); banner('🏃 Fugiu um! Vai apanhá-lo!', 1800);
+    diz('Fugiu um mauzão! Vai à rua e apanha-o outra vez.', true);
+    if (!presos.length) saiGuarda();
+  }
+  function desenhaGuarda(c, t) {
+    const W = G.W, H = G.H, A = areasGuarda(), k = A.k;
+    // a cela, por dentro, com riscas na parede
+    c.fillStyle = '#ffe8a3'; c.fillRect(0, 0, A.grade, A.chao);
+    c.fillStyle = 'rgba(255,255,255,0.35)'; for (let x = 0; x < A.grade; x += 60 * k) c.fillRect(x, 0, 28 * k, A.chao);
+    // o corredor, cá fora, onde estamos nós
+    c.fillStyle = '#cfd8e3'; c.fillRect(A.grade, 0, W - A.grade, A.chao);
+    c.fillStyle = '#d4a373'; c.fillRect(0, A.chao, W, H - A.chao);
+    // janela da cela e a TV
+    const jx = A.grade * 0.35, jy = A.chao - 320 * k;
+    caixa(c, jx, jy, 100 * k, 76 * k, '#90e0ef'); circ(c, jx + 74 * k, jy + 22 * k, 10 * k, '#ffd60a');
+    for (let q = 1; q < 4; q++) caixa(c, jx + q * 25 * k - 3 * k, jy, 6 * k, 76 * k, TINTAS[q]);
+    // cama
+    const cx = A.cama, cy = A.chao - 80 * k, cw = 190 * k;
+    caixa(c, cx, cy + 28 * k, cw, 34 * k, '#8d6e63'); caixa(c, cx, cy - 16 * k, 12 * k, 96 * k, '#6d4c41');
+    rr(c, cx + 12 * k, cy + 12 * k, cw - 14 * k, 26 * k, 10 * k); c.fillStyle = '#4361ee'; c.fill();
+    rr(c, cx + 16 * k, cy, 46 * k, 18 * k, 8 * k); c.fillStyle = '#ffffff'; c.fill();
+    // os mauzões (atrás da mesa os que estão sentados)
+    const mx = A.mesa;
+    guarda.maus.forEach(function (m) {
+      const p = { papel: 'mau', mascara: m.mascara, arma: m.arma, pele: m.pele, movendo: !!m.movendo, anda: m.anda, efeito: m.efeito, efT: m.efT, efCor: m.efCor, tonto: 0, sacos: 0 };
+      const fugindo = guarda.fuga && guarda.fuga.m === m;
+      c.save();
+      const quieto = !fugindo && m.alvoX == null;
+      if (quieto && m.atv === 'dorme') {
+        // deitado na cama, a dormir
+        c.translate(cx + cw - 16 * k, cy + 18 * k); c.rotate(-Math.PI / 2); c.scale(1.5 * k, 1.5 * k);   // pés à direita, cabeça na almofada
+        desenhaBoneco(c, p, 'frente', t);
+        c.restore();
+        c.font = Math.round(24 * k) + 'px sans-serif'; c.textAlign = 'center';
+        c.fillText('💤', cx + 30 * k + Math.sin(t * 2) * 6 * k, cy - 30 * k - ((t * 20) % 30) * k);
+        rr(c, cx + 70 * k, cy + 8 * k, cw - 72 * k, 28 * k, 10 * k); c.fillStyle = '#4361ee'; c.fill();
+        return;
+      }
+      c.translate(m.x, A.chao + (quieto ? -10 * k : 0)); c.scale(2 * k, 2 * k);
+      if (fugindo || m.movendo) { if ((m.dir || 1) < 0) c.scale(-1, 1); desenhaBoneco(c, p, 'lado', t); }
+      else desenhaBoneco(c, p, 'frente', t);
+      c.restore();
+      if (m.fala > 0) {
+        c.font = 'bold ' + Math.round(16 * k + 4) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        const txt = 'Está bem, está bem!', tw = c.measureText(txt).width + 20, by = A.chao - 175 * k;
+        const bx = clamp(m.x, tw / 2 + 6, W - tw / 2 - 6);
+        rr(c, bx - tw / 2, by - 18, tw, 36, 14); c.fillStyle = '#ffffff'; c.fill();
+        c.fillStyle = '#5a189a'; c.fillText(txt, bx, by + 1);
+      }
+      if (quieto && m.atv === 'cartas') {
+        c.save(); c.translate(m.x, A.chao - 98 * k);
+        const ab = Math.sin(t * 3 + m.mascara) * 0.2;
+        for (let q = 0; q < 3; q++) { c.save(); c.rotate(-0.4 + q * 0.4 + ab); caixa(c, -6 * k, -22 * k, 12 * k, 18 * k, '#ffffff'); c.fillStyle = q === 1 ? '#e63946' : '#111'; c.font = Math.round(9 * k) + 'px sans-serif'; c.textAlign = 'center'; c.fillText(q === 1 ? '♥' : '♠', 0, -10 * k); c.restore(); }
+        c.restore();
+      }
+      if (quieto && m.atv === 'come') {
+        c.font = Math.round(22 * k) + 'px sans-serif'; c.textAlign = 'center';
+        c.fillText(Math.floor(t * 2) % 2 ? '😋' : '🍲', m.x + 26 * k, A.chao - 110 * k);
+      }
+    });
+    // a mesa (à frente de quem está sentado)
+    caixa(c, mx - 70 * k, A.chao - 70 * k, 190 * k, 12 * k, '#a47148');
+    caixa(c, mx - 60 * k, A.chao - 58 * k, 10 * k, 58 * k, '#7f5539'); caixa(c, mx + 100 * k, A.chao - 58 * k, 10 * k, 58 * k, '#7f5539');
+    c.font = Math.round(26 * k) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.fillText('🍞', mx - 40 * k, A.chao - 68 * k); c.fillText('🍦', mx + 90 * k, A.chao - 68 * k);
+    for (let q = 0; q < 4; q++) caixa(c, mx + (q * 12 - 4) * k, A.chao - 74 * k, 9 * k, 4 * k, q % 2 ? '#ffffff' : '#e63946');
+    // as grades, com a porta (abre quando alguém a empurra)
+    const top = A.chao - 380 * k, pw = 90 * k;
+    const f = guarda.fuga, aberta = f && (f.fase === 'abre' || f.fase === 'sai') ? Math.min(1, f.fase === 'sai' ? 1 : f.t / 1.2) : 0;
+    caixa(c, A.grade - pw / 2 - 16 * k, top, 12 * k, A.chao - top, '#6c757d');
+    caixa(c, A.grade + pw / 2 + 4 * k, top, 12 * k, A.chao - top, '#6c757d');
+    // porta com barras (vista de lado: encolhe quando abre)
+    const dw = pw * (1 - aberta * 0.85);
+    c.save(); c.translate(A.grade, 0);
+    for (let q = 0; q < 5; q++) caixa(c, -4 * k + (q - 2) * dw / 5, top + 40 * k, 7 * k, A.chao - top - 40 * k, trancada ? '#2a9d8f' : '#adb5bd');
+    caixa(c, -dw / 2 - 4 * k, top + 40 * k, dw + 8 * k, 9 * k, '#495057');
+    caixa(c, -dw / 2 - 4 * k, A.chao - 70 * k, dw + 8 * k, 9 * k, '#495057');
+    if (trancada) { c.font = Math.round(34 * k) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🔒', 0, A.chao - 150 * k); }
+    c.restore();
+    caixa(c, 0, top - 16 * k, W, 16 * k, '#495057');
+    // os esguichos
+    guarda.jatos.forEach(function (j) { desenhaTiroCima(c, { x: j.x, y: j.y, vx: -j.v, vy: 0, r: j.r, cor: j.cor, arma: j.arma, z: 34 }, t); });
+    // nós, cá fora, com a pistola à frente
+    const meu = { papel: 'policia', arma: eu.arma, pele: eu.pele, movendo: false, efT: 0, tonto: 0, sacos: 0 };
+    c.save(); c.translate(A.eu, A.chao + 4 * k); c.scale(-2.1 * k, 2.1 * k); desenhaBoneco(c, meu, 'lado', t); c.restore();
+    // letreiro
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    const ty = sa.t + 150, msg = trancada ? '🔒 Ficam lá para sempre!' : f && f.fase !== 'volta' ? '🔫 Dispara! Ele quer fugir!' : '💂 De guarda: ' + guarda.maus.length + ' mauzões';
+    c.font = 'bold ' + Math.round(clamp(W / 24, 15, 24)) + 'px sans-serif';
+    const tw = c.measureText(msg).width + 36;
+    rr(c, W / 2 - tw / 2, ty - 24, tw, 48, 24);
+    c.fillStyle = f && f.fase !== 'volta' && Math.floor(t * 4) % 2 ? 'rgba(230,57,70,0.9)' : 'rgba(0,0,0,0.55)'; c.fill();
+    c.fillStyle = '#ffffff'; c.fillText(msg, W / 2, ty);
   }
 
   /* =====================================================================
@@ -1227,6 +1477,7 @@
         c.fillText(b.esp.ic, b.x + b.w / 2, b.y - lev + b.h / 2 - 14);
         c.font = 'bold 26px sans-serif'; c.fillStyle = '#1b1b1b';
         c.fillText(b.esp.nome.toUpperCase(), b.x + b.w / 2, b.y - lev + b.h / 2 + 46);
+        if (b.esp.tipo === 'esquadra' && trancada) { c.font = '40px sans-serif'; c.fillText('🔒', b.x + b.w - 40, b.y - lev + 40); }
         if (b.esp.tipo === 'esquadra' && presos.length) {
           for (let q = 0; q < presos.length; q++) { const px = b.x + 40 + q * 34, py = b.y - lev + 36; caixa(c, px - 14, py - 14, 28, 28, '#ffe8d6'); circ(c, px, py + 2, 9, '#f1c27d'); c.strokeStyle = '#333'; c.lineWidth = 2; for (let g = -1; g <= 1; g++) { c.beginPath(); c.moveTo(px + g * 8, py - 14); c.lineTo(px + g * 8, py + 14); c.stroke(); } }
         }
@@ -1515,7 +1766,8 @@
      ===================================================================== */
   S.draw = function (c, t) {
     if (!eu) return;
-    if (modo === 'prisao' || modo === 'escolha' || (modo === 'saindo' && prisao)) desenhaPrisao(c, t);
+    if (modo === 'guarda') desenhaGuarda(c, t);
+    else if (modo === 'prisao' || modo === 'escolha' || (modo === 'saindo' && prisao)) desenhaPrisao(c, t);
     else if (vista === 'cima') desenhaCima(c, t);
     else desenha3D(c, t);
     if (modo === 'rua' || modo === 'saindo') { desenhaHud(c, t); if (!prisao) desenhaJoy(c); }
@@ -1610,6 +1862,7 @@
       presos: presos ? presos.length : 0, tiros: tiros ? tiros.length : 0,
       prisao: prisao ? { t: +prisao.t.toFixed(1), oferta: prisao.oferta } : null,
       botoes: botoes.map(function (b) { return b.nome + '@' + Math.round(b.x) + ',' + Math.round(b.y); }),
+      guarda: guarda ? { maus: guarda.maus.map(function (m) { return m.atv + ':' + Math.round(m.x); }).join(','), fuga: guarda.fuga ? guarda.fuga.fase : null } : null, trancada: trancada,
       stats: stats
     };
   };
@@ -1653,6 +1906,9 @@
       p.x = eu.x + (dx || 120); p.y = eu.y; p.tonto = 0; p.estado = 'anda';
       return gente.filter(function (g) { return g.papel === 'mau'; }).length;
     },
+    guarda: function () { fade = null; eu.papel = 'policia'; if (eu.veiculo) saiVeiculo(true); entraGuarda(); if (fade) { fade.fn(); fade = null; } return modo; },
+    fuga: function () { if (guarda) { guarda.cd = 0; atualizaGuarda(0.001); } return guarda && guarda.fuga ? guarda.fuga.fase : null; },
+    tranca: function (b) { trancada = b == null ? !trancada : !!b; return trancada; },
     disparaA: function () { const p = gente.find(function (g) { return g.papel !== eu.papel && g.papel !== 'civil'; }); if (!p) return null; eu.a = Math.atan2(p.y - eu.y, p.x - eu.x); eu.cd = 0; dispara(eu, true); return tiros.length; }
   };
 
