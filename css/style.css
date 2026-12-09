@@ -1236,4 +1236,5 @@ body.scene-morcegonegro.mn-mar #btnDoor { right: calc(132px + env(safe-area-inse
 /* dentro do tubarão anda-se como no mar (mn-mar continua ligado): mn-boca não esconde nada */
 #btnPlayMorcegoNegro { background: linear-gradient(#5a189a, #10002b); }
 #btnPlayNaveBranca { background: linear-gradient(#caf0f8, #0077b6); }
+#btnPlayCarrosVoadores { background: linear-gradient(#ffd60a, #1e6fd9); }
 #btnPlayPolicias { background: linear-gradient(#4361ee, #5a189a); }
