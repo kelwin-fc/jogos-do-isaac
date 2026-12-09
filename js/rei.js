@@ -18,6 +18,13 @@
    - No último castelo está o Rei Vermelho, lá no alto da torre. Quando fica da nossa
      equipa, conquistámos o REINO TODO e ganhámos: festa com fogo de artifício e a coroa
      grande. Depois começa outra volta ao reino, mais difícil.
+   - 2026-12-09, o Isaac: "Quando eu conquistar o último reino, ficamos em cima nesse
+     reino e depois não vamos outra vez começar, mas é outro reino, tipo reino do outono."
+     Agora, no fim, o rei salta para o alto da torre do castelo conquistado e fica lá em
+     cima a ver o reino, com fogo de artifício. Depois não se volta ao início: vamos para
+     um REINO NOVO, com outra estação: Outono 🍂 (folhas a cair), Inverno ❄️ (neve),
+     Primavera 🌸 (pétalas) e Verão ☀️ (borboletas). Cada reino tem os seus 5 castelos,
+     a equipa vem connosco e o reino a que se chegou fica guardado (localStorage).
    - Nunca há derrota: sem corações o rei senta-se a descansar um bocadinho e volta. */
 (function () {
   window.G = window.G || {};
@@ -33,11 +40,28 @@
     { id: 'montanha', nome: 'As montanhas de neve', fala: 'As montanhas de neve! Está quase!', ceu: ['#bde0fe', '#f1faee'], monte: '#adb5bd', perto: '#6c757d', chao: '#8fbc8f', caminho: '#b08968', grupos: 11, muralha: 5 },
     { id: 'capital', nome: 'O castelo do Rei Vermelho', fala: 'O castelo do Rei Vermelho! Vamos ganhar o reino!', ceu: ['#ffb4a2', '#ffe5d9'], monte: '#b5838d', perto: '#6d6875', chao: '#7cb518', caminho: '#c08552', grupos: 12, muralha: 6, rei: true }
   ];
+  // os reinos, um a seguir ao outro (o 1.º é o de sempre; depois as estações, e voltam)
+  const ESTACOES = [
+    { id: 'verde', nome: 'O Reino Verde', curto: 'Verde', emoji: '🏰' },
+    { id: 'outono', nome: 'O Reino do Outono', curto: 'Outono', emoji: '🍂', ceu: ['#f4a261', '#ffe8cc'], monte: '#bc6c25', perto: '#e76f51', chao: '#c79a4b', caminho: '#9c6b3f',
+      folhas: ['#e76f51', '#f4a261', '#e9c46a', '#d62828', '#f77f00'], cai: 'folhas', sol: '#ffb703' },
+    { id: 'inverno', nome: 'O Reino do Inverno', curto: 'Inverno', emoji: '❄️', ceu: ['#9fb8cf', '#eef6fb'], monte: '#b8c9da', perto: '#ffffff', chao: '#f1f5f9', caminho: '#cbd5e1',
+      neve: true, cai: 'neve', sol: '#fff3b0' },
+    { id: 'primavera', nome: 'O Reino da Primavera', curto: 'Primavera', emoji: '🌸', ceu: ['#bde0fe', '#fff0f6'], monte: '#b5e48c', perto: '#ffafcc', chao: '#99d98c', caminho: '#e9c46a',
+      folhas: ['#ffafcc', '#ffc8dd', '#fde2e4', '#cdb4db'], flores: true, cai: 'petalas' },
+    { id: 'verao', nome: 'O Reino do Verão', curto: 'Verão', emoji: '☀️', ceu: ['#00b4d8', '#caf0f8'], monte: '#70e000', perto: '#2d6a4f', chao: '#38b000', caminho: '#f6bd60',
+      girassois: true, cai: 'borboletas', sol: '#ffd60a', solGrande: true }
+  ];
+  const CHAVE_REINO = 'isaacReiReino';
+  function estDe(n) { return n <= 0 ? ESTACOES[0] : ESTACOES[1 + (n - 1) % 4]; }
+  function EST() { return estDe(reino); }
+  function carregaReino() { try { return Math.max(0, parseInt(localStorage.getItem(CHAVE_REINO), 10) || 0); } catch (e) { return 0; } }
+  function guardaReino() { try { localStorage.setItem(CHAVE_REINO, '' + reino); } catch (e) { /* sem armazenamento */ } }
   const AZUL = { tunica: '#1e6fd9', escuro: '#164e9c', capa: '#1e6fd9' };
   const VERM = { tunica: '#d62828', escuro: '#9d0208', capa: '#d62828' };
 
   let rei, ents, setas, setasChao, parts, textos, camX, terra, ronda, tempo, castelo, LEN;
-  let fase, faseT, cornetaCd, conquistados, festa;
+  let fase, faseT, cornetaCd, conquistados, festa, reino = 0, zoom = 1, saltoFesta = null;
 
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function h01(n) { const v = Math.sin(n * 127.1 + 3.3) * 43758.5; return v - Math.floor(v); }
@@ -52,11 +76,14 @@
   }
   function fala(t) { if (G.audio.fala) G.audio.fala(t); }
   function sfx(n) { G.audio.sfx(n); }
-  function T() { return TERRAS[terra]; }
+  // a terra com as cores da estação do reino em que estamos
+  function T() { return Object.assign({}, TERRAS[terra], EST(), { id: TERRAS[terra].id, nome: TERRAS[terra].nome }); }
   function texto(t, x, y) { textos.push({ t: t, x: x, y: y, life: 1.3, age: 0 }); }
 
   S.enter = function () {
-    ronda = 1; tempo = 0; conquistados = 0; festa = null;
+    reino = carregaReino();
+    ronda = 1 + Math.min(3, Math.floor(reino / 2));
+    tempo = 0; conquistados = 0; festa = null; zoom = 1; saltoFesta = null;
     comecaTerra(0, 0);
   };
 
@@ -94,9 +121,14 @@
       const tipo = k % 4 === 3 ? 'cavaleiro' : 'arqueiro';
       ents.push(soldado(tipo, rei.x - 120 - k * 60, 'nosso'));
     }
-    fase = 'joga'; faseT = 0; cornetaCd = 0;
-    G.banner('👑 ' + T().nome, 2400);
-    fala(T().fala);
+    fase = 'joga'; faseT = 0; cornetaCd = 0; zoom = 1; saltoFesta = null;
+    if (i === 0 && reino > 0) {
+      G.banner(EST().emoji + ' ' + EST().nome + ' ' + EST().emoji, 3200);
+      fala('Bem-vindo ao ' + EST().nome.replace(/^O /, '') + '! ' + T().fala);
+    } else {
+      G.banner('👑 ' + T().nome, 2400);
+      fala(T().fala);
+    }
   }
 
   function soldado(tipo, x, equipa) {
@@ -225,14 +257,39 @@
       if (faseT > 2.2) comecaTerra((terra + 1) % TERRAS.length, equipa().filter(function (e) { return !e.vaiCasa; }).length);
       return;
     }
-    if (fase === 'festa') {
+    if (fase === 'festa') {           // o rei em cima do castelo conquistado, a ver o reino
       faseT += dt;
-      if (Math.random() < dt * 6) fogo(camX + rnd(100, vw() - 100), rnd(-vh() * 0.6, -vh() * 0.3));
+      setas = [];
+      const L = festaLetreiro();
+      const alvoZ = clamp((chaoY() - L.fundo - 30) / 600, 0.45, 1);
+      zoom += (alvoZ - zoom) * Math.min(1, dt * 1.5);
+      camX += (castelo.x - vw() / 2 - camX) * Math.min(1, dt * 2);
+      // o grande salto até ao alto da torre
+      const sf = saltoFesta, k = clamp((faseT - 0.6) / 1.6, 0, 1);
+      if (k > 0 && k < 1) { rei.galope += dt * 14; }
+      const e2 = k * k * (3 - 2 * k);
+      rei.x = sf.x0 + (castelo.x - sf.x0) * e2;
+      rei.y = sf.y0 + (sf.y1 - sf.y0) * e2 - Math.sin(k * Math.PI) * 260;
+      rei.dir = 1; rei.descansa = 0; rei.coracoes = MAXC;
+      if (k >= 1 && !sf.chegou) {
+        sf.chegou = true; sfx('tada'); G.shake = 0.25;
+        estrelinhas(castelo.x, sf.y1 - 60, 24, '#ffd166');
+        G.banner('👑 O rei está no alto do castelo! O reino é nosso!', 3200);
+        fala('Viva o rei! Daqui de cima vê-se o reino todo!');
+      }
+      if (faseT > 1 && Math.random() < dt * 5) fogo(castelo.x + rnd(-vw() * 0.6, vw() * 0.6), rnd(-700, -420));
       for (const e of ents) e.festa = 1;
-      if (faseT > 10) {
-        ronda++;
-        G.banner('👑 Outra volta ao reino! Agora é mais difícil', 2600);
-        comecaTerra(0, 0);
+      if (faseT > 6.5 && !sf.disse) {
+        sf.disse = true;
+        const prox = estDe(reino + 1);
+        fala('Agora vamos para o ' + prox.nome.replace(/^O /, '') + '!');
+      }
+      if (faseT > 11) {
+        // não se volta ao início: vamos para um reino novo, e a equipa vem connosco
+        const leva = equipa().filter(function (e) { return !e.vaiCasa; }).length;
+        reino++; guardaReino(); conquistados = 0;
+        ronda = 1 + Math.min(3, Math.floor(reino / 2));
+        comecaTerra(0, leva);
       }
       return;
     }
@@ -349,7 +406,10 @@
       for (let k = 0; k < 10; k++) estrelinhas(castelo.x + rnd(-200, 200), -260 + rnd(-60, 60), 3, ['#4cc9f0', '#ffd166', '#ffffff'][k % 3]);
       if (T().rei) {
         fase = 'festa'; faseT = 0;
-        G.banner('🏆 GANHASTE O REINO TODO! 👑', 6000);
+        // o Rei Vermelho (agora amigo) desce para a muralha, para o rei ficar no alto da torre
+        for (const e of ents) if (e.tipo === 'reimau') { e.x = castelo.x + 150; e.y = -230; }
+        saltoFesta = { x0: rei.x, y0: rei.y, y1: -230 - 110 - 22 };
+        G.banner('🏆 GANHASTE O REINO TODO! 👑', 2600);
         fala('Conquistámos o reino todo! Ganhámos! Viva o rei!');
         G.addStars(20);
         return;
@@ -378,7 +438,9 @@
     const vs = vscale(), W = vw(), H = vh(), chao = chaoY();
     c.save(); c.scale(vs, vs);
     fundo(c, W, H, chao, t);
-    c.save(); c.translate(-camX, chao);
+    c.save();
+    // (na festa a câmara afasta-se um bocadinho para se ver o rei no alto da torre)
+    c.translate(W / 2, chao); c.scale(zoom, zoom); c.translate(-camX - W / 2, 0);
     for (const s of setasChao) setaNoChao(c, s);
     desenhaCastelo(c, t);
     // primeiro os da muralha (estão atrás das ameias? não: em cima delas), depois o chão
@@ -397,6 +459,7 @@
     c.globalAlpha = 1;
     // a seta a apontar para o castelo quando ele ainda não se vê
     c.restore();
+    clima(c, W, H, t);
     if (fase === 'festa') desenhaFesta(c, W, H, t);
     c.restore();
     hud(c, t);
@@ -407,8 +470,13 @@
     const g = c.createLinearGradient(0, 0, 0, chao);
     g.addColorStop(0, d.ceu[0]); g.addColorStop(1, d.ceu[1]);
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    // sol
-    c.fillStyle = 'rgba(255,214,10,.9)'; c.beginPath(); c.arc(W * 0.8, H * 0.16, 38, 0, TAU); c.fill();
+    // sol (no Verão é grande e tem raios)
+    const sx = W * 0.8, sy = H * 0.16, sr = d.solGrande ? 56 : 38;
+    if (d.solGrande) {
+      c.strokeStyle = 'rgba(255,214,10,.7)'; c.lineWidth = 6;
+      for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + t * 0.3; c.beginPath(); c.moveTo(sx + Math.cos(a) * (sr + 10), sy + Math.sin(a) * (sr + 10)); c.lineTo(sx + Math.cos(a) * (sr + 30), sy + Math.sin(a) * (sr + 30)); c.stroke(); }
+    }
+    c.fillStyle = d.sol || 'rgba(255,214,10,.9)'; c.beginPath(); c.arc(sx, sy, sr, 0, TAU); c.fill();
     // nuvens
     for (let i = 0; i < 5; i++) {
       const x = ((i * 380 - camX * 0.1 + t * 12) % (W + 400) + W + 400) % (W + 400) - 200;
@@ -419,8 +487,8 @@
       const alt = 160 + h01(i) * 120;
       c.fillStyle = d.monte;
       c.beginPath(); c.moveTo(x - 300, chao); c.lineTo(x, chao - alt); c.lineTo(x + 300, chao); c.fill();
-      if (d.id === 'montanha') {
-        c.fillStyle = '#f8f9fa';
+      if (d.id === 'montanha' || d.neve) {
+        c.fillStyle = d.neve ? '#ffffff' : '#f8f9fa';
         c.beginPath(); c.moveTo(x - 70, chao - alt + 54); c.lineTo(x, chao - alt); c.lineTo(x + 70, chao - alt + 54); c.lineTo(x + 25, chao - alt + 40); c.lineTo(x, chao - alt + 58); c.lineTo(x - 25, chao - alt + 40); c.fill();
       }
     });
@@ -429,18 +497,23 @@
     // coisas mais perto: moinhos, árvores, rio, rochas
     rep(W, 0.55, 300, function (x, i) {
       const k = h01(i + 11);
-      if (d.id === 'aldeia') { if (k < 0.35) moinho(c, x, chao - 20, t + i); else if (k < 0.75) casinha(c, x, chao - 18, i); else arvore(c, x, chao - 16, d.perto); }
-      else if (d.id === 'floresta') { arvore(c, x, chao - 16, d.perto); if (k < 0.5) arvore(c, x + 120, chao - 10, d.monte); }
-      else if (d.id === 'rio') { if (k < 0.5) arvore(c, x, chao - 16, d.perto); else casinha(c, x, chao - 18, i); }
+      if (d.id === 'aldeia') { if (k < 0.35) moinho(c, x, chao - 20, t + i); else if (k < 0.75) casinha(c, x, chao - 18, i); else arvore(c, x, chao - 16, d.perto, i); }
+      else if (d.id === 'floresta') { arvore(c, x, chao - 16, d.perto, i); if (k < 0.5) arvore(c, x + 120, chao - 10, d.folhas ? d.perto : d.monte, i + 1); }
+      else if (d.id === 'rio') { if (k < 0.5) arvore(c, x, chao - 16, d.perto, i); else casinha(c, x, chao - 18, i); }
       else if (d.id === 'montanha') { if (k < 0.6) pinheiro(c, x, chao - 14); else rocha(c, x, chao - 10); }
-      else { if (k < 0.5) casinha(c, x, chao - 18, i); else arvore(c, x, chao - 16, d.perto); }
+      else { if (k < 0.5) casinha(c, x, chao - 18, i); else arvore(c, x, chao - 16, d.perto, i); }
+      // no Verão há girassóis e na Primavera flores pelo chão
+      if (d.girassois && h01(i + 31) < 0.6) girassol(c, x + 150, chao - 14, t + i);
+      if (d.flores) for (let f = 0; f < 4; f++) florzinha(c, x + 60 + f * 50, chao - 32 - h01(i + f) * 8, d.folhas[(Math.abs(i) + f) % d.folhas.length]);
     });
     // o chão e o caminho
     c.fillStyle = d.chao; c.fillRect(0, chao - 22, W, H - chao + 22);
     if (d.id === 'rio') {
-      c.fillStyle = '#4cc9f0'; c.fillRect(0, chao - 30, W, 10);
+      // no Inverno o rio está gelado
+      c.fillStyle = d.neve ? '#bde0fe' : '#4cc9f0'; c.fillRect(0, chao - 30, W, 10);
       c.fillStyle = 'rgba(255,255,255,.6)';
-      for (let x = -((camX * 0.9 + t * 40) % 80); x < W; x += 80) c.fillRect(x, chao - 27, 30, 3);
+      const corre = d.neve ? 0 : t * 40;
+      for (let x = -((camX * 0.9 + corre) % 80); x < W; x += 80) c.fillRect(x, chao - 27, 30, 3);
     }
     c.fillStyle = d.caminho; c.fillRect(0, chao - 6, W, 30);
     c.fillStyle = 'rgba(0,0,0,.08)';
@@ -451,10 +524,66 @@
     const off = camX * par, i0 = Math.floor((off - 400) / passo), i1 = Math.ceil((off + W + 400) / passo);
     for (let i = i0; i <= i1; i++) fn(i * passo - off + h01(i * 7) * passo * 0.4, i);
   }
-  function arvore(c, x, y, cor) {
+  function arvore(c, x, y, cor, i) {
+    const d = T();
     c.fillStyle = '#7f5539'; c.fillRect(x - 7, y - 60, 14, 60);
+    if (d.neve) {
+      // no Inverno as árvores não têm folhas: ramos com neve por cima
+      c.strokeStyle = '#7f5539'; c.lineWidth = 6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, y - 56); c.lineTo(x - 30, y - 100); c.moveTo(x, y - 66); c.lineTo(x + 32, y - 108); c.moveTo(x, y - 60); c.lineTo(x, y - 118); c.stroke();
+      c.fillStyle = '#ffffff';
+      for (const p of [[-30, -102], [32, -110], [0, -120]]) { c.beginPath(); c.ellipse(x + p[0], y + p[1], 12, 6, 0, 0, TAU); c.fill(); }
+      return;
+    }
+    if (d.folhas) cor = d.folhas[Math.abs(i || 0) % d.folhas.length];
     c.fillStyle = cor;
     c.beginPath(); c.arc(x, y - 80, 40, 0, TAU); c.arc(x - 28, y - 58, 28, 0, TAU); c.arc(x + 28, y - 58, 28, 0, TAU); c.fill();
+    if (d.flores) {         // flores brancas e cor-de-rosa na Primavera
+      for (let k = 0; k < 7; k++) { c.fillStyle = k % 2 ? '#ffffff' : '#ff8fab'; c.beginPath(); c.arc(x - 40 + h01(k + (i || 0)) * 80, y - 110 + h01(k * 3 + (i || 0)) * 70, 5, 0, TAU); c.fill(); }
+    }
+  }
+  function girassol(c, x, y, t) {
+    c.strokeStyle = '#2d6a4f'; c.lineWidth = 5; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 70); c.stroke();
+    c.save(); c.translate(x, y - 76); c.rotate(Math.sin(t) * 0.1);
+    c.fillStyle = '#ffd60a';
+    for (let k = 0; k < 10; k++) { c.rotate(TAU / 10); c.beginPath(); c.ellipse(0, -16, 6, 11, 0, 0, TAU); c.fill(); }
+    c.fillStyle = '#7f4f24'; c.beginPath(); c.arc(0, 0, 10, 0, TAU); c.fill();
+    c.restore();
+  }
+  function florzinha(c, x, y, cor) {
+    c.strokeStyle = '#2d6a4f'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y + 14); c.lineTo(x, y); c.stroke();
+    c.fillStyle = cor;
+    for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; c.beginPath(); c.arc(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 4, 0, TAU); c.fill(); }
+    c.fillStyle = '#ffd60a'; c.beginPath(); c.arc(x, y, 3, 0, TAU); c.fill();
+  }
+  // o tempo que faz em cada reino: folhas, neve, pétalas ou borboletas a passar no ecrã
+  function clima(c, W, H, t) {
+    const d = T();
+    if (!d.cai) return;
+    const n = d.cai === 'neve' ? 60 : (d.cai === 'borboletas' ? 8 : 26);
+    for (let k = 0; k < n; k++) {
+      const vel = 40 + h01(k + 3) * 60, lado = Math.sin(t * (0.8 + h01(k) ) + k) * 30;
+      let x = ((h01(k) * (W + 100) - camX * 0.3 * zoom - t * (d.cai === 'neve' ? 10 : 30)) % (W + 100) + W + 100) % (W + 100) - 50 + lado;
+      let y = ((h01(k + 9) * (H + 60) + t * vel) % (H + 60)) - 30;
+      if (d.cai === 'borboletas') { y = H * (0.25 + h01(k + 9) * 0.45) + Math.sin(t * 2 + k) * 30; x = ((h01(k) * W + t * 50 - camX * 0.2) % (W + 100) + W + 100) % (W + 100) - 50; }
+      c.save(); c.translate(x, y);
+      if (d.cai === 'neve') {
+        c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.arc(0, 0, 2 + h01(k + 5) * 4, 0, TAU); c.fill();
+      } else if (d.cai === 'folhas') {
+        c.rotate(t * 2 + k); c.fillStyle = d.folhas[k % d.folhas.length];
+        c.beginPath(); c.ellipse(0, 0, 9, 5, 0, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(90,50,20,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-9, 0); c.lineTo(9, 0); c.stroke();
+      } else if (d.cai === 'petalas') {
+        c.rotate(t * 1.5 + k); c.fillStyle = k % 3 ? '#ffc8dd' : '#ffffff';
+        c.beginPath(); c.ellipse(0, 0, 6, 3.5, 0, 0, TAU); c.fill();
+      } else {
+        const asa = Math.abs(Math.sin(t * 12 + k)) * 0.8 + 0.2;
+        c.fillStyle = ['#ff70a6', '#ff9770', '#70d6ff', '#e9ff70'][k % 4];
+        c.beginPath(); c.ellipse(-6, 0, 8 * asa, 10, -0.3, 0, TAU); c.ellipse(6, 0, 8 * asa, 10, 0.3, 0, TAU); c.fill();
+        c.fillStyle = '#333'; c.fillRect(-1.5, -8, 3, 16);
+      }
+      c.restore();
+    }
   }
   function pinheiro(c, x, y) {
     c.fillStyle = '#7f5539'; c.fillRect(x - 6, y - 26, 12, 26);
@@ -472,6 +601,7 @@
     c.fillStyle = '#bc4749'; c.beginPath(); c.moveTo(x - 50, y - 58); c.lineTo(x, y - 100); c.lineTo(x + 50, y - 58); c.fill();
     c.fillStyle = '#7f5539'; c.fillRect(x - 10, y - 32, 20, 32);
     c.fillStyle = '#a2d2ff'; c.fillRect(x + 16, y - 48, 16, 14); c.fillRect(x - 32, y - 48, 16, 14);
+    if (T().neve) { c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(x - 50, y - 58); c.lineTo(x, y - 100); c.lineTo(x + 50, y - 58); c.lineTo(x + 34, y - 64); c.lineTo(x, y - 88); c.lineTo(x - 34, y - 64); c.fill(); }
   }
   function moinho(c, x, y, t) {
     c.fillStyle = '#f8f9fa'; c.beginPath(); c.moveTo(x - 28, y); c.lineTo(x - 18, y - 110); c.lineTo(x + 18, y - 110); c.lineTo(x + 28, y); c.fill();
@@ -511,6 +641,7 @@
     }
     c.fillStyle = pedra;
     for (let k = 0; k < w / 40; k++) c.fillRect(x0 + k * 40, -h - 22, 26, 24);
+    if (T().neve) { c.fillStyle = '#ffffff'; for (let k = 0; k < w / 40; k++) c.fillRect(x0 + k * 40 - 2, -h - 26, 30, 7); }
     // a torre do meio, mais alta (no último castelo é lá que está o Rei Vermelho)
     if (T().rei) {
       c.fillStyle = escura; c.fillRect(x - 60, -h - 110, 120, 110);
@@ -655,7 +786,8 @@
 
   function desenhaRei(c, t) {
     c.save(); c.translate(rei.x, rei.y);
-    c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(0, 2 - rei.y, 64, 9, 0, 0, TAU); c.fill();
+    const emCima = fase === 'festa';
+    if (!emCima) { c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(0, 2 - rei.y, 64, 9, 0, 0, TAU); c.fill(); }
     if (rei.inv > 0 && Math.floor(t * 12) % 2 === 0 && rei.descansa <= 0) c.globalAlpha = 0.5;
     if (rei.dir < 0) c.scale(-1, 1);
     if (rei.descansa > 0) {
@@ -666,7 +798,7 @@
       c.fillText('💤', -60, -130 - (t * 30) % 30);
     } else {
       cavalo(c, rei.galope, '#f1f3f5', '#1e6fd9');
-      c.save(); c.translate(-4, -70); pessoa(c, AZUL, { sentado: true, coroa: true, capa: true, t: t, arco: rei.arco }); c.restore();
+      c.save(); c.translate(-4, -70); pessoa(c, AZUL, { sentado: true, coroa: true, capa: true, t: t, arco: rei.arco, festa: emCima && saltoFesta && saltoFesta.chegou }); c.restore();
     }
     c.restore();
     // a setinha amarela por cima do rei
@@ -716,14 +848,20 @@
     c.globalAlpha = 1;
   }
 
+  // onde fica o letreiro da festa: ao alto (telemóvel) vai para baixo dos corações e castelinhos
+  function festaLetreiro() {
+    const W = vw(), alto = G.W < 560 && G.H > G.W;
+    const y = alto ? 215 / vscale() : Math.min(vh() * 0.1, 70) + 40, tam = Math.min(40, W / 16);
+    return { y: y, tam: tam, alto: alto, fundo: y + 50 + tam * 1.8 };
+  }
   function desenhaFesta(c, W, H, t) {
-    c.save(); c.translate(W / 2, H * 0.3 + Math.sin(t * 3) * 8);
-    const k = 3.6 + Math.sin(t * 4) * 0.2;
-    coroa(c, 0, 0, 14 * k);
-    c.fillStyle = '#e63946'; c.beginPath(); c.arc(-5 * k, -2 * k, 2 * k, 0, TAU); c.fill();
-    c.fillStyle = '#4cc9f0'; c.beginPath(); c.arc(5 * k, -2 * k, 2 * k, 0, TAU); c.fill();
-    c.restore();
-    G.gfx.label(c, 'GANHASTE O REINO TODO!', W / 2, H * 0.3 + 90, 40, '#1e6fd9', 'center');
+    // o letreiro fica lá em cima, para se ver o rei no alto do castelo
+    const L = festaLetreiro(), y = L.y, tam = L.tam;
+    G.gfx.label(c, 'O REINO É NOSSO!', W / 2, y + 50, tam, '#1e6fd9', 'center');
+    if (faseT > 6.5) {
+      const p = estDe(reino + 1);
+      G.gfx.label(c, 'A seguir: ' + p.emoji + ' ' + p.nome, W / 2, y + 50 + tam * 1.3, tam * 0.8, '#7a3e00', 'center');
+    }
   }
 
   function hud(c, t) {
@@ -742,6 +880,8 @@
     }
     G.gfx.star(c, 30, 76, 16, '#ffd166', 0);
     G.gfx.label(c, '' + G.state.stars, 54, 77, 26, '#b56b00');
+    // o reino em que estamos
+    G.gfx.label(c, EST().emoji + ' ' + EST().curto, 100, 77, 22, '#3d2c1e');
     // os cinco castelos do reino: os nossos com bandeira azul
     for (let i = 0; i < TERRAS.length; i++) {
       const x = 34 + i * 46, y = 132, atual = i === terra;
@@ -778,12 +918,15 @@
   }
 
   S.debug = function () {
-    return { terra: T().id, fase: fase, ronda: ronda, x: Math.round(rei.x), coracoes: rei.coracoes, descansa: rei.descansa > 0,
+    return { reino: reino, estacao: EST().id, terra: T().id, fase: fase, ronda: ronda, x: Math.round(rei.x), coracoes: rei.coracoes, descansa: rei.descansa > 0,
       vermelhos: vermelhos().length, equipa: equipa().length, muralha: ents.filter(function (e) { return e.muralha && e.equipa === 'mau'; }).length,
       castelo: castelo.conquistado, aberto: +castelo.aberto.toFixed(2), setas: setas.length, conquistados: conquistados, camX: Math.round(camX) };
   };
   S.api = {
     vaiPara: function (i) { comecaTerra(i, equipa().length); },
+    reino: function (n) { reino = n; guardaReino(); ronda = 1 + Math.min(3, Math.floor(reino / 2)); comecaTerra(0, 0); },
+    // ganha o castelo onde estamos (para testar a festa)
+    ganha: function () { for (const e of ents) if (e.equipa === 'mau' && e.muralha) { e.equipa = 'nosso'; e.hp = 0; } },
     rei: function () { return rei; }, ents: function () { return ents; }, castelo: function () { return castelo; }
   };
 

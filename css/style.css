@@ -1178,6 +1178,8 @@ body.scene-morcegonegro.mn-pe #btnDoor {
   right: calc(122px + env(safe-area-inset-right));
   bottom: calc(20px + env(safe-area-inset-bottom));
 }
+/* na moto de corrida o botão dos morcegos é o TURBO 💨 (a moto não dispara) */
+body.scene-morcegonegro.mn-moto #btnFire { background: rgba(255, 159, 28, 0.7); }
 body.scene-morcegonegro.mn-festa .ctl,
 body.scene-morcegonegro.mn-festa .pedal { display: none !important; }
 @media (max-width: 420px) {
