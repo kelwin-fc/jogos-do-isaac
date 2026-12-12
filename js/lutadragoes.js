@@ -61,6 +61,11 @@
     { ic: '🐢', x: ILHA0 + 1380, alto: 0, nome: 'tartaruga' }
   ];
   function naIlha(x) { return x > ILHA0 && x < ILHA1; }
+  // 🌿 os arbustos e a erva alta onde o leão se esconde para caçar
+  const ARBUSTOS = [];
+  for (let x = 640; x < PRAIA - 150; x += 380) ARBUSTOS.push(x);
+  ARBUSTOS.push(ILHA0 + 300, ILHA0 + 820, ILHA0 + 1450);
+  function atrasArbusto(x) { return ARBUSTOS.some(function (b) { return Math.abs(b - x) < 80; }); }
   function emAgua(x) { return x > MAR && !naIlha(x); }
   function fundoMax(wx) {
     const d = wx < ILHA0 ? ILHA0 - wx : wx > ILHA1 ? wx - ILHA1 : 0;   // perto da ilha o fundo sobe
@@ -371,7 +376,7 @@
 
   function carregou(n) {
     const I = G.input;
-    const teclas = { fogo: 'fire', garra: 'horn', trans: 'chama', super: 'desliza', salta: 'jump', ladra: 'horn', come: 'fire', porta: 'campo', sair: 'campo', historia: 'desliza', mota: 'campo', turbo: 'fire', ruge: 'horn', patada: 'fire', golfinho: 'chama', desce: 'desliza', bau: 'campo', gruta: 'campo', ovo: 'fire', eco: 'horn' };
+    const teclas = { fogo: 'fire', garra: 'horn', trans: 'chama', super: 'desliza', salta: 'jump', ladra: 'horn', come: 'fire', porta: 'campo', sair: 'campo', historia: 'desliza', mota: 'campo', turbo: 'fire', ruge: 'horn', patada: 'fire', golfinho: 'chama', desce: 'desliza', esconde: 'campo', bau: 'campo', gruta: 'campo', ovo: 'fire', eco: 'horn' };
     return !!just[n] || !!(teclas[n] && I && I.just && I.just[teclas[n]]);
   }
   function segura(n) {
@@ -434,6 +439,7 @@
         poe({ nome: 'ladra', ic: C.forma === 'leao' ? '🦁' : '🐶', cor: C.forma === 'leao' ? '#d9a441' : '#e76f51', r: R * 1.1 });
         poe({ nome: 'salta', ic: '⬆', cor: '#2a9d8f' });
         poe({ nome: 'trans', ic: prox, cor: '#2ec27e', mini: '🔄' });
+        if (C.forma === 'leao' && !emAgua(C.x)) poe({ nome: 'esconde', ic: '🌿', cor: C.agachado ? '#2d6a4f' : '#52b788', pisca: C.agachado });
         if (agua && C.x > MAR + 60) poe({ nome: 'desce', ic: '⬇', cor: '#023e8a' });   // mergulhar
         if (pertoAgua(C.x) && !(C.fundo > 5)) poe({ nome: 'mota', ic: '🚤', cor: '#0077b6', pisca: C.x < MAR + 300 });
       } else {
@@ -1029,11 +1035,26 @@
     } else if (animal()) {
       const leao = C.forma === 'leao';
       // no mar nada-se (mais devagar); o leão corre mais e na água fica mais forte ("ir à água mais forte")
-      const vel = noMar ? (leao ? 270 : 150) : (leao ? 310 : 230);
-      C.vx = (C.vx || 0) + (v.x * vel - (C.vx || 0)) * Math.min(1, dt * 10);
+      if (!leao || noMar) C.agachado = false;
+      if (leao && !noMar && carregou('esconde')) {
+        C.agachado = !C.agachado; sfx(C.agachado ? 'hop' : 'whoosh');
+        if (C.agachado) { diz(atrasArbusto(C.x) ? 'Escondido na erva! Devagarinho...' : 'Agachado! Vai para trás de um arbusto 🌿', true); if (!avisos.caca) { avisos.caca = true; banner('🌿 Escondido e devagar, as gazelas não te veem! Perto delas: ⬆ SALTA!', 3000); } }
+      }
+      const vel = noMar ? (leao ? 270 : 150) : (leao ? (C.agachado ? 110 : 310) : 230);
+      if (!(C.pulo && C.h > 0)) C.vx = (C.vx || 0) + (v.x * vel - (C.vx || 0)) * Math.min(1, dt * 10);
       if (leao && noMar && !avisos.leaoAgua) { avisos.leaoAgua = true; banner('💪 O leão na água fica MAIS FORTE!', 2400); diz('Na água o leão fica mais forte!', true); }
       mergulho(dt, v, leao ? 260 : 190);
-      if (carregou('salta') && C.h <= 0 && C.fundo <= 0) { C.vh = noMar ? 380 : (leao ? 620 : 520); sfx(noMar ? 'splash' : 'hop'); }
+      if (carregou('salta') && C.h <= 0 && C.fundo <= 0) {
+        if (leao && !noMar) {
+          // 🦁 o pulo de caça: grande e para a frente
+          const alvo = gaz.filter(function (g) { return !g.laco && !g.escapou && (g.x - C.x) * C.face > -20 && Math.abs(g.x - C.x) < 420; })
+            .sort(function (a, b) { return Math.abs(a.x - C.x) - Math.abs(b.x - C.x); })[0];
+          if (alvo) C.face = alvo.x > C.x ? 1 : -1;
+          C.vh = 640; C.vx = C.face * (alvo ? clamp(Math.abs(alvo.x - C.x) * 1.15, 260, 640) : 520);
+          C.pulo = true; C.puloApanhou = false; C.agachado = false;
+          sfx('boing'); texto('ROAR!', sx(C.x) + C.face * 40 * k, chaoY - 130 * k - camY, '#ffd166', 1.1);
+        } else { C.vh = noMar ? 380 : (leao ? 620 : 520); sfx(noMar ? 'splash' : 'hop'); }
+      }
       if (carregou('ladra')) { if (leao) ruge(); else ladra(); if (noMar) brincaMar(); }
       if (carregou('mota') && pertoAgua(C.x) && C.fundo <= 5) {
         C.fundo = 0;
@@ -1042,7 +1063,11 @@
         banner('🚤 A MOTA DE ÁGUA! O dono vem connosco!', 2000); diz('Uma mota de água! Anda, dono, vamos depressa!', true);
       }
       C.vh -= 1500 * dt; C.h += C.vh * dt;
-      if (C.h <= 0) { if (noMar && C.vh < -200) splash(C.x, 8); C.h = 0; C.vh = 0; }
+      if (C.h <= 0) {
+        if (noMar && C.vh < -200) splash(C.x, 8);
+        C.h = 0; C.vh = 0;
+        if (C.pulo) { C.pulo = false; C.vx *= 0.3; if (!C.puloApanhou) falhouPulo(); }
+      }
       if (noMar && !C.noMar) { splash(C.x, 12); diz(leao ? 'Splash! O leão a nadar!' : 'Splash! Estamos no mar!'); }
       if (noMar && Math.abs(C.vx) > 40 && Math.random() < dt * 8) espuma(C.x - C.face * 20, 0.4);
     } else {
@@ -1227,14 +1252,21 @@
     });
     // as gazelas (só em terra: na rua e na ilha)
     if (leao && !emAgua(C.x)) {
-      const livres = gaz.filter(function (g) { return !g.laco; }).length;
+      const livres = gaz.filter(function (g) { return !g.laco && !g.escapou; }).length;
       if (livres < 2 && Math.random() < dt * 0.5) {
-        const gx = C.x + (Math.random() < 0.7 ? C.face : -C.face) * rnd(450, 750);
+        const gx = C.x + (Math.random() < 0.7 ? C.face : -C.face) * rnd(550, 850);
         if (!emAgua(gx) && gx > 80 && !(gx > MAR - 250 && gx < MAR + 10)) {
-          gaz.push({ x: gx, vx: 0, face: -1, passo: 0, laco: false });
-          if (!avisos.gaz) { avisos.gaz = true; banner('🦌 Gazelas! Corre e toca nelas a brincar!', 2400); diz('Olha, gazelas! Vamos apanhá-las a brincar!', true); }
+          gaz.push({ x: gx, vx: 0, face: Math.random() < 0.5 ? 1 : -1, passo: 0, laco: false, estado: 'pasta', alerta: 0, fogeT: 0 });
+          if (!avisos.gaz) { avisos.gaz = true; banner('🦌 Gazelas! 🌿 Esconde-te, aproxima-te devagar e ⬆ SALTA!', 3000); diz('Olha, gazelas! Escondemo-nos e depois saltamos!', true); }
         }
       }
+    }
+    // o salto apanha a gazela (a brincar: fica com um laço e vem connosco)
+    if (C.pulo && C.h > 0 && !C.puloApanhou) {
+      gaz.forEach(function (g) {
+        if (C.puloApanhou || g.laco || g.escapou || Math.abs(g.x - C.x) > 75) return;
+        C.puloApanhou = true; apanhaGazela(g);
+      });
     }
     if (!leao) gaz = gaz.filter(function (g) { return g.laco; });
     let fila = 0;
@@ -1246,25 +1278,64 @@
         let ax = C.x - C.face * (230 + fila * 60);
         if (emAgua(ax)) ax = g.x;   // fica à beira da água à nossa espera
         g.vx = clamp((ax - g.x) * 3, -360, 360);
+      } else if (g.escapou) {
+        // escapou: vai a correr esconder-se e desaparece
+        g.vx = Math.sign(g.vx || 1) * 380; g.some = (g.some || 0) + dt;
       } else {
-        const dx = g.x - C.x;
-        if (Math.abs(dx) < 330 && leao) g.vx = Math.sign(dx || 1) * 255;   // foge a brincar
-        else g.vx *= Math.pow(0.1, dt);
-        if (Math.abs(dx) < 60 && leao) {
-          g.laco = true; gazelasAmigas++; grava('lutaDragoesGazelas', gazelasAmigas);
-          sfx('magia'); estrelas(1); coracoes(sx(g.x), chaoY - 60 * k - camY, 4);
-          banner('🎀 Apanhámos a gazela a brincar! Agora é nossa amiga! (' + gazelasAmigas + ')', 2200);
-          diz('Apanhei! Agora és nossa amiga!', true);
+        const dx = g.x - C.x, d = Math.abs(dx);
+        // o leão vê-se? escondido (agachado atrás da erva) e devagar não se vê
+        const devagar = Math.abs(C.vx || 0) < 130;
+        const visto = leao && !C.pulo && (!C.agachado || (!atrasArbusto(C.x) && !devagar) || d < 70);
+        if (g.estado === 'foge') {
+          // 🏃 a perseguição: foge a correr; se se afastar muito, escapa
+          g.fogeT += dt;
+          const vf = g.fogeT < 5 ? 300 : 230;   // ao fim de um bocado cansa-se
+          g.vx = Math.sign(dx || 1) * vf;
+          if (d > 950) {
+            g.escapou = true; sfx('whoosh');
+            banner('🦌 A gazela fugiu e foi esconder-se! Tenta outra vez 🌿', 2400);
+            diz('Ela fugiu! Vamos tentar outra vez, escondidos!', true);
+          } else if (g.fogeT > 14) { g.estado = 'pasta'; g.alerta = 0; }
+        } else {
+          const meioVisto = leao && C.agachado && !atrasArbusto(C.x) && d < 300;   // agachado mas à vista: fica desconfiada
+          if (visto && d < 450) g.alerta += dt * (d < 200 ? 2.5 : 1);
+          else if (meioVisto) g.alerta += dt * 0.45;
+          else g.alerta = Math.max(0, g.alerta - dt * 0.6);
+          g.estado = g.alerta > 0.3 ? 'desconfia' : 'pasta';
+          if (g.estado === 'desconfia') { g.vx *= Math.pow(0.05, dt); g.face = dx > 0 ? -1 : 1; }   // olha para nós
+          else { g.vx = Math.sin(tempo * 0.4 + g.x) * 25; }   // a pastar devagarinho
+          if (g.alerta > 1.3 || (visto && d < 150)) comecaFuga(g, false);
         }
       }
       const nx = g.x + g.vx * dt;
-      if (emAgua(nx) || nx < 60 || (!g.laco && nx > MAR - 220 && nx < MAR + 10)) g.vx = 0;   // encurralada: não foge mais
-      else g.x = nx;
+      if (emAgua(nx) || nx < 60 || (!g.laco && nx > MAR - 220 && nx < MAR + 10)) {
+        g.vx = 0;   // encurralada: fica parada a olhar para nós
+        if (g.escapou) g.some = 9;
+      } else g.x = nx;
       if (Math.abs(g.vx) > 10) g.face = g.vx > 0 ? 1 : -1;
     });
-    // as gazelas que ficaram muito para trás vão para casa
-    gaz = gaz.filter(function (g) { return Math.abs(g.x - C.x) < 2500; });
+    // as gazelas que ficaram muito para trás vão para casa (e as que escaparam desaparecem)
+    gaz = gaz.filter(function (g) { return Math.abs(g.x - C.x) < 2500 && !(g.escapou && g.some > 1.6); });
     while (gaz.filter(function (g) { return g.laco; }).length > 5) { const i = gaz.findIndex(function (g) { return g.laco; }); gaz.splice(i, 1); }
+  }
+  function apanhaGazela(g) {
+    g.laco = true; g.estado = 'amiga'; gazelasAmigas++; grava('lutaDragoesGazelas', gazelasAmigas);
+    sfx('magia'); estrelas(2); coracoes(sx(g.x), chaoY - 60 * k - camY, 5);
+    banner('🎀 Apanhámos a gazela a brincar! Agora é nossa amiga! (' + gazelasAmigas + ')', 2200);
+    diz('Apanhei! Agora és nossa amiga!', true);
+  }
+  function comecaFuga(g, falhou) {
+    if (g.estado === 'foge') return;
+    g.estado = 'foge'; g.fogeT = 0; sfx('whoosh');
+    texto('💨', sx(g.x), chaoY - 110 * k - camY, '#ffffff', 1.2);
+    if (!avisos.fuga || tempo - avisos.fuga > 8) {
+      avisos.fuga = tempo;
+      banner(falhou ? '💨 Falhou! A gazela foge — corre atrás dela e ⬆ salta outra vez!' : '👀 Viu-nos! Foge a correr — atrás dela!', 2200);
+      diz(falhou ? 'Falhei! Corre atrás dela!' : 'Ela viu-nos! Atrás dela!', true);
+    }
+  }
+  function falhouPulo() {
+    gaz.forEach(function (g) { if (!g.laco && !g.escapou && Math.abs(g.x - C.x) < 500) comecaFuga(g, true); });
   }
   function splash(wx, n) {
     sfx('splash');
@@ -2063,7 +2134,14 @@
     }
     const cx = sx(C.x), cy = chaoY - C.h * k;
     // as gazelas, os leõezinhos e os animais do mar amigos
-    gaz.forEach(function (g) { desenhaGazela(c, sx(g.x), chaoY, k * 0.8, g.face, g.passo, g.laco); });
+    gaz.forEach(function (g) {
+      const gx = sx(g.x);
+      if (g.escapou) c.globalAlpha = clamp(1 - (g.some || 0) / 1.6, 0, 1);
+      desenhaGazela(c, gx, chaoY, k * 0.8, g.face, g.passo, g.laco);
+      c.globalAlpha = 1;
+      if (g.estado === 'desconfia') emoji(c, '❓', gx, chaoY - 125 * k + Math.sin(tempo * 8) * 3 * k, 24 * k);
+      else if (g.estado === 'foge' && !g.escapou) emoji(c, '💨', gx - g.face * 40 * k, chaoY - 40 * k, 22 * k);
+    });
     cubs.forEach(function (cb) {
       const ag = emAgua(cb.x);
       desenhaFelino(c, sx(cb.x), chaoY - 18 * k - cb.h * k + (ag ? 22 * k + (C.fundo || 0) * k * 0.9 + Math.sin(tempo * 5 + cb.x) * 3 * k : 0), k * 0.45, C.face, { passo: cb.passo, sorri: true, bebe: true, salto: cb.h > 2 });
@@ -2081,7 +2159,12 @@
       // o nosso leão (com o lenço verde): a andar, a nadar ou a mergulhar
       const ny = emAgua(C.x) ? cy + 22 * k + (C.fundo || 0) * k + Math.sin(tempo * 5) * 3 * k : cy;
       if (!emAgua(C.x)) { c.globalAlpha = 0.2; elipse(c, cx, chaoY + 3, 46 * k, 6 * k, '#000000'); c.globalAlpha = 1; }
-      desenhaFelino(c, cx, ny - 36 * k, k * 0.95, C.face, { passo: emAgua(C.x) ? tempo * 10 : C.passo, sorri: true, nosso: true, ruge: C.ladraT > 0 });
+      if (C.agachado && !emAgua(C.x)) {
+        // agachado (rente ao chão, à espreita)
+        c.save(); c.translate(cx, cy); c.scale(1, 0.68);
+        desenhaFelino(c, 0, -36 * k, k * 0.95, C.face, { passo: C.passo * 0.5, nosso: true });
+        c.restore();
+      } else desenhaFelino(c, cx, ny - 36 * k, k * 0.95, C.face, { passo: emAgua(C.x) ? tempo * 10 : C.passo, sorri: true, nosso: true, ruge: C.ladraT > 0 || C.pulo, salto: C.pulo && C.h > 2 });
     } else if (C.forma === 'dragao' && emAgua(C.x) && C.h <= 1) {
       // 🐉 o dragão a nadar (ou a mergulhar)
       desenhaDragao(c, cx, chaoY + 6 * k + (C.fundo || 0) * k + Math.sin(tempo * 3) * 4 * k, k * 1.1, C.face, { cor: NOS.cor, escura: NOS.escura, clara: NOS.clara, asa: tempo * 3, voa: false, sorri: true });
@@ -2099,6 +2182,17 @@
       const g = c.createRadialGradient(tr.x, tr.y, 1, tr.x, tr.y, tr.r);
       g.addColorStop(0, '#fff3b0'); g.addColorStop(0.5, '#ffb703'); g.addColorStop(1, 'rgba(230,57,70,0.2)');
       c.fillStyle = g; c.beginPath(); c.arc(tr.x, tr.y, tr.r * 1.3, 0, TAU); c.fill();
+    });
+    // 🌿 os arbustos e a erva alta (à frente: o leão esconde-se atrás deles)
+    ARBUSTOS.forEach(function (wx, i) {
+      const x = sx(wx); if (x < -120 || x > G.W + 120) return;
+      const esc = C.agachado && Math.abs(C.x - wx) < 80;
+      c.globalAlpha = esc ? 0.85 : 1;
+      circ(c, x - 38 * k, chaoY - 26 * k, 30 * k, '#40916c'); circ(c, x + 36 * k, chaoY - 24 * k, 28 * k, '#40916c');
+      circ(c, x, chaoY - 40 * k, 38 * k, '#52b788');
+      c.strokeStyle = '#2d6a4f'; c.lineWidth = 4 * k; c.lineCap = 'round';
+      for (let j = -3; j <= 3; j++) { const bx = x + j * 14 * k, sw = Math.sin(t * 2 + j + i) * 4 * k; c.beginPath(); c.moveTo(bx, chaoY); c.quadraticCurveTo(bx + sw, chaoY - 40 * k, bx + sw * 2, chaoY - (62 + (j & 1) * 14) * k); c.stroke(); }
+      c.globalAlpha = 1;
     });
     desenhaAguaFrente(c, t);
     if (naIlha(C.x) && Math.abs(C.x - BAU_X) < 100 && !ilhaEst.bau) letreiro(c, '🗝️ Abrir o tesouro', sx(BAU_X), chaoY - 120 * k, 16 * k + 4, '#ffd166');
@@ -2407,7 +2501,7 @@
     leaoAmigo: function () { amigosCidade++; amigosLista.push('l'); grava('lutaDragoesAmigos', amigosCidade); grava('lutaDragoesAmigosLista', amigosLista.join(',')); return amigosLista.join(','); },
     vai: function (x) { C.x = x; camx = x; C.mota = false; C.h = 0; C.vh = 0; C.fundo = 0; D.cx = x - 70; return { agua: emAgua(x), ilha: naIlha(x) }; },
     forma: function (f) { transformaCidade(true, f); return C.forma; },
-    extra: function () { return { gaz: gaz.map(function (g) { return [Math.round(g.x), g.laco]; }), cubs: cubs.length, ilha: ilhaEst, mar: segueMar.slice(), brinca: brinca, gruta: !!C.gruta, rot: C.rot, h: Math.round(C.h), fundo: Math.round(C.fundo || 0), forma: C.forma, x: Math.round(C.x), mota: !!C.mota }; },
+    extra: function () { return { agachado: !!C.agachado, arb: atrasArbusto(C.x), gazE: gaz.map(function (g) { return g.escapou ? 'escapou' : g.estado; }), gaz: gaz.map(function (g) { return [Math.round(g.x), g.laco]; }), cubs: cubs.length, ilha: ilhaEst, mar: segueMar.slice(), brinca: brinca, gruta: !!C.gruta, rot: C.rot, h: Math.round(C.h), fundo: Math.round(C.fundo || 0), forma: C.forma, x: Math.round(C.x), mota: !!C.mota }; },
     lutaJa: function () { if (fase === 'cidade') lutaT = 0.01; return fase; },
     energia: function (n) { P.energia = n; return n; },
     superCheio: function () { P.super = 100; },
