@@ -64,6 +64,17 @@
 
   const ISAAC_DIZ = ['Olha, mãe, que bonito!', 'Gosto muito de viajar contigo, mãe!', 'Mãe, és a melhor mãe do mundo!',
     'Que lindo, mãe!', 'Só nós os dois, mãe!', 'Mãe, olha ali!'];
+  // as outras crianças (pedido do Isaac, 2026-12-12: "mais crianças no jogo")
+  const AMIGOS = [
+    { pele: '#8d5524', cabelo: '#1b1b1b', estilo: 'carac', cor: '#ffd60a' },
+    { pele: '#f1c27d', cabelo: '#e0a94a', estilo: 'trancas', cor: '#9d4edd', saia: '#ff8fab' },
+    { pele: '#c68642', cabelo: '#2b1d14', estilo: 'curto', cor: '#52b788' },
+    { pele: '#ffdbac', cabelo: '#b5523b', estilo: 'trancas', cor: '#48cae4', saia: '#3a86ff' },
+    { pele: '#e0ac69', cabelo: '#1b1b1b', estilo: 'rabo', cor: '#e63946', saia: '#ffd60a' },
+    { pele: '#f6d2ad', cabelo: '#6d4c41', estilo: 'carac', cor: '#f77f00' }
+  ];
+  const AMIGO_DIZ = ['Olá, Isaac!', 'Queres brincar connosco?', 'Que divertido!', 'Somos amigos!', 'Vamos brincar!', 'Olá, Noélia!'];
+  const OLA = { portugal: 'Olá!', espanha: 'Hola!', franca: 'Bonjour!', italia: 'Ciao!', suica: 'Grüezi!' };
   const MAE_DIZ = ['Gosto muito de ti, Isaac!', 'Que bom estarmos juntos!', 'És o meu menino querido!',
     'Que viagem tão bonita!', 'Estás a conduzir muito bem, Isaac!'];
 
@@ -103,7 +114,7 @@
   function ativo() { return typeof document !== 'undefined' && document.body.classList.contains('scene-viagem'); }
 
   // vozes: o Isaac (mais agudo) e a mãe; a segunda frase espera pela primeira
-  function fala(txt, quem, fila) { if (G.audio && G.audio.fala) G.audio.fala(txt, fila, quem === 'mae' ? 1.0 : 1.45); }
+  function fala(txt, quem, fila) { if (G.audio && G.audio.fala) G.audio.fala(txt, fila, quem === 'mae' ? 1.0 : quem === 'amigo' ? 1.75 : 1.45); }
   function diz(txt, quem, ja) {
     if (!ja && falaT > 0) return false;
     falaT = 3.2;
@@ -171,10 +182,12 @@
       if (i > 0) objetos.push({ tipo: 'arco', x: base, pais: i });
       objetos.push({ tipo: 'monumento', x: base + 1000, sub: p.monumentos[0], pais: i });
       objetos.push({ tipo: 'banca', x: base + 1750, pais: i });
+      objetos.push({ tipo: 'criancas', x: base + (i === 0 ? 560 : 620), pais: i, n: 3, v0: i * 2, salto: [{}, {}, {}] });
+      objetos.push({ tipo: 'criancas', x: base + 2780, pais: i, n: 2, v0: i * 2 + 3, salto: [{}, {}] });
       objetos.push({ tipo: 'monumento', x: base + 2350, sub: p.monumentos[1], pais: i });
       let x = base + 260, k = 0;
       while (x < base + SEG - 120) {
-        const livre = Math.abs(x - (base + 1000)) > 260 && Math.abs(x - (base + 2350)) > 260 && Math.abs(x - (base + 1750)) > 150 && x > base + 160;
+        const livre = Math.abs(x - (base + 620)) > 140 && Math.abs(x - (base + 2780)) > 120 && Math.abs(x - (base + 1000)) > 260 && Math.abs(x - (base + 2350)) > 260 && Math.abs(x - (base + 1750)) > 150 && x > base + 160;
         const perto = PARAGENS.some(function (s) { return Math.abs(x - s.x) < 380; });
         if (livre && !perto && !(i === 0 && x < 380)) {
           objetos.push({ tipo: semente(i * 50 + k, 1) < 0.38 ? 'casa' : 'arvore', x: x, pais: i, s: 0.8 + semente(i * 50 + k, 2) * 0.45, v: semente(i * 50 + k, 3) });
@@ -302,7 +315,8 @@
     for (let i = alvos.length - 1; i >= 0; i--) {
       const a = alvos[i];
       if (p.x > a.x - a.w / 2 && p.x < a.x + a.w / 2 && p.y > a.y - a.h && p.y < a.y) {
-        if (a.quem === 'mae') diz(MAE_DIZ[Math.floor(Math.random() * MAE_DIZ.length)], 'mae', true);
+        if (a.quem === 'amigo') { diz(a.ola || AMIGO_DIZ[Math.floor(Math.random() * AMIGO_DIZ.length)], 'amigo', true); a.o.salta = 1; }
+        else if (a.quem === 'mae') diz(MAE_DIZ[Math.floor(Math.random() * MAE_DIZ.length)], 'mae', true);
         else diz(ISAAC_DIZ[Math.floor(Math.random() * ISAAC_DIZ.length)], 'isaac', true);
         coracao(a.x, a.y - a.h, 2); sfx('giggle');
         return true;
@@ -319,7 +333,7 @@
     }
     if (modo === 'praia') { toquePraia(p); return; }
     if (modo === 'ilha') { toqueIlha(p); return; }
-    if (modo === 'hotel') { toqueNasPessoas(p); return; }
+    if (modo === 'hotel') { if (hotel.fase === 'contar') { just.toqueOvelha = true; return; } toqueNasPessoas(p); return; }
     if (modo === 'casa') { toqueCasa(p, id); return; }
   }
 
@@ -369,6 +383,11 @@
         out.push({ nome: 'luz', x: fx, y: fy, r: R, ic: '💡', cor: '#ffd166', pisca: hotel.dentes && hotel.historia });
         out.push({ nome: 'dentes', x: fx, y: fy - R * 2.4, r: R * 0.9, ic: '🪥', cor: '#90e0ef' });
         out.push({ nome: 'historia', x: fx - R * 2.4, y: fy, r: R * 0.9, ic: '📖', cor: '#cdb4db' });
+        out.push({ nome: 'contar', x: fx - R * 2.4, y: fy - R * 2.4, r: R * 0.9, ic: '🐑', cor: '#b8c0ff', pisca: hotel.dentes && !hotel.contou });
+        out.push({ nome: 'cantar', x: fx - R * 4.8, y: fy, r: R * 0.9, ic: '🎵', cor: '#ffafcc' });
+      } else if (hotel.fase === 'contar') {
+        out.push({ nome: 'ovelha', x: fx, y: fy, r: R * 1.05, ic: '🐑', cor: '#b8c0ff', pisca: hotel.ov.p < 0 });
+        out.push({ nome: 'cantar', x: fx - R * 2.4, y: fy, r: R * 0.9, ic: '🎵', cor: '#ffafcc' });
       } else if (hotel.fase === 'noite') {
         out.push({ nome: 'sol', x: fx, y: fy, r: R, ic: '☀️', cor: '#3d405b' });
       } else {
@@ -379,7 +398,8 @@
       ats.forEach(function (a, i) {
         out.push({ nome: a[0], x: fx, y: fy - i * R * 2.15, r: R * 0.85, ic: a[1], cor: casa.ativ === a[0] ? a[2] : '#6c757d', marca: casa.ativ === a[0] });
       });
-      if (casa.fim) out.push({ nome: 'denovo', x: lx + R * 2.3, y: fy, r: R * 0.9, ic: '🔁', cor: '#2a9d8f', pisca: true });
+      out.push({ nome: 'campainha', x: lx + R * 2.3, y: fy, r: R * 0.9, ic: casa.amigos ? '👋' : '🔔', cor: '#ffb703' });
+      if (casa.fim) out.push({ nome: 'denovo', x: lx + R * 4.6, y: fy, r: R * 0.9, ic: '🔁', cor: '#2a9d8f', pisca: true });
     }
     botoes = out;
     // a barra da viagem, em cima, entre o álbum e os botões 🏠 🔊 do jogo
@@ -561,6 +581,13 @@
         boneco: 'Olha, mãe, um boneco de neve gigante!' };
       diz(F[o.sub] || ISAAC_DIZ[0], 'isaac');
     });
+    objetos.forEach(function (o) {
+      if (o.tipo !== 'criancas' || visto['c' + o.x] || Math.abs(o.x - car.x) > 300) return;
+      visto['c' + o.x] = true;
+      falaT = 3.5;
+      fala(OLA[PAISES[o.pais].id], 'amigo');
+      fala(Math.random() < 0.5 ? 'Olá, meninos!' : 'Olha, mãe, crianças a dizer olá!', 'isaac', true);
+    });
     // as paragens
     PARAGENS.forEach(function (s) {
       if (s.feito || car.x < s.x) return;
@@ -604,7 +631,8 @@
   /* ---------- a praia ---------- */
   function entraPraia() {
     praia = { conchas: [], apanhadas: 0, castelo: 0, enfeites: 0, nadar: false, isaac: { x: 0.36, alvo: 0.36, anda: 0 }, mae: { x: 0.24, alvo: 0.24, anda: 0 },
-      salpicos: [], peixe: { t: 4, x: 0.5, p: -1 }, falou: false, onda: 0 };
+      salpicos: [], peixe: { t: 4, x: 0.5, p: -1 }, falou: false, onda: 0,
+      amigos: [{ x: 0.46, v: 1, faz: 'papagaio', t: 0 }, { x: 0.81, v: 0, faz: 'bola', t: 0 }, { x: 0.6, v: 4, faz: 'balde', t: 0 }] };
     for (let i = 0; i < 7; i++) novaConcha();
     banner('🏖️ A PRAIA', 2200);
     setTimeout(function () { if (modo === 'praia' && !praia.falou) { praia.falou = true; diz('Toca nas conchas! E faz um castelo 🏰!', 'mae', true); } }, 2600);
@@ -642,7 +670,7 @@
       praia.isaac.alvo = 0.54; praia.mae.alvo = 0.76; praia.nadar = false;
       if (praia.castelo < 5) {
         praia.castelo++; sfx('pop'); stats.castelos++;
-        if (praia.castelo === 5) { estrelas(3); festa = 2; dizDois('Olha o nosso castelo, mãe!', 'Que castelo tão bonito, Isaac!', true); coracao(G.W * 0.65, g.pe - 140 * g.sc, 5); }
+        if (praia.castelo === 5) { estrelas(3); festa = 2; praia.amigos.forEach(function (a) { a.t = 2.5; a.salto = 1; }); dizDois('Olha o nosso castelo, mãe!', 'Que castelo tão bonito, Isaac!', true); coracao(G.W * 0.65, g.pe - 140 * g.sc, 5); }
         else diz(['Mais areia!', 'Mais uma torre!', 'Está a ficar grande!', 'Quase!'][praia.castelo - 1], 'isaac');
       } else if (praia.enfeites < 4) { praia.enfeites++; sfx('pop'); diz('Uma concha para enfeitar!', 'isaac'); }
       else diz('Está perfeito!', 'mae');
@@ -652,6 +680,7 @@
       if (praia.nadar) { praia.isaac.alvo = 0.5; praia.mae.alvo = 0.38; sfx('splash'); dizDois('Vamos nadar, mãe!', 'A água está fresquinha!', true); }
       else { praia.isaac.alvo = 0.36; praia.mae.alvo = 0.24; diz('Vamos secar ao sol!', 'mae', true); }
     }
+    praia.amigos.forEach(function (a) { a.t = Math.max(0, a.t - dt); a.salto = Math.max(0, (a.salto || 0) - dt * 1.6); });
     if (just.seguir) { dizDois('Adeus, praia!', 'Vamos continuar a viagem!', true); fazFade(function () { entra('estrada'); }); }
   }
   function toquePraia(p) {
@@ -667,6 +696,17 @@
         if (!praia.nadar) praia.isaac.alvo = clamp(s.x, 0.05, 0.95);
         if (praia.apanhadas % 5 === 0) dizDois('Já temos ' + praia.apanhadas + ' conchas, mãe!', 'Que bonitas! Vamos levá-las para casa.', true);
         else diz(['Uma concha!', 'Mais uma!', 'Que bonita!', 'Olha, mãe!'][praia.apanhadas % 4], 'isaac');
+        return;
+      }
+    }
+    // as crianças da praia
+    for (let i = 0; i < praia.amigos.length; i++) {
+      const a = praia.amigos[i], ax = a.x * W, ay = g.pe - 26 * g.sc;
+      if (p.x > ax - 30 * g.sc && p.x < ax + 30 * g.sc && p.y > ay - 90 * g.sc && p.y < ay + 10) {
+        a.t = 2.2; a.salto = 1; sfx('giggle'); estrelas(1);
+        const F = { papagaio: ['Olha o meu papagaio!', 'Que alto, mãe!'], bola: ['Isaac, apanha a bola!', 'Obrigado!'], balde: ['Vamos fazer castelos juntos?', 'Sim, vamos!'] }[a.faz];
+        falaT = 4; fala(F[0], 'amigo'); fala(F[1], 'isaac', true);
+        if (a.faz === 'balde' && !praia.nadar) { praia.isaac.alvo = 0.54; praia.mae.alvo = 0.76; }
         return;
       }
     }
@@ -760,11 +800,37 @@
 
   /* ---------- o hotel ---------- */
   function entraHotel() {
-    hotel = { fase: 'quarto', t: 0, dentes: false, historia: false, dentesT: 0, histT: 0, noiteT: 0, manhaT: 0 };
+    hotel = { fase: 'quarto', t: 0, dentes: false, historia: false, dentesT: 0, histT: 0, noiteT: 0, manhaT: 0,
+      ov: { n: 0, p: -1, espera: 0, fimT: 0 }, sono: 0, contou: false, cantaT: 0 };
     banner('🏨 O HOTEL', 2200);
+  }
+  function apagaLuz(calado) {
+    hotel.fase = 'noite'; hotel.noiteT = 0; hotel.sono = 1; sfx('clic');
+    G.audio && (G.audio.tema = 'viagem noite');
+    falaT = 6;
+    if (!calado) {
+      fala('Boa noite, mãe. Gosto muito de ti.', 'isaac');
+      fala('Boa noite, Isaac. Dorme bem, meu querido.', 'mae', true);
+    } else fala('Boa noite, Isaac. Gosto muito de ti.', 'mae', true);
+    setTimeout(function () { if (modo === 'hotel') pedeFoto('Boa noite', true); }, 1500);
+  }
+  // a canção de embalar da mãe (inventada por nós)
+  const CANCAO = ['Dorme, dorme, meu menino,', 'as estrelas vão brilhar.', 'A mãe está aqui contigo,', 'amanhã vamos viajar.'];
+  function cantar() {
+    hotel.cantaT = 13; sfx('magia');
+    if (G.audio) G.audio.tema = 'viagem embalar';
+    falaT = 13;
+    fala('Mãe, cantas para mim?', 'isaac');
+    CANCAO.forEach(function (l) { if (G.audio && G.audio.fala) G.audio.fala(l, true, 1.25); });
   }
   function updHotel(dt, t) {
     hotel.t += dt;
+    if (just.cantar && hotel.cantaT <= 0) cantar();
+    if (hotel.cantaT > 0) {
+      hotel.cantaT -= dt;
+      if (Math.random() < dt * 3) coracoes.push({ x: G.W * (hotel.fase === 'contar' ? 0.73 : 0.6) + rnd(-20, 20), y: G.H * 0.45, vy: rnd(-60, -35), vx: rnd(-20, 20), t: 0, vida: 2.4, ic: Math.random() < 0.5 ? '🎵' : '🎶' });
+      if (hotel.cantaT <= 0 && hotel.fase !== 'noite') musica();
+    }
     hotel.dentesT = Math.max(0, hotel.dentesT - dt);
     hotel.histT = Math.max(0, hotel.histT - dt);
     if (hotel.fase === 'quarto') {
@@ -775,13 +841,34 @@
         fala('Era uma vez um menino e a mãe, que foram de carro a muitos países.', 'mae');
         fala('Viram a praia, uma ilha e a neve. E no fim voltaram a casa, muito felizes.', 'mae', true);
       }
-      if (just.luz) {
-        hotel.fase = 'noite'; hotel.noiteT = 0; sfx('clic');
-        G.audio && (G.audio.tema = 'viagem noite');
+      if (just.luz) apagaLuz();
+      if (just.contar) {
+        // contar com a mente, para adormecer (pedido do Isaac, 2026-12-12: "antes de dormir também podemos contar com a mente, é muito bom")
+        hotel.fase = 'contar'; hotel.contou = true; hotel.ov = { n: 0, p: -1, espera: 0, fimT: 0 }; hotel.sono = 0; sfx('pop');
         falaT = 6;
-        fala('Boa noite, mãe. Gosto muito de ti.', 'isaac');
-        fala('Boa noite, Isaac. Dorme bem, meu querido.', 'mae', true);
-        setTimeout(function () { if (modo === 'hotel') pedeFoto('Boa noite', true); }, 1500);
+        fala('Mãe, vamos contar ovelhinhas de cabeça?', 'isaac');
+        fala('Vamos! Deita-te e fecha os olhinhos. Toca nas ovelhas para saltarem.', 'mae', true);
+      }
+    } else if (hotel.fase === 'contar') {
+      const ov = hotel.ov;
+      if (ov.n < 10) {
+        ov.espera += dt;
+        if ((just.ovelha || just.toqueOvelha) && ov.p < 0) { ov.p = 0; ov.espera = 0; sfx('hop'); }
+        if (ov.p < 0 && ov.espera > 5) { ov.p = 0; ov.espera = 0; sfx('hop'); }   // se ninguém tocar, salta sozinha
+        if (ov.p >= 0) {
+          ov.p += dt * 1.1;
+          if (ov.p >= 1) {
+            ov.p = -1; ov.n++; ov.espera = 0;
+            hotel.sono = ov.n / 10;
+            const N = ['Uma', 'Duas', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito', 'Nove', 'Dez'];
+            falaT = 2;
+            if (ov.n < 10) fala(N[ov.n - 1] + (ov.n === 1 ? ' ovelhinha' : ''), ov.n % 2 ? 'isaac' : 'mae');
+            else { fala('Dez ovelhinhas...', 'isaac'); fala('Dez. Dorme bem, meu querido.', 'mae', true); }
+          }
+        }
+      } else {
+        ov.fimT += dt;
+        if (ov.fimT > 3.5) apagaLuz(true);
       }
     } else if (hotel.fase === 'noite') {
       hotel.noiteT += dt;
@@ -800,7 +887,7 @@
   /* ---------- a casa ---------- */
   function entraCasa() {
     casa = { ativ: 'comer', ref: 0, comidas: [], comeT: 0, proxT: 0, fim: false, luz: REFEICOES[0].luz,
-      torres: [[]], cai: null, bola: { de: 'isaac', p: 1, passes: 0 }, tracos: [], cor: 0, papel: null, pontos: 0, elogio: false, isaacAnda: 0 };
+      torres: [[]], cai: null, bola: { de: 0, para: 1, p: 1, passes: 0 }, amigos: 0, chegam: 0, tracos: [], cor: 0, papel: null, pontos: 0, elogio: false, isaacAnda: 0 };
     preparaRefeicao();
     banner('🏡 EM CASA', 2400);
     setTimeout(function () { if (modo === 'casa') { dizDois('Chegámos à nossa casa!', REFEICOES[0].mae, true); } }, 400);
@@ -808,7 +895,8 @@
   }
   function preparaRefeicao() {
     const r = REFEICOES[casa.ref];
-    casa.comidas = r.comidas.map(function (ic, i) { return { ic: ic, comido: false, voa: 0, quem: i % 2 ? 'mae' : 'isaac' }; });
+    const quem = casa.amigos ? ['isaac', 'amigo0', 'mae', 'amigo1'] : ['isaac', 'mae'];
+    casa.comidas = r.comidas.map(function (ic, i) { return { ic: ic, comido: false, voa: 0, quem: quem[i % quem.length] }; });
     casa.luz = r.luz;
   }
   function geoCasa() {
@@ -853,11 +941,25 @@
         banner('💕 FIM DA VIAGEM 💕', 3000);
       }
     }
+    // os amigos tocam à campainha e entram (ou vão para casa deles)
+    if (just.campainha) {
+      if (!casa.amigos) {
+        casa.amigos = 2; casa.chegam = 0; sfx('ping');
+        falaT = 5; fala('Trim-trim! Chegaram os nossos amigos!', 'isaac'); fala('Olá! Viemos brincar contigo, Isaac!', 'amigo', true);
+        if (casa.bola.de > 1) casa.bola.de = 0;
+      } else {
+        casa.amigos = 0; sfx('pop');
+        falaT = 4; fala('Adeus! Até amanhã!', 'amigo'); fala('Adeus, amigos!', 'isaac', true);
+        casa.bola.de = 0; casa.bola.para = 1; casa.bola.p = 1;
+      }
+      casa.comidas.forEach(function (f, i) { if (f.voa === 0) f.quem = (casa.amigos ? ['isaac', 'amigo0', 'mae', 'amigo1'] : ['isaac', 'mae'])[i % (casa.amigos ? 4 : 2)]; });
+    }
+    casa.chegam = Math.min(1, casa.chegam + dt * 0.8);
     // legos
     if (casa.cai) { casa.cai.p += dt * 2.8; if (casa.cai.p >= 1) { casa.torres[casa.torres.length - 1].push(casa.cai.cor); casa.cai = null; sfx('monta'); torreFeita(); } }
     // bola
     const b = casa.bola;
-    if (b.p < 1) { b.p = Math.min(1, b.p + dt * 1.15); if (b.p >= 1) { b.de = b.de === 'isaac' ? 'mae' : 'isaac'; sfx('pop'); } }
+    if (b.p < 1) { b.p = Math.min(1, b.p + dt * 1.15); if (b.p >= 1) { b.de = b.para; sfx('pop'); } }
   }
   function torreFeita() {
     const tr = casa.torres[casa.torres.length - 1];
@@ -898,7 +1000,7 @@
         if (!f.comido && f.voa === 0 && q && dist(p.x, p.y, q.x, q.y) < q.r * 1.25) {
           f.voa = 0.01; stats.comidas++;
           coracao(q.x, q.y - 20, 1);
-          if (Math.random() < 0.4) diz(f.quem === 'mae' ? 'Hum, que bom!' : 'Que delícia, mãe!', f.quem);
+          if (Math.random() < 0.4) diz(f.quem === 'mae' ? 'Hum, que bom!' : f.quem === 'isaac' ? 'Que delícia, mãe!' : 'Obrigado, Noélia!', f.quem === 'mae' || f.quem === 'isaac' ? f.quem : 'amigo');
         }
       });
       return;
@@ -914,9 +1016,14 @@
     if (casa.ativ === 'bola') {
       const b = casa.bola;
       if (b.p < 1) return;
-      b.p = 0; b.passes++; sfx('kick');
+      // jogadores: 0 Isaac, 1 mãe, 2 e 3 os amigos
+      const n = casa.amigos ? 4 : 2;
+      let para = b.de;
+      while (para === b.de) para = Math.floor(Math.random() * n);
+      if (b.de !== 0 && Math.random() < 0.5) para = 0;   // a bola volta muitas vezes ao Isaac
+      b.para = para; b.p = 0; b.passes++; sfx('kick');
       if (b.passes % 6 === 0) { estrelas(2); dizDois('Boa, mãe!', 'Boa, Isaac! És um craque!', true); }
-      else if (Math.random() < 0.3) diz(b.de === 'isaac' ? 'Toma, mãe!' : 'Agora tu, Isaac!', b.de === 'isaac' ? 'isaac' : 'mae');
+      else if (Math.random() < 0.35) diz(['Toma, mãe!', 'Agora tu, Isaac!', 'Para ti, Isaac!', 'Passa-me a bola!'][b.de], b.de === 0 ? 'isaac' : b.de === 1 ? 'mae' : 'amigo');
     }
   }
 
@@ -928,12 +1035,20 @@
   function cabeca(c, x, y, r, quem, o) {
     o = o || {};
     const mae = quem === 'mae';
-    if (mae) {   // cabelo comprido castanho, por trás
+    const am = quem === 'amigo' ? AMIGOS[(o.v || 0) % AMIGOS.length] : null;
+    if (am) {
+      c.fillStyle = am.cabelo;
+      if (am.estilo === 'trancas') { circ(c, x - r * 1.05, y + r * 0.1, r * 0.42, am.cabelo); circ(c, x + r * 1.05, y + r * 0.1, r * 0.42, am.cabelo); }
+      if (am.estilo === 'rabo') { c.beginPath(); c.ellipse(x - r * 1.05, y - r * 0.2, r * 0.35, r * 0.7, 0.5, 0, TAU); c.fill(); }
+      circ(c, x, y, r, am.pele);
+      if (am.estilo === 'carac') for (let i = 0; i < 7; i++) { const a = Math.PI * (1.05 + i * 0.15); circ(c, x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.9, r * 0.38, am.cabelo); }
+      else { c.beginPath(); c.arc(x, y - r * 0.1, r * 1.03, Math.PI * 1.05, Math.PI * 1.95); c.closePath(); c.fill(); }
+    } else if (mae) {   // cabelo comprido castanho, por trás
       c.fillStyle = '#7b4b2a';
       rr(c, x - r * 1.12, y - r * 0.9, r * 2.24, r * 2.25, r * 0.9); c.fill();
     }
-    circ(c, x, y, r, mae ? PELE_M : PELE_I);
-    if (mae) {
+    if (!am) circ(c, x, y, r, mae ? PELE_M : PELE_I);
+    if (am) { /* já tem cabelo */ } else if (mae) {
       c.fillStyle = '#7b4b2a';
       c.beginPath(); c.arc(x, y - r * 0.12, r * 1.04, Math.PI * 1.02, Math.PI * 1.98); c.closePath(); c.fill();
       c.beginPath(); c.ellipse(x - r * 0.45, y - r * 0.72, r * 0.55, r * 0.3, -0.4, 0, TAU); c.fill();
@@ -945,6 +1060,7 @@
     }
     // cara
     c.fillStyle = '#2b2d42';
+    if (o.sono >= 0.95) o = Object.assign({}, o, { dorme: true });
     if (o.dorme) {
       c.strokeStyle = '#2b2d42'; c.lineWidth = Math.max(1, r * 0.1);
       c.beginPath(); c.arc(x - r * 0.35, y + r * 0.05, r * 0.15, 0, Math.PI); c.stroke();
@@ -952,6 +1068,12 @@
     } else {
       circ(c, x - r * 0.35, y + r * 0.02, r * 0.11, '#2b2d42');
       circ(c, x + r * 0.35, y + r * 0.02, r * 0.11, '#2b2d42');
+      if (o.sono > 0) {   // as pálpebras a descer
+        c.fillStyle = am ? am.pele : mae ? PELE_M : PELE_I;
+        const ph = r * 0.26 * o.sono;
+        c.fillRect(x - r * 0.5, y + r * 0.02 - r * 0.13, r * 0.3, ph);
+        c.fillRect(x + r * 0.2, y + r * 0.02 - r * 0.13, r * 0.3, ph);
+      }
     }
     c.globalAlpha = 0.45; circ(c, x - r * 0.58, y + r * 0.35, r * 0.17, '#ff6b81'); circ(c, x + r * 0.58, y + r * 0.35, r * 0.17, '#ff6b81'); c.globalAlpha = 1;
     c.strokeStyle = '#9d0208'; c.lineWidth = Math.max(1, r * 0.1); c.lineCap = 'round';
@@ -964,14 +1086,17 @@
   function pessoa(c, x, y, s, quem, o) {
     o = o || {};
     const mae = quem === 'mae';
-    const h = (mae ? 128 : 88) * s;
+    const am = quem === 'amigo' ? AMIGOS[(o.v || 0) % AMIGOS.length] : null;
+    const h = (mae ? 128 : am ? 82 : 88) * s;
     const perna = h * 0.38, corpo = h * 0.36, r = h * 0.125;
     const passo = Math.sin(o.anda || 0) * (o.anda ? h * 0.06 : 0);
-    alvos.push({ x: x, y: y, w: h * 0.5, h: h, quem: quem });
+    if (o.salto) y -= o.salto;
+    alvos.push({ x: x, y: y, w: h * 0.5, h: h, quem: quem, o: o.ref || {}, ola: o.ola });
+    const pele = am ? am.pele : mae ? PELE_M : PELE_I;
     c.save();
     c.lineCap = 'round';
     // pernas
-    c.strokeStyle = mae ? PELE_M : PELE_I; c.lineWidth = h * 0.075;
+    c.strokeStyle = pele; c.lineWidth = h * 0.075;
     c.beginPath(); c.moveTo(x - h * 0.05, y - perna); c.lineTo(x - h * 0.06 + passo, y - 2); c.stroke();
     c.beginPath(); c.moveTo(x + h * 0.05, y - perna); c.lineTo(x + h * 0.06 - passo, y - 2); c.stroke();
     c.fillStyle = mae ? '#d62828' : '#1d3557';
@@ -984,14 +1109,14 @@
       c.fillStyle = 'rgba(255,255,255,0.6)';
       for (let i = 0; i < 5; i++) circ(c, x - h * 0.12 + i * h * 0.06, y - perna + h * 0.0 - (i % 2) * h * 0.08, h * 0.012, '#ffffff');
     } else {     // t-shirt e calções
-      c.fillStyle = o.cor || '#f77f00';
+      c.fillStyle = am ? am.cor : (o.cor || '#f77f00');
       rr(c, x - h * 0.15, top, h * 0.3, corpo * 0.8, h * 0.05); c.fill();
-      c.fillStyle = '#264653';
-      rr(c, x - h * 0.14, top + corpo * 0.72, h * 0.28, corpo * 0.36, h * 0.03); c.fill();
-      emo(c, '⭐', x, top + corpo * 0.38, h * 0.11);
+      if (am && am.saia) { c.fillStyle = am.saia; c.beginPath(); c.moveTo(x - h * 0.15, top + corpo * 0.7); c.lineTo(x + h * 0.15, top + corpo * 0.7); c.lineTo(x + h * 0.21, top + corpo * 1.12); c.lineTo(x - h * 0.21, top + corpo * 1.12); c.closePath(); c.fill(); }
+      else { c.fillStyle = am ? '#495057' : '#264653'; rr(c, x - h * 0.14, top + corpo * 0.72, h * 0.28, corpo * 0.36, h * 0.03); c.fill(); }
+      if (!am) emo(c, '⭐', x, top + corpo * 0.38, h * 0.11);
     }
     // braços
-    c.strokeStyle = mae ? PELE_M : PELE_I; c.lineWidth = h * 0.06;
+    c.strokeStyle = pele; c.lineWidth = h * 0.06;
     const ombro = top + h * 0.04;
     const lb = h * 0.3;
     const dir = o.dir || 1;
@@ -1009,6 +1134,13 @@
     c.beginPath(); c.moveTo(x + h * 0.13 * dir, ombro); c.lineTo(mx, my); c.stroke();
     if (o.segura) emo(c, o.segura, mx + h * 0.03 * dir, my - h * 0.03, h * 0.2);
     cabeca(c, x, top - r * 0.85, r, quem, o);
+    if (o.balao) {
+      c.font = 'bold ' + Math.round(Math.max(13, h * 0.15)) + 'px sans-serif';
+      const bw = c.measureText(o.balao).width + 16, bx = x - bw / 2, by = top - r * 2 - h * 0.28;
+      c.fillStyle = '#ffffff'; rr(c, bx, by, bw, h * 0.22, 8); c.fill();
+      c.beginPath(); c.moveTo(x - 5, by + h * 0.22 - 1); c.lineTo(x + 5, by + h * 0.22 - 1); c.lineTo(x, by + h * 0.28); c.fill();
+      c.fillStyle = '#2b2d42'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(o.balao, x, by + h * 0.11);
+    }
     c.restore();
   }
 
@@ -1378,6 +1510,16 @@
     const vx0 = camx - 400 / k, vx1 = camx + W / k + 400;
     objetos.forEach(function (o) {
       if (o.x < vx0 - 300 || o.x > vx1) return;
+      if (o.tipo === 'criancas') {   // as crianças de cada país acenam ao carro
+        const perto = Math.abs(o.x - car.x) < 420;
+        for (let j = 0; j < o.n; j++) {
+          const q = o.salto[j];
+          q.salto = Math.max(0, (q.salto || 0) - 0.03);
+          pessoa(c, (o.x + j * 38 - camx) * k, gy - 6 * k, k * 0.95, 'amigo', { v: o.v0 + j, acena: perto && (j + Math.floor(t * 1.3)) % 2 === 0 || q.salto > 0, dir: j % 2 ? -1 : 1,
+            salto: Math.sin(q.salto * Math.PI) * 30 * k, ref: q, ola: OLA[PAISES[o.pais].id], balao: perto && j === 0 ? OLA[PAISES[o.pais].id] : null });
+        }
+        return;
+      }
       const sx = (o.x - camx) * k;
       c.save(); c.translate(sx, gy - 4 * k); c.scale(k, k);
       const p = PAISES[o.pais || 0];
@@ -1505,6 +1647,28 @@
       emo(c, s.ic, sx, sy, 28 * g.sc * s.s);
       c.globalAlpha = 1;
     });
+    // as outras crianças, um bocadinho mais atrás
+    praia.amigos.forEach(function (a) {
+      const ax = a.x * W, ay = g.pe - 26 * g.sc, js = Math.sin(clamp(a.salto || 0, 0, 1) * Math.PI) * 30 * g.sc;
+      if (a.faz === 'papagaio') {
+        const kx = ax + 70 * g.sc + Math.sin(t * 0.9) * 20 * g.sc, ky = g.mar0 - 40 * g.sc - (a.t > 0 ? 60 * g.sc : 0) + Math.sin(t * 1.3) * 12 * g.sc;
+        c.strokeStyle = '#495057'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(ax + 20 * g.sc, ay - 50 * g.sc - js); c.quadraticCurveTo(ax + 60 * g.sc, ay - 100 * g.sc, kx, ky + 26 * g.sc); c.stroke();
+        c.save(); c.translate(kx, ky); c.rotate(Math.sin(t * 2) * 0.2 + (a.t > 0 ? t * 6 : 0));
+        c.fillStyle = '#e63946'; c.beginPath(); c.moveTo(0, -28 * g.sc); c.lineTo(20 * g.sc, 0); c.lineTo(0, 28 * g.sc); c.lineTo(-20 * g.sc, 0); c.closePath(); c.fill();
+        c.fillStyle = '#ffd60a'; c.beginPath(); c.moveTo(0, -28 * g.sc); c.lineTo(20 * g.sc, 0); c.lineTo(0, 0); c.closePath(); c.fill();
+        c.strokeStyle = '#3a86ff'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 28 * g.sc); c.quadraticCurveTo(10 * g.sc, 40 * g.sc, 0, 52 * g.sc); c.stroke();
+        c.restore();
+      }
+      pessoa(c, ax, ay, g.sc * 0.85, 'amigo', { v: a.v, acena: a.faz === 'papagaio' || a.t > 0, salto: js, dir: a.x > 0.6 ? -1 : 1, segura: a.faz === 'balde' ? '🪣' : null });
+      if (a.faz === 'bola') {
+        const bh = Math.abs(Math.sin(t * (a.t > 0 ? 6 : 3))) * (a.t > 0 ? 90 : 40) * g.sc;
+        emo(c, '⚽', ax - 34 * g.sc, ay - 12 * g.sc - bh, 24 * g.sc);
+      }
+      if (a.faz === 'balde') {
+        c.fillStyle = '#e0b56a'; rr(c, ax + 16 * g.sc, ay - 22 * g.sc, 34 * g.sc, 22 * g.sc, 4); c.fill();
+        c.fillRect(ax + 22 * g.sc, ay - 34 * g.sc, 10 * g.sc, 14 * g.sc);
+      }
+    });
     // os dois
     const pe = praia.nadar ? g.peMar : g.pe, s = g.sc;
     const fazCastelo = !praia.nadar && praia.castelo > 0 && praia.castelo < 5;
@@ -1609,7 +1773,7 @@
   function desenhaHotel(c, t) {
     const W = G.W, H = G.H;
     const sc = clamp(Math.min(W, H) / 560, 0.6, 1.3);
-    const noite = hotel.fase === 'noite';
+    const noite = hotel.fase === 'noite', contar = hotel.fase === 'contar';
     const chao = H * 0.72;
     c.fillStyle = noite ? '#2c2f5a' : '#ffe8d6'; c.fillRect(0, 0, W, chao);
     c.fillStyle = noite ? '#1f2244' : '#cb997e'; c.fillRect(0, chao, W, H - chao);
@@ -1637,9 +1801,9 @@
       c.fillStyle = '#ffffff'; rr(c, b.x - bw / 2 + 10 * sc, chao - bh - 10 * sc, bw - 20 * sc, bh * 0.7, 8); c.fill();
       c.fillStyle = '#f8f9fa'; rr(c, b.x - bw / 2 + 16 * sc, chao - bh - 26 * sc, 60 * sc, 26 * sc, 10); c.fill();
     });
-    if (noite || hotel.fase === 'manha' && hotel.manhaT < 1.2) {
+    if (noite || contar || hotel.fase === 'manha' && hotel.manhaT < 1.2) {
       camas.forEach(function (b, i) {
-        cabeca(c, b.x - bw / 2 + 46 * sc, chao - bh - 26 * sc, (b.quem === 'mae' ? 17 : 14) * sc, b.quem, { dorme: noite });
+        cabeca(c, b.x - bw / 2 + 46 * sc, chao - bh - 26 * sc, (b.quem === 'mae' ? 17 : 14) * sc, b.quem, { dorme: noite, sono: contar ? (b.quem === 'mae' ? hotel.sono * 0.5 : hotel.sono) : 0, come: contar && hotel.cantaT > 0 && b.quem === 'mae' && Math.sin(t * 8) > 0 });
         c.fillStyle = b.cor; rr(c, b.x - bw / 2 + 64 * sc, chao - bh - 18 * sc, bw - 84 * sc, bh * 0.75, 10); c.fill();
         c.fillStyle = 'rgba(255,255,255,0.5)'; for (let k = 0; k < 4; k++) circ(c, b.x - bw / 2 + 90 * sc + k * 30 * sc, chao - bh, 4 * sc, 'rgba(255,255,255,0.5)');
         alvos.push({ x: b.x - bw / 2 + 46 * sc, y: chao - bh, w: 60 * sc, h: 60 * sc, quem: b.quem });
@@ -1670,6 +1834,50 @@
     c.fillStyle = '#6d4c41'; c.fillRect(lx - 30 * sc, ly - 40 * sc, 60 * sc, 40 * sc);
     c.fillStyle = noite ? '#495057' : '#ffd166'; c.beginPath(); c.moveTo(lx - 22 * sc, ly - 70 * sc); c.lineTo(lx + 22 * sc, ly - 70 * sc); c.lineTo(lx + 14 * sc, ly - 96 * sc); c.lineTo(lx - 14 * sc, ly - 96 * sc); c.closePath(); c.fill();
     if (noite) { c.fillStyle = 'rgba(10,12,40,0.25)'; c.fillRect(0, 0, W, H); }
+    if (contar) {
+      c.fillStyle = 'rgba(20,26,70,' + (0.25 + hotel.sono * 0.25).toFixed(3) + ')'; c.fillRect(0, 0, W, H);
+      desenhaOvelhas(c, t, sc);
+    }
+  }
+  // o sonho: as ovelhinhas a saltar a cerca, uma a uma
+  function desenhaOvelhas(c, t, sc) {
+    const W = G.W, H = G.H, ov = hotel.ov;
+    const cw = Math.min(W * 0.84, 560 * sc + 80), ch = Math.min(H * 0.36, 230 * sc + 40);
+    const cx = W / 2, cy = Math.max(sa.t + 80 + ch / 2, H * 0.32);
+    // a nuvem do pensamento
+    c.fillStyle = 'rgba(255,255,255,0.95)';
+    rr(c, cx - cw / 2, cy - ch / 2, cw, ch, ch * 0.3); c.fill();
+    for (let i = 0; i < 7; i++) circ(c, cx - cw / 2 + (i + 0.5) * cw / 7, cy - ch / 2 + 4, cw / 15, 'rgba(255,255,255,0.95)');
+    circ(c, W * 0.27 + 40 * sc, cy + ch / 2 + 24 * sc, 12 * sc, 'rgba(255,255,255,0.9)');
+    circ(c, W * 0.27 + 20 * sc, cy + ch / 2 + 52 * sc, 7 * sc, 'rgba(255,255,255,0.9)');
+    c.save(); c.beginPath(); rr(c, cx - cw / 2 + 6, cy - ch / 2 + 6, cw - 12, ch - 12, ch * 0.28); c.clip();
+    const relva = cy + ch * 0.28;
+    c.fillStyle = '#1d2d5a'; c.fillRect(cx - cw / 2, cy - ch / 2, cw, relva - cy + ch / 2);
+    for (let i = 0; i < 14; i++) circ(c, cx - cw / 2 + semente(i, 31) * cw, cy - ch / 2 + semente(i, 32) * (relva - cy + ch / 2) * 0.8, 1.6, '#fff6cf');
+    circ(c, cx + cw * 0.36, cy - ch * 0.25, 14 * sc, '#fff6cf');
+    c.fillStyle = '#8fd16f'; c.fillRect(cx - cw / 2, relva, cw, ch);
+    // a cerca
+    const k = clamp(ch / 230, 0.5, 1.3);
+    c.fillStyle = '#d4a373';
+    for (let i = -1; i <= 1; i++) c.fillRect(cx + i * 18 * k - 4 * k, relva - 56 * k, 8 * k, 56 * k);
+    c.fillRect(cx - 30 * k, relva - 46 * k, 60 * k, 7 * k); c.fillRect(cx - 30 * k, relva - 24 * k, 60 * k, 7 * k);
+    // as que ainda estão à espera (à esquerda) e as que já saltaram (à direita)
+    const faltam = 10 - ov.n - (ov.p >= 0 ? 1 : 0);
+    for (let i = 0; i < Math.min(faltam, 4); i++) {
+      c.save(); c.translate(cx - 90 * k - i * 52 * k, relva + 4 * k); c.scale(k, k); bicho(c, 'ovelha', i === 0 ? t * 0.3 : 0, i); c.restore();
+    }
+    for (let i = 0; i < Math.min(ov.n, 4); i++) {
+      c.save(); c.translate(cx + 90 * k + i * 52 * k, relva + 4 * k); c.scale(k, k); bicho(c, 'ovelha', 0, i); c.restore();
+    }
+    if (ov.p >= 0) {
+      const p = ov.p, x = cx - 90 * k + 180 * k * p, y = relva + 4 * k - Math.sin(p * Math.PI) * 90 * k;
+      c.save(); c.translate(x, y); c.scale(k, k); c.rotate(-Math.cos(p * Math.PI) * 0.35); bicho(c, 'ovelha', 0, 0); c.restore();
+    }
+    c.restore();
+    // o número
+    c.fillStyle = '#ffd166'; c.font = 'bold ' + Math.round(40 * k) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(ov.n ? '' + ov.n : '', cx, cy - ch / 2 + 34 * k);
+    if (!ov.n && ov.p < 0) { c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); emo(c, '👆', cx - 90 * k, relva - 50 * k, 34 * k); c.globalAlpha = 1; }
   }
 
   function desenhaCasa(c, t) {
@@ -1695,6 +1903,23 @@
     if (noite) { c.fillStyle = 'rgba(255,214,10,0.10)'; c.beginPath(); c.arc(g.cx, 0, H * 0.7, 0, Math.PI); c.fill(); }
     const pe = g.pe, cx = g.cx;
     const amp = Math.min(g.larg * 0.36, 280 * sc);
+    // os amigos (entram a andar pela esquerda)
+    function amigo(i, x, y, s, extra) {
+      const o = { v: i === 0 ? 2 : 1, dir: i === 0 ? 1 : -1, anda: casa.chegam < 1 ? t * 10 : 0, acena: festa > 0 || casa.chegam < 1 };
+      for (const kk in extra || {}) o[kk] = extra[kk];
+      const xx = casa.chegam < 1 ? sa.l - 40 + (x - sa.l + 40) * casa.chegam : x;
+      pessoa(c, xx, y, s, 'amigo', o);
+      return xx;
+    }
+    if (casa.amigos && casa.ativ === 'comer') {
+      const mw0 = Math.min(g.larg * 0.6, 500 * sc), my0 = g.chao + 34 * sc;
+      casa.bocas = { amigo0: [amigo(0, cx - mw0 * 0.2, my0 - 4 * sc, sc * 1.05, { come: casa.comidas.some(function (f) { return f.quem === 'amigo0' && f.voa > 0.6 && !f.comido; }) }), my0 - 82 * sc * 0.95],
+        amigo1: [amigo(1, cx + mw0 * 0.2, my0 - 4 * sc, sc * 1.05, { come: casa.comidas.some(function (f) { return f.quem === 'amigo1' && f.voa > 0.6 && !f.comido; }) }), my0 - 82 * sc * 0.95] };
+    }
+    if (casa.amigos && (casa.ativ === 'legos' || casa.ativ === 'desenhar')) {
+      amigo(0, cx - amp * 0.62, g.chao + 20 * sc, sc * 1.0);
+      amigo(1, cx + amp * 0.62, g.chao + 20 * sc, sc * 1.0);
+    }
     if (casa.ativ === 'comer') {
       // a mesa e as cadeiras
       const my = g.chao + 34 * sc, mw = Math.min(g.larg * 0.6, 500 * sc);
@@ -1711,8 +1936,9 @@
         c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(fx, my - 5 * sc, r * 0.85, r * 0.22, 0, 0, TAU); c.fill();
         let x = fx, y = fy, s = r * 1.5;
         if (f.voa > 0) {
-          const qx = f.quem === 'mae' ? cx + mw / 2 + 30 * sc : cx - mw / 2 - 30 * sc;
-          const qy = pe - (f.quem === 'mae' ? 128 * 1.12 : 88 * 1.25) * sc * 0.85;
+          let qx = f.quem === 'mae' ? cx + mw / 2 + 30 * sc : cx - mw / 2 - 30 * sc;
+          let qy = pe - (f.quem === 'mae' ? 128 * 1.12 : 88 * 1.25) * sc * 0.85;
+          if (casa.bocas && casa.bocas[f.quem]) { qx = casa.bocas[f.quem][0]; qy = casa.bocas[f.quem][1]; }
           x = fx + (qx - fx) * f.voa; y = fy + (qy - fy) * f.voa - Math.sin(f.voa * Math.PI) * 50 * sc; s *= 1 - f.voa * 0.6;
         }
         casa.geoComida.push({ x: fx, y: fy, r: r });
@@ -1742,12 +1968,19 @@
     } else if (casa.ativ === 'bola') {
       const xi = cx - amp, xm = cx + amp, b = casa.bola;
       const chuta = b.p < 0.25;
-      pessoa(c, xi, pe, sc * 1.25, 'isaac', { cor: '#f77f00', anda: chuta && b.de === 'isaac' ? t * 12 : 0, acena: b.passes && b.passes % 6 === 0 && b.p < 1 });
-      pessoa(c, xm, pe, sc * 1.12, 'mae', { cor: '#2a9d8f', dir: -1, anda: chuta && b.de === 'mae' ? t * 12 : 0 });
-      const de = b.de === 'isaac' ? xi + 30 * sc : xm - 30 * sc, para = b.de === 'isaac' ? xm - 30 * sc : xi + 30 * sc;
+      const xs = [xi + 30 * sc, xm - 30 * sc, cx - amp * 0.35, cx + amp * 0.35];
+      if (casa.amigos) {
+        xs[2] = amigo(0, xs[2], g.chao + 26 * sc, sc * 1.0, { anda: chuta && b.de === 2 ? t * 12 : (casa.chegam < 1 ? t * 10 : 0) });
+        xs[3] = amigo(1, xs[3], g.chao + 26 * sc, sc * 1.0, { anda: chuta && b.de === 3 ? t * 12 : (casa.chegam < 1 ? t * 10 : 0) });
+      }
+      pessoa(c, xi, pe, sc * 1.25, 'isaac', { cor: '#f77f00', anda: chuta && b.de === 0 ? t * 12 : 0, acena: b.passes && b.passes % 6 === 0 && b.p < 1 });
+      pessoa(c, xm, pe, sc * 1.12, 'mae', { cor: '#2a9d8f', dir: -1, anda: chuta && b.de === 1 ? t * 12 : 0 });
+      const ys = [pe, pe, g.chao + 26 * sc, g.chao + 26 * sc];
       const p = b.p >= 1 ? 0 : b.p;
-      const bx = de + (para - de) * p, by = pe - 14 * sc - Math.sin(p * Math.PI) * 120 * sc;
-      c.fillStyle = 'rgba(0,0,0,0.15)'; c.beginPath(); c.ellipse(bx, pe - 2, 16 * sc, 5 * sc, 0, 0, TAU); c.fill();
+      const de = xs[b.de], para = xs[b.p >= 1 ? b.de : b.para];
+      const yde = ys[b.de], ypara = ys[b.p >= 1 ? b.de : b.para];
+      const bx = de + (para - de) * p, chaoB = yde + (ypara - yde) * p, by = chaoB - 14 * sc - Math.sin(p * Math.PI) * 120 * sc;
+      c.fillStyle = 'rgba(0,0,0,0.15)'; c.beginPath(); c.ellipse(bx, chaoB - 2, 16 * sc, 5 * sc, 0, 0, TAU); c.fill();
       c.save(); c.translate(bx, by); c.rotate(p * 8); emo(c, '⚽', 0, 0, 30 * sc); c.restore();
       if (b.passes) { c.fillStyle = 'rgba(255,255,255,0.8)'; rr(c, cx - 50 * sc, sa.t + 74, 100 * sc, 40 * sc, 20); c.fill(); emo(c, '⚽', cx - 22 * sc, sa.t + 94, 22 * sc); c.fillStyle = '#2b2d42'; c.font = 'bold ' + Math.round(22 * sc) + 'px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('' + b.passes, cx, sa.t + 95); }
       if (!b.passes) { c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); emo(c, '👆', bx + 30 * sc, by - 20 * sc, 34 * sc); c.globalAlpha = 1; }
@@ -1908,8 +2141,8 @@
       bichos: bichos.map(function (b) { return b.tipo + ':' + b.fase; }).join(','),
       praia: praia && modo === 'praia' ? { castelo: praia.castelo, conchas: praia.apanhadas, nadar: praia.nadar } : null,
       ilha: ilha && modo === 'ilha' ? { fase: ilha.fase, d: Math.round(ilha.d), golfinhos: ilha.golfinhos.length } : null,
-      hotel: hotel && modo === 'hotel' ? hotel.fase : null,
-      casa: casa && modo === 'casa' ? { ativ: casa.ativ, ref: casa.ref, fim: casa.fim, torre: casa.torres.map(function (x) { return x.length; }).join(','), passes: casa.bola.passes, tracos: casa.tracos.length } : null,
+      hotel: hotel && modo === 'hotel' ? hotel.fase + ':' + hotel.ov.n + ':' + hotel.sono.toFixed(1) + (hotel.cantaT > 0 ? ':canta' : '') : null,
+      casa: casa && modo === 'casa' ? { amigos: casa.amigos, bolaDe: casa.bola.de, ativ: casa.ativ, ref: casa.ref, fim: casa.fim, torre: casa.torres.map(function (x) { return x.length; }).join(','), passes: casa.bola.passes, tracos: casa.tracos.length } : null,
       botoes: botoes.map(function (b) { return b.nome + '@' + Math.round(b.x) + ',' + Math.round(b.y) + 'r' + Math.round(b.r); }),
       fade: !!fade, stats: stats
     };
@@ -1918,6 +2151,7 @@
     estado: function () { return S.debug(); },
     botao: function (nome) { held[nome] = true; just[nome] = true; },
     larga: function (nome) { held[nome] = false; },
+    amigos: function () { just.campainha = true; },
     toque: function (x, y, id) { toqueDown(id || 99, { x: x, y: y }); toqueUp(id || 99); },
     arrasta: function (pts) { toqueDown(97, { x: pts[0][0], y: pts[0][1] }); for (let i = 1; i < pts.length; i++) toqueMove(97, { x: pts[i][0], y: pts[i][1] }); toqueUp(97); },
     vai: function (alvo) { vaiPara(alvo); if (fade) { fade.fn(); fade.feito = true; fade = null; } return modo; },
