@@ -51,17 +51,33 @@
   const PRAIA = 2800, MAR = 3050;        // depois da rua vem a praia e depois o MAR (pedido do Isaac: "podemos entrar no mar")
   const V_MOTA = 640, V_TURBO = 1050;    // a mota de água corre muito
   // "cada vez vamos mais longe da terra [...] mais para debaixo da água": o mar fica mais fundo
-  function fundoMax(wx) { return clamp((wx - MAR) * 0.3, 30, 1100); }
+  // "podemos ir longe a uma ilha": a ilha fica lá longe no mar (de mota ~10 s, de golfinho ~12 s)
+  const ILHA0 = MAR + 6000, ILHA1 = MAR + 7600;
+  const BAU_X = ILHA0 + 450, GRUTA_X = ILHA0 + 1050;
+  const ILHA_BICHOS = [
+    { ic: '🦜', x: ILHA0 + 140, alto: 150, nome: 'papagaio' },
+    { ic: '🐒', x: ILHA0 + 720, alto: 0, nome: 'macaquinho' },
+    { ic: '🦀', x: ILHA0 + 880, alto: 0, nome: 'caranguejo' },
+    { ic: '🐢', x: ILHA0 + 1380, alto: 0, nome: 'tartaruga' }
+  ];
+  function naIlha(x) { return x > ILHA0 && x < ILHA1; }
+  function emAgua(x) { return x > MAR && !naIlha(x); }
+  function fundoMax(wx) {
+    const d = wx < ILHA0 ? ILHA0 - wx : wx > ILHA1 ? wx - ILHA1 : 0;   // perto da ilha o fundo sobe
+    return Math.min(clamp((wx - MAR) * 0.3, 30, 1100), Math.max(30, d * 0.5));
+  }
   const FORMAS_C = ['cao', 'dragao', 'leao'];   // na cidade: cão, dragão e LEÃO ("podemos nos transformar num leão")
-  const FORMA_IC = { cao: '🐶', dragao: '🐉', leao: '🦁' };
+  const FORMA_IC = { cao: '🐶', dragao: '🐉', leao: '🦁', golfinho: '🐬' };
   const BICHOS_P = ['🐟', '🐠', '🐡', '🦐', '🦑', '🐟', '🐠'];
-  const BICHOS_G = ['🐋', '🦈', '🐢', '🐙', '🐳'];
-  const NOME_BICHO = { '🐋': 'uma baleia', '🐳': 'uma baleia', '🦈': 'um tubarão amigo', '🐢': 'uma tartaruga', '🐙': 'um polvo' };
+  const BICHOS_G = ['🐋', '🦈', '🐢', '🐙', '🐳', '🐬'];
+  const NOME_BICHO = { '🐋': 'uma baleia', '🐳': 'uma baleia', '🦈': 'um tubarão', '🐢': 'uma tartaruga', '🐙': 'um polvo', '🐬': 'um golfinho' };
   const CASA_X = 380;                    // a porta da nossa casa
 
   let tempo, falaT, sa, k, chaoY, botoes, joy, held, just, toques;
   let fase, faseT, passo, P, E, luta, tiros, parts, textos, raio, forca, amigosCidade, lutasCidade, amigosLista;
   let C, D, camx, camY = 0, lutaT, comidas, itens, voaT, dormeT, naCidade, viuBicho = {}, avisoFundo = 0;
+  let ilhaEst = { bau: false, ovo: false, bebe: null }, avisos = {};
+  let cubs = [], gaz = [], gazelasAmigas = 0, brinca = {}, amigosMar = {}, segueMar = [];
 
   /* ---------- pequenas ajudas ---------- */
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -136,6 +152,9 @@
     amigosLista = String(ler('lutaDragoesAmigosLista', '')).split(',').filter(function (x) { return x !== ''; });
     while (amigosLista.length < amigosCidade) amigosLista.push(String(amigosLista.length % CORES_CIDADE.length));
     lutasCidade = 0;
+    gazelasAmigas = clamp(+ler('lutaDragoesGazelas', 0) || 0, 0, 999);
+    segueMar = String(ler('lutaDragoesMar', '')).split(',').filter(function (x) { return x !== ''; }).slice(-6);
+    gaz = []; cubs = []; brinca = {}; amigosMar = {};
     if (typeof document !== 'undefined' && document.body) document.body.classList.add('scene-lutadragoes');
     layout();
     ligaToques();
@@ -272,12 +291,13 @@
     P.x = G.W * 0.28; P.y = G.H * 0.45; P.vx = P.vy = 0; P.energia = 100; P.tam = 1.3 + Math.min(0.3, (forca - 1.6) * 0.25);
     P.descansa = 0; P.super = Math.max(P.super, 0);
     // "nas lutas novas também podemos virar um leão": se já éramos leão, lutamos como leão; o 🔄 troca na luta
-    P.leao = !!(C && C.forma === 'leao'); P.vy = 0; P.superSalto = false; P.rugeCd = 0;
+    P.leao = !!(C && C.forma === 'leao'); P.vy = 0; P.superSalto = false; P.rugeCd = 0; P.cubT = 2.5; P.cubAnim = null;
+    P.forteAgua = !!(C && C.forteAgua && P.leao);
     if (P.leao) P.y = limitesP().y1;
     fase = 'entre'; faseT = 2.0;
     sfx('roar');
     const quem = L.tipo === 'dragao' ? '🐉 Vem aí ' + L.nome.toLowerCase() + '!' : '🦁 Vem aí um leão!';
-    banner(quem + (P.leao ? ' Lutamos como LEÃO! 🦁' : ' Somos dragão! (🔄 = leão)'), 2600);
+    banner(quem + (P.leao ? (P.forteAgua ? ' LEÃO da água: MAIS FORTE! 💪' : ' Lutamos como LEÃO! 🦁') : ' Somos dragão! (🔄 = leão)'), 2600);
     diz(P.leao ? 'Uma luta nova! Vamos lutar como leão!' : 'Uma luta nova! Viramos dragão! Também podemos ser leão!', true);
   }
 
@@ -351,7 +371,7 @@
 
   function carregou(n) {
     const I = G.input;
-    const teclas = { fogo: 'fire', garra: 'horn', trans: 'chama', super: 'desliza', salta: 'jump', ladra: 'horn', come: 'fire', porta: 'campo', sair: 'campo', historia: 'desliza', mota: 'campo', turbo: 'fire', ruge: 'horn', patada: 'fire' };
+    const teclas = { fogo: 'fire', garra: 'horn', trans: 'chama', super: 'desliza', salta: 'jump', ladra: 'horn', come: 'fire', porta: 'campo', sair: 'campo', historia: 'desliza', mota: 'campo', turbo: 'fire', ruge: 'horn', patada: 'fire', golfinho: 'chama', desce: 'desliza', bau: 'campo', gruta: 'campo', ovo: 'fire', eco: 'horn' };
     return !!just[n] || !!(teclas[n] && I && I.just && I.just[teclas[n]]);
   }
   function segura(n) {
@@ -394,9 +414,19 @@
       if (P.super >= 100) poe({ nome: 'super', ic: '⭐', cor: '#ffb703', pisca: true });
     } else if (fase === 'dono' && comidas.length && comidas.some(function (f) { return !f.comido; })) {
       poe({ nome: 'come', ic: '🍖', cor: '#e76f51', r: R * 1.15, pisca: true });
+    } else if (fase === 'cidade' && C.gruta) {
+      if (!ilhaEst.ovo) poe({ nome: 'ovo', ic: '🥚', cor: '#e9c46a', r: R * 1.1, pisca: true });
+      poe({ nome: 'eco', ic: '📣', cor: '#7b2cbf' });
+      poe({ nome: 'sair', ic: '🚪', cor: '#9c6644' });
     } else if (fase === 'cidade') {
       const prox = FORMA_IC[proximaForma()];
-      if (animal() && C.mota) {
+      const agua = emAgua(C.x) && !C.mota;
+      if (C.forma === 'golfinho') {
+        poe({ nome: 'salta', ic: '⬆', cor: '#2a9d8f', r: R * 1.1 });
+        poe({ nome: 'ladra', ic: '🎵', cor: '#4ea8de' });
+        poe({ nome: 'trans', ic: prox, cor: '#2ec27e', mini: '🔄' });
+        poe({ nome: 'desce', ic: '⬇', cor: '#023e8a' });
+      } else if (animal() && C.mota) {
         poe({ nome: 'turbo', ic: '💨', cor: '#e63946', r: R * 1.1, carga: C.turboCd > 0 ? 1 - C.turboCd / 2 : 1, pisca: C.turboT > 0 });
         poe({ nome: 'mota', ic: '🏊', cor: '#0077b6' });
         poe({ nome: 'salta', ic: '⬆', cor: '#2a9d8f' });
@@ -404,12 +434,16 @@
         poe({ nome: 'ladra', ic: C.forma === 'leao' ? '🦁' : '🐶', cor: C.forma === 'leao' ? '#d9a441' : '#e76f51', r: R * 1.1 });
         poe({ nome: 'salta', ic: '⬆', cor: '#2a9d8f' });
         poe({ nome: 'trans', ic: prox, cor: '#2ec27e', mini: '🔄' });
-        if (C.x > MAR + 60) poe({ nome: 'desce', ic: '⬇', cor: '#023e8a' });   // mergulhar
-        if (C.x > MAR - 140 && !(C.fundo > 5)) poe({ nome: 'mota', ic: '🚤', cor: '#0077b6', pisca: C.x < MAR + 300 });
+        if (agua && C.x > MAR + 60) poe({ nome: 'desce', ic: '⬇', cor: '#023e8a' });   // mergulhar
+        if (pertoAgua(C.x) && !(C.fundo > 5)) poe({ nome: 'mota', ic: '🚤', cor: '#0077b6', pisca: C.x < MAR + 300 });
       } else {
         poe({ nome: 'fogo', ic: '🔥', cor: '#e63946', r: R * 1.1 });
         poe({ nome: 'trans', ic: prox, cor: '#e76f51', mini: '🔄' });
+        if (agua && C.h <= 2) poe({ nome: 'desce', ic: '⬇', cor: '#023e8a' });   // os dragões nadam e mergulham
       }
+      if (agua && C.forma !== 'golfinho') poe({ nome: 'golfinho', ic: '🐬', cor: '#4ea8de', pisca: true });
+      if (naIlha(C.x) && Math.abs(C.x - BAU_X) < 100 && C.h < 5 && !ilhaEst.bau) poe({ nome: 'bau', ic: '🗝️', cor: '#b5838d', pisca: true });
+      if (naIlha(C.x) && Math.abs(C.x - GRUTA_X) < 110 && C.h < 5) poe({ nome: 'gruta', ic: '🔦', cor: '#495057', pisca: true });
       if (Math.abs(C.x - CASA_X) < 90 && C.h < 5) poe({ nome: 'porta', ic: '🚪', cor: '#9c6644', pisca: true });
     } else if (fase === 'casa') {
       poe({ nome: 'sair', ic: '🚪', cor: '#9c6644', r: R * 1.05 });
@@ -517,6 +551,16 @@
       if (carregou('super') && P.super >= 100) grandeFogo();
     }
     if (naCidade && P.descansa <= 0 && carregou('trans')) trocaLeao();
+    // 🐱 os leõezinhos ajudam o leão: de vez em quando um salta e dá uma patadinha
+    if (P.leao && naCidade && E && E.estado === 'luta' && P.descansa <= 0) {
+      P.cubT -= dt;
+      if (P.cubT <= 0) { P.cubT = rnd(2.5, 3.5); P.cubAnim = { t: 0, i: Math.floor(rnd(0, 2)) }; }
+    }
+    if (P.cubAnim) {
+      P.cubAnim.t += dt;
+      if (P.cubAnim.t > 0.45 && !P.cubAnim.bateu) { P.cubAnim.bateu = true; if (E && E.estado === 'luta') { bateE(3 * forcaAgora(), P.face, false); texto('🐾 miau!', E.x, E.y - 60 * k, '#ffd166', 0.9); sfx('giggle'); } }
+      if (P.cubAnim.t > 0.9) P.cubAnim = null;
+    }
     if (raio) atualizaRaio(dt);
     if (E) atualizaE(dt);
     atualizaTiros(dt);
@@ -566,7 +610,7 @@
     const d = dist(P.x, P.y, E.x, alvoY(E));
     const frente = (E.x - P.x) * P.face > -20 * k;
     if (d < 150 * s + 50 * escalaE(E.L) && frente) {
-      bateE(6.5 * forcaAgora(), P.face);
+      bateE(6.5 * forcaAgora() * (P.forteAgua ? 1.3 : 1), P.face);
       brilhos(E.x - P.face * 20 * k, E.y - 10 * k, 8, ['#ffffff', '#ffd166'], 0.8);
     } else texto('🐾', P.x + P.face * 80 * s, P.y - 30 * s, '#ffffff');
   }
@@ -953,9 +997,25 @@
     if (C.ladraT > 0) C.ladraT -= dt;
     if (C.turboCd > 0) C.turboCd -= dt;
     if (C.turboT > 0) C.turboT -= dt;
-    const noMar = C.x > MAR;
+    if (C.gruta) { atualizaGruta(dt); return; }
+    const noMar = emAgua(C.x);
+    const x0 = C.x;
     if (C.fundo == null) C.fundo = 0;
-    if (animal() && C.mota) {
+    if (C.forma === 'golfinho') {
+      // 🐬 o golfinho: nada muito depressa, salta fora de água e faz piruetas
+      C.vx = (C.vx || 0) + (v.x * 560 - (C.vx || 0)) * Math.min(1, dt * 4);
+      if (carregou('salta') && C.fundo <= 5 && C.h <= 0) {
+        C.fundo = 0; C.vh = 780 + Math.min(200, Math.abs(C.vx) * 0.3); C.rot = 0; sfx('whee'); splash(C.x, 14);
+        C.piruetas = (C.piruetas || 0) + 1;
+        texto(C.piruetas % 3 === 0 ? 'SUPER PIRUETA!' : 'PIRUETA!', sx(C.x), chaoY - 160 * k - camY, '#caf0f8', 1.2);
+      }
+      if (C.h > 0 || C.vh > 0) {
+        C.vh -= 1500 * dt; C.h += C.vh * dt; C.rot = (C.rot || 0) + dt * 9;
+        if (C.h <= 0) { C.h = 0; C.vh = 0; C.rot = 0; splash(C.x, 16); estrelas(1); }
+      } else mergulho(dt, v, 320);
+      if (carregou('ladra')) { sfx('beep'); texto('🎵 IIII-IIII!', sx(C.x) + C.face * 40 * k, chaoY + (C.fundo - 60) * k - camY, '#ffffff', 1.1); brincaMar(); }
+      if (Math.abs(C.vx) > 200 && C.h <= 0 && C.fundo <= 0 && Math.random() < dt * 20) espuma(C.x - C.face * 40, 0.6);
+    } else if (animal() && C.mota) {
       // 🚤 a mota de água: corre muito, salta nas ondas e 💨 turbo
       const vel = C.turboT > 0 ? V_TURBO : V_MOTA;
       C.vx = (C.vx || 0) + (v.x * vel - (C.vx || 0)) * Math.min(1, dt * 3);
@@ -968,47 +1028,68 @@
       if (Math.abs(C.vx) > 120 && C.h <= 0 && Math.random() < dt * 30) espuma(C.x - C.face * 40, Math.abs(C.vx) / V_MOTA);
     } else if (animal()) {
       const leao = C.forma === 'leao';
-      const vel = noMar ? (leao ? 175 : 150) : (leao ? 310 : 230);   // no mar nada-se (mais devagar); o leão corre mais
+      // no mar nada-se (mais devagar); o leão corre mais e na água fica mais forte ("ir à água mais forte")
+      const vel = noMar ? (leao ? 270 : 150) : (leao ? 310 : 230);
       C.vx = (C.vx || 0) + (v.x * vel - (C.vx || 0)) * Math.min(1, dt * 10);
-      // 🤿 mergulhar: quanto mais longe da terra, mais fundo dá para ir
-      const quer = noMar && C.x > MAR + 40 && (segura('desce') || v.y > 0.35) ? 1 : (C.fundo > 0 && (v.y < -0.35 || carregou('salta')) ? -1 : 0);
-      if (quer > 0 && C.fundo <= 0) { splash(C.x, 10); if (!C.mergulhou) { C.mergulhou = true; banner('🤿 Debaixo de água! Quanto mais longe, mais fundo!', 2400); } diz('Vamos para debaixo de água!'); }
-      const fm = noMar ? fundoMax(C.x) - 45 : 0;
-      C.fundo = clamp(C.fundo + quer * 190 * dt + (C.x < MAR + 40 ? -300 * dt : 0), 0, Math.max(0, fm));
-      if (C.fundo > 0 && quer < 0 && C.fundo < 6) { C.fundo = 0; splash(C.x, 8); }
-      if (C.fundo > 0) {
-        C.h = 0; C.vh = 0;
-        if (Math.random() < dt * 4) bolha(C.x + C.face * 30, C.fundo + 30);
-        if (fm > 500 && avisoFundo < 1) { avisoFundo = 1; banner('🌊 Cada vez mais fundo! Olha os animais grandes!', 2400); }
-        if (fm > 900 && avisoFundo < 2) { avisoFundo = 2; banner('🐋 Tão fundo! Aqui vivem as baleias!', 2400); }
-        olhaBichos();
-      }
+      if (leao && noMar && !avisos.leaoAgua) { avisos.leaoAgua = true; banner('💪 O leão na água fica MAIS FORTE!', 2400); diz('Na água o leão fica mais forte!', true); }
+      mergulho(dt, v, leao ? 260 : 190);
       if (carregou('salta') && C.h <= 0 && C.fundo <= 0) { C.vh = noMar ? 380 : (leao ? 620 : 520); sfx(noMar ? 'splash' : 'hop'); }
-      if (carregou('ladra')) { if (leao) ruge(); else ladra(); }
-      if (carregou('mota') && C.x > MAR - 140 && C.fundo <= 5) {
+      if (carregou('ladra')) { if (leao) ruge(); else ladra(); if (noMar) brincaMar(); }
+      if (carregou('mota') && pertoAgua(C.x) && C.fundo <= 5) {
         C.fundo = 0;
-        C.mota = true; C.x = Math.max(C.x, MAR + 60); C.face = 1; C.vx = 0;
+        C.mota = true; C.x = praAgua(C.x); C.face = C.x < ILHA0 + 10 && C.x > ILHA0 - 200 ? -1 : 1; C.vx = 0;
         sfx('vroom'); splash(C.x, 16);
         banner('🚤 A MOTA DE ÁGUA! O dono vem connosco!', 2000); diz('Uma mota de água! Anda, dono, vamos depressa!', true);
       }
       C.vh -= 1500 * dt; C.h += C.vh * dt;
       if (C.h <= 0) { if (noMar && C.vh < -200) splash(C.x, 8); C.h = 0; C.vh = 0; }
-      if (noMar && !C.noMar) { splash(C.x, 12); diz('Splash! Estamos no mar!'); }
+      if (noMar && !C.noMar) { splash(C.x, 12); diz(leao ? 'Splash! O leão a nadar!' : 'Splash! Estamos no mar!'); }
       if (noMar && Math.abs(C.vx) > 40 && Math.random() < dt * 8) espuma(C.x - C.face * 20, 0.4);
     } else {
       const vel = 320;
       C.vx = (C.vx || 0) + (v.x * vel - (C.vx || 0)) * Math.min(1, dt * 6);
       C.vh = (C.vh || 0) + (-v.y * vel - (C.vh || 0)) * Math.min(1, dt * 6);
+      // 🐉 os dragões nadam: à superfície e a mergulhar
+      if (C.fundo > 0) { C.h = 0; C.vh = 0; }
       C.h = clamp(C.h + C.vh * dt, 0, Math.max(120, (chaoY - sa.t - 160) / k));
-      if (carregou('fogo')) {
+      if (noMar && C.h <= 1) {
+        if (!C.nadaDragao) { C.nadaDragao = true; if (!avisos.dragaoNada) { avisos.dragaoNada = true; banner('🐉 Os dragões também nadam! ⬇ para mergulhar', 2400); } splash(C.x, 12); }
+        mergulho(dt, v, 220);
+        if (Math.abs(C.vx) > 60 && C.fundo <= 0 && Math.random() < dt * 8) espuma(C.x - C.face * 30, 0.5);
+      } else C.nadaDragao = false;
+      if (carregou('fogo') && C.fundo > 0) {   // debaixo de água o fogo sai em bolhas
+        for (let i = 0; i < 8; i++) bolha(C.x + C.face * (60 + i * 14), C.fundo + rnd(-10, 10));
+        sfx('splash'); brincaMar();
+      } else if (carregou('fogo')) {
+        if (noMar) brincaMar();
         sfx('whoosh');
         const sx0 = G.W / 2 + (C.x - camx) * k + C.face * 70 * k * 1.1, sy0 = chaoY - C.h * k - 60 * k;
         tiros.push({ x: sx0, y: sy0, vx: C.face * 600 * k, vy: -40 * k, r: 13 * k, nosso: true, dano: 0, vida: 0.7, t: 0, enfeite: true });
       }
     }
     if (Math.abs(v.x) > 0.2) C.face = v.x > 0 ? 1 : -1;
-    C.x = clamp(C.x + C.vx * dt, C.mota ? MAR + 40 : 40, 1e9);   // "a água nunca acaba": o mar não tem fim
-    C.noMar = C.x > MAR;
+    C.x = clamp(C.x + C.vx * dt, C.mota || C.forma === 'golfinho' ? MAR + 40 : 40, 1e9);   // "a água nunca acaba": o mar não tem fim
+    if (C.forma === 'golfinho' && !emAgua(C.x)) {   // o golfinho não sai da água
+      C.x = emAgua(x0) ? x0 : praAgua(x0); C.vx = 0;
+      if (!avisos.golfTerra || tempo - avisos.golfTerra > 6) { avisos.golfTerra = tempo; diz('O golfinho fica na água! Carrega no 🔄 para sair.', true); }
+    }
+    if (C.mota && naIlha(C.x)) {   // a mota chega à praia da ilha
+      C.mota = false; C.x = C.vx > 0 ? ILHA0 + 60 : ILHA1 - 60; C.vx = 0; C.h = 0; C.vh = 0;
+      D.cx = C.x - C.face * 60; sfx('splash');
+    }
+    if (naIlha(C.x) && !C.naIlha) {
+      ilhaEst.bau = false; ilhaEst.ovo = false; ilhaEst.bebe = null;
+      banner('🏝️ A ILHA! Há um tesouro 🗝️ e uma gruta 🔦 para descobrir!', 2800);
+      diz('Chegámos à ilha! Vamos descobrir o tesouro e a gruta!', true);
+      sfx('magia');
+    }
+    C.naIlha = naIlha(C.x);
+    if (C.naIlha) olhaIlha();
+    if (carregou('golfinho') && emAgua(C.x) && C.forma !== 'golfinho') transformaCidade(false, 'golfinho');
+    if (carregou('bau') && naIlha(C.x) && Math.abs(C.x - BAU_X) < 100 && !ilhaEst.bau) abreBau();
+    if (carregou('gruta') && naIlha(C.x) && Math.abs(C.x - GRUTA_X) < 110) entraGruta();
+    atualizaLeao(dt);
+    C.noMar = emAgua(C.x);
     if (Math.abs(C.vx) > 15) C.passo += dt * Math.abs(C.vx) / 22;
     C.cauda += dt * (Math.abs(C.vx) > 15 ? 14 : 8);
     if (carregou('trans') && C.transT <= 0) transformaCidade();
@@ -1037,9 +1118,154 @@
     camY += (alvoY - camY) * Math.min(1, dt * 4);
     // de vez em quando há uma luta nova (o jogo nunca acaba)
     lutaT -= dt;
-    if (lutaT <= 0) { lutaT = rnd(40, 65); if (C.forma !== 'leao') C.forma = 'dragao'; C.mota = false; C.fundo = 0; camY = 0; lutaNaCidade(); }
+    if (lutaT <= 0) { lutaT = rnd(40, 65); C.forteAgua = C.forma === 'leao' && emAgua(C.x); if (C.forma !== 'leao') C.forma = 'dragao'; C.mota = false; C.fundo = 0; camY = 0; lutaNaCidade(); }
   }
 
+  function pertoAgua(x) { return emAgua(x) || emAgua(x + 140) || emAgua(x - 140); }
+  function praAgua(x) {
+    if (emAgua(x)) return Math.max(x, MAR + 60);
+    if (naIlha(x)) return x - ILHA0 < ILHA1 - x ? ILHA0 - 60 : ILHA1 + 60;
+    return MAR + 60;
+  }
+  // 🤿 mergulhar (cão, leão, dragão e golfinho): quanto mais longe da terra, mais fundo dá para ir
+  function mergulho(dt, v, vel) {
+    const agua = emAgua(C.x) && C.x > MAR + 40;
+    const quer = agua && C.h <= 1 && (segura('desce') || v.y > 0.35) ? 1 : (C.fundo > 0 && (v.y < -0.35 || carregou('salta')) ? -1 : 0);
+    if (quer > 0 && C.fundo <= 0) { splash(C.x, 10); if (!C.mergulhou) { C.mergulhou = true; banner('🤿 Debaixo de água! Quanto mais longe, mais fundo!', 2400); } diz('Vamos para debaixo de água!'); }
+    const fm = agua ? fundoMax(C.x) - 45 : 0;
+    C.fundo = clamp(C.fundo + quer * vel * dt + (!agua ? -300 * dt : 0), 0, Math.max(0, fm));
+    if (C.fundo > 0 && quer < 0 && C.fundo < 6) { C.fundo = 0; splash(C.x, 8); }
+    if (C.fundo > 0) {
+      C.h = 0; C.vh = 0;
+      if (Math.random() < dt * 4) bolha(C.x + C.face * 30, C.fundo + 30);
+      if (fm > 500 && avisoFundo < 1) { avisoFundo = 1; banner('🌊 Cada vez mais fundo! Olha os animais grandes!', 2400); }
+      if (fm > 900 && avisoFundo < 2) { avisoFundo = 2; banner('🐋 Tão fundo! Aqui vivem as baleias!', 2400); }
+      olhaBichos();
+    }
+  }
+  // 🏝️ a ilha: o tesouro, a gruta e os animais amigos
+  function abreBau() {
+    ilhaEst.bau = true; estrelas(5); sfx('magia'); G.shake = Math.max(G.shake || 0, 0.2);
+    const x = sx(BAU_X), y = chaoY - 40 * k - camY;
+    brilhos(x, y, 30, ['#ffd166', '#ffb703', '#ffffff', '#4cc9f0'], 1.3);
+    ['🪙', '💎', '🪙', '👑', '🪙'].forEach(function (ic, i) { texto(ic, x + (i - 2) * 30 * k, y - 40 * k - i * 6 * k, '#ffffff', 1.4); });
+    banner('💰 O TESOURO DA ILHA! Moedas, brilhantes e uma coroa!', 2600);
+    diz('Encontrámos o tesouro! Moedas, brilhantes e uma coroa!', true);
+  }
+  function entraGruta() {
+    C.gruta = true; C.grutaT = 0; sfx('door');
+    banner('🔦 A GRUTA! Está escuro... mas há brilhantes!', 2400);
+    diz('Estamos na gruta! Olha os brilhantes! E um ovo!', true);
+  }
+  function atualizaGruta(dt) {
+    C.grutaT += dt;
+    if (carregou('sair')) { C.gruta = false; sfx('door'); diz('Saímos da gruta!'); return; }
+    if (carregou('eco')) {
+      sfx('beep');
+      ['OLÁ!', 'olá...', 'olá...', 'olá'].forEach(function (t2, i) { texto(t2, G.W * (0.35 + i * 0.12), G.H * (0.3 + i * 0.06), '#ffffff', 1.3 - i * 0.2); });
+    }
+    if (carregou('ovo') && !ilhaEst.ovo) {
+      ilhaEst.ovo = true;
+      const ci = Math.floor(rnd(0, CORES_CIDADE.length));
+      ilhaEst.bebe = { ci: ci, t: 0 };
+      amigosCidade++; amigosLista.push(String(ci));
+      grava('lutaDragoesAmigos', amigosCidade); grava('lutaDragoesAmigosLista', amigosLista.join(','));
+      sfx('magia'); estrelas(3);
+      brilhos(G.W * 0.5, G.H * 0.62, 30, ['#ffd166', '#ffffff', CORES_CIDADE[ci].cor], 1.2);
+      coracoes(G.W * 0.5, G.H * 0.55, 6);
+      banner('🐣 Nasceu um dragão bebé! Vai viver connosco na cidade!', 2800);
+      diz('Nasceu um dragão bebé! Olá, bebé!', true);
+    }
+    if (ilhaEst.bebe) ilhaEst.bebe.t += dt;
+  }
+  function olhaIlha() {
+    ILHA_BICHOS.forEach(function (b) {
+      if (Math.abs(b.x - C.x) > 120) return;
+      if (viuBicho[b.ic] && tempo - viuBicho[b.ic] < 20) return;
+      viuBicho[b.ic] = tempo; b.feliz = 2;
+      diz('Olá, ' + b.nome + '!', true);
+      coracoes(sx(b.x), chaoY - (40 + b.alto) * k - camY, 3);
+    });
+  }
+  // 🐟 lutar a brincar com os animais do mar: 3 toques e ficam amigos (e vêm connosco)
+  function brincaMar() {
+    if (!emAgua(C.x)) return;
+    const perto = bichosDoMar(C.x - 260, C.x + 260, tempo).filter(function (b) {
+      return NOME_BICHO[b.ic] && !amigosMar[b.id] && Math.abs(b.x - C.x) < 230 && Math.abs(b.d - (C.fundo || 0)) < 230;
+    });
+    if (!perto.length) return;
+    const b = perto[0];
+    brinca[b.id] = (brinca[b.id] || 0) + 1;
+    const x = sx(b.x), y = chaoY + b.d * k - camY;
+    sfx('kick');
+    texto(brinca[b.id] < 3 ? '💥 a brincar!' : '💚', x, y - 40 * k, '#ffffff', 1.1);
+    C.vx = (C.vx || 0) - C.face * 180;   // empurra a brincar
+    if (brinca[b.id] >= 3) {
+      amigosMar[b.id] = true;
+      segueMar.push(b.ic); if (segueMar.length > 6) segueMar.shift();
+      grava('lutaDragoesMar', segueMar.join(','));
+      sfx('magia'); coracoes(x, y - 30 * k, 6); estrelas(2);
+      const nome = NOME_BICHO[b.ic];
+      banner('💚 ' + nome.charAt(0).toUpperCase() + nome.slice(1) + ' ficou nosso amigo e vem connosco!', 2600);
+      diz('Agora ' + nome + ' é nosso amigo!', true);
+    }
+  }
+  // 🦁 quando somos leão: os leõezinhos seguem-nos e há gazelas para apanhar a brincar
+  function atualizaLeao(dt) {
+    const leao = C.forma === 'leao' && !C.mota;
+    if (leao && !cubs.length) {
+      cubs = [0, 1, 2].map(function (i) { return { x: C.x - C.face * (70 + i * 45), h: 0, vh: 0 }; });
+      if (!avisos.cubs) { avisos.cubs = true; banner('🐱 Os nossos gatinhos leões vêm connosco!', 2400); diz('Os nossos gatinhos vêm connosco!', true); }
+    }
+    if (!leao) cubs = [];
+    cubs.forEach(function (cb, i) {
+      const ax = C.x - C.face * (80 + i * 48);
+      cb.x += (ax - cb.x) * Math.min(1, dt * (3 - i * 0.5));
+      cb.passo = (cb.passo || 0) + dt * 12;
+      if (cb.h > 0 || cb.vh > 0) { cb.vh -= 1500 * dt; cb.h += cb.vh * dt; if (cb.h <= 0) { cb.h = 0; cb.vh = 0; } }
+      else if (Math.random() < dt * 0.4 && !emAgua(cb.x)) cb.vh = 300;
+    });
+    // as gazelas (só em terra: na rua e na ilha)
+    if (leao && !emAgua(C.x)) {
+      const livres = gaz.filter(function (g) { return !g.laco; }).length;
+      if (livres < 2 && Math.random() < dt * 0.5) {
+        const gx = C.x + (Math.random() < 0.7 ? C.face : -C.face) * rnd(450, 750);
+        if (!emAgua(gx) && gx > 80 && !(gx > MAR - 250 && gx < MAR + 10)) {
+          gaz.push({ x: gx, vx: 0, face: -1, passo: 0, laco: false });
+          if (!avisos.gaz) { avisos.gaz = true; banner('🦌 Gazelas! Corre e toca nelas a brincar!', 2400); diz('Olha, gazelas! Vamos apanhá-las a brincar!', true); }
+        }
+      }
+    }
+    if (!leao) gaz = gaz.filter(function (g) { return g.laco; });
+    let fila = 0;
+    gaz.forEach(function (g) {
+      g.passo += dt * (Math.abs(g.vx) > 20 ? 12 : 2);
+      if (g.laco) {
+        // já é nossa amiga: vem atrás de nós (mas não entra no mar)
+        fila++;
+        let ax = C.x - C.face * (230 + fila * 60);
+        if (emAgua(ax)) ax = g.x;   // fica à beira da água à nossa espera
+        g.vx = clamp((ax - g.x) * 3, -360, 360);
+      } else {
+        const dx = g.x - C.x;
+        if (Math.abs(dx) < 330 && leao) g.vx = Math.sign(dx || 1) * 255;   // foge a brincar
+        else g.vx *= Math.pow(0.1, dt);
+        if (Math.abs(dx) < 60 && leao) {
+          g.laco = true; gazelasAmigas++; grava('lutaDragoesGazelas', gazelasAmigas);
+          sfx('magia'); estrelas(1); coracoes(sx(g.x), chaoY - 60 * k - camY, 4);
+          banner('🎀 Apanhámos a gazela a brincar! Agora é nossa amiga! (' + gazelasAmigas + ')', 2200);
+          diz('Apanhei! Agora és nossa amiga!', true);
+        }
+      }
+      const nx = g.x + g.vx * dt;
+      if (emAgua(nx) || nx < 60 || (!g.laco && nx > MAR - 220 && nx < MAR + 10)) g.vx = 0;   // encurralada: não foge mais
+      else g.x = nx;
+      if (Math.abs(g.vx) > 10) g.face = g.vx > 0 ? 1 : -1;
+    });
+    // as gazelas que ficaram muito para trás vão para casa
+    gaz = gaz.filter(function (g) { return Math.abs(g.x - C.x) < 2500; });
+    while (gaz.filter(function (g) { return g.laco; }).length > 5) { const i = gaz.findIndex(function (g) { return g.laco; }); gaz.splice(i, 1); }
+  }
   function splash(wx, n) {
     sfx('splash');
     const x = G.W / 2 + (wx - camx) * k;
@@ -1076,7 +1302,9 @@
         else { ic = BICHOS_P[Math.floor(r2 * BICHOS_P.length)]; tam = 30 + r3 * 10; d = 30 + r3 * (fm - 60); }
         const fase = t * (0.25 + r2 * 0.3) + i + j;
         const amp = ic === '🦀' ? 40 : 140;
-        out.push({ ic: ic, tam: tam, x: bx + Math.sin(fase) * amp, d: d + (ic === '🦀' ? 0 : Math.sin(fase * 1.7) * 12), dir: Math.cos(fase) >= 0 ? 1 : -1 });
+        const xx = bx + Math.sin(fase) * amp;
+        if (!emAgua(xx - 60) || !emAgua(xx + 60)) continue;
+        out.push({ id: i + '_' + j, ic: ic, tam: tam, x: xx, d: d + (ic === '🦀' ? 0 : Math.sin(fase * 1.7) * 12), dir: Math.cos(fase) >= 0 ? 1 : -1 });
       }
     }
     return out;
@@ -1101,17 +1329,22 @@
     });
   }
   function animal() { return C.forma === 'cao' || C.forma === 'leao'; }
-  function proximaForma() { return FORMAS_C[(FORMAS_C.indexOf(C.forma) + 1) % FORMAS_C.length]; }
+  function proximaForma() { return C.forma === 'golfinho' ? 'cao' : FORMAS_C[(FORMAS_C.indexOf(C.forma) + 1) % FORMAS_C.length]; }
   function transformaCidade(calado, para) {
     C.transT = 0.6;
     C.forma = para || proximaForma();
     C.mota = false;
     if (C.forma !== 'dragao') C.vh = 0;
+    else if (emAgua(C.x)) { C.vh = 0; }   // na água o dragão fica a nadar
     else { C.h = Math.max(C.h, 40); C.vh = 0; C.fundo = 0; }
+    if (C.forma === 'golfinho') { C.h = 0; C.vh = 0; C.rot = 0; C.x = praAgua(C.x); }
+    else if (!emAgua(C.x)) C.fundo = 0;
     sfx('magia');
     brilhos(G.W / 2 + (C.x - camx) * k, chaoY - C.h * k - 40 * k, 24, ['#ffd166', '#2ec27e', '#ffffff'], 1.1);
     if (!calado) {
-      if (C.forma === 'cao') diz('Outra vez cão! Au au!'); else if (C.forma === 'leao') { diz('Agora sou um leão! Roar!'); sfx('roar'); } else diz('Dragão! A voar!');
+      if (C.forma === 'cao') diz('Outra vez cão! Au au!'); else if (C.forma === 'leao') { diz('Agora sou um leão! Roar!'); sfx('roar'); }
+      else if (C.forma === 'golfinho') { banner('🐬 Somos um GOLFINHO! ⬆ para saltar e fazer piruetas!', 2400); diz('Sou um golfinho! Iiii!'); sfx('splash'); }
+      else diz(emAgua(C.x) ? 'Dragão! A nadar!' : 'Dragão! A voar!');
     }
   }
 
@@ -1363,7 +1596,7 @@
     }
     // a cabeça
     const hx = 46, hy = -14;
-    if (!tigre) {
+    if (!tigre && !o.bebe) {
       c.fillStyle = '#9c4a1a';
       c.beginPath();
       for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, r = i % 2 ? 24 : 30; c.lineTo(hx + Math.cos(a) * r, hy + Math.sin(a) * r); }
@@ -1572,6 +1805,14 @@
       const sl = s * 0.95;
       desenhaFelino(c, P.x, P.y, sl, P.face, { passo: P.passo, salto: P.y < limitesP().y1 - 4, ruge: P.rugeT > 0, garra: P.garraT > 0, flash: P.flash > 0,
         deitado: deit, dorme: deit && fase !== 'luta', sorri: true, nosso: true });
+      if (naCidade && fase === 'luta') [0, 1].forEach(function (i) {
+        let cx2 = P.x - P.face * (70 + i * 45) * k, cy2 = chaoY - 18 * k, salto = false;
+        if (P.cubAnim && P.cubAnim.i === i && E) {
+          const q = Math.min(1, P.cubAnim.t / 0.45), vol = P.cubAnim.t > 0.45 ? 1 - (P.cubAnim.t - 0.45) / 0.45 : q;
+          cx2 = cx2 + (E.x - cx2) * vol; cy2 = cy2 + (E.y - cy2) * vol - Math.sin(vol * Math.PI) * 80 * k; salto = true;
+        }
+        desenhaFelino(c, cx2, cy2, k * 0.45, P.face, { passo: tempo * 6, sorri: true, bebe: true, salto: salto });
+      });
       if (P.defende) { c.strokeStyle = 'rgba(69,123,157,0.8)'; c.lineWidth = 6 * k; c.beginPath(); c.arc(P.x + P.face * 30 * sl, P.y, 70 * sl, (P.face > 0 ? 0 : Math.PI) - 1.3, (P.face > 0 ? 0 : Math.PI) + 1.3); c.stroke(); }
     } else if (!(P.inv > 0 && P.descansa <= 0 && Math.floor(tempo * 16) % 2 === 0 && fase === 'luta')) {
       desenhaDragao(c, P.x, P.y, s, P.face, { cor: NOS.cor, escura: NOS.escura, clara: NOS.clara, asa: P.asa, voa: !deit && P.y < limitesP().y1 - 4,
@@ -1627,10 +1868,142 @@
   /* ---------- a cidade ---------- */
   function sx(wx) { return G.W / 2 + (wx - camx) * k; }
   function desenhaCidade(c, t) {
+    if (C.gruta) { desenhaGruta(c, t); return; }
     c.save();
     c.translate(0, -camY);   // debaixo de água a câmara desce
     desenhaCidadeMundo(c, t);
     c.restore();
+  }
+  function semIlha(c) {   // a água não tapa a ilha
+    const a = sx(ILHA0), b = sx(ILHA1);
+    c.beginPath(); c.rect(-10, -1e4, Math.max(0, a + 10), 3e4); c.rect(b, -1e4, Math.max(0, G.W - b + 10), 3e4); c.clip();
+  }
+  function desenhaIlha(c, t) {
+    const a = sx(ILHA0), b = sx(ILHA1), W = G.W;
+    if (b < -400 * k || a > W + 400 * k) return;
+    const fundoY = chaoY + 700 * k;
+    // a areia da ilha (com as encostas que descem para o fundo do mar)
+    c.fillStyle = '#f6d58e';
+    c.beginPath(); c.moveTo(a - 330 * k, fundoY); c.quadraticCurveTo(a - 60 * k, chaoY + 40 * k, a, chaoY);
+    c.lineTo(b, chaoY); c.quadraticCurveTo(b + 60 * k, chaoY + 40 * k, b + 330 * k, fundoY); c.closePath(); c.fill();
+    c.fillStyle = '#e9c46a'; c.fillRect(a, chaoY, b - a, 6 * k);
+    // a gruta: um monte de pedra com a entrada escura
+    const gx = sx(GRUTA_X);
+    c.fillStyle = '#6c757d';
+    c.beginPath(); c.moveTo(gx - 170 * k, chaoY); c.quadraticCurveTo(gx - 120 * k, chaoY - 230 * k, gx + 10 * k, chaoY - 240 * k); c.quadraticCurveTo(gx + 150 * k, chaoY - 220 * k, gx + 180 * k, chaoY); c.closePath(); c.fill();
+    circ(c, gx - 60 * k, chaoY - 150 * k, 26 * k, '#5c636a'); circ(c, gx + 70 * k, chaoY - 110 * k, 20 * k, '#5c636a');
+    c.fillStyle = '#1b1b1e';
+    c.beginPath(); c.moveTo(gx - 55 * k, chaoY); c.quadraticCurveTo(gx - 50 * k, chaoY - 110 * k, gx, chaoY - 112 * k); c.quadraticCurveTo(gx + 50 * k, chaoY - 110 * k, gx + 55 * k, chaoY); c.closePath(); c.fill();
+    c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 3); emoji(c, '💎', gx + 10 * k, chaoY - 50 * k, 22 * k); c.globalAlpha = 1;
+    // as palmeiras
+    [ILHA0 + 120, ILHA0 + 610, ILHA0 + 1260, ILHA0 + 1520].forEach(function (wx, i) {
+      const x = sx(wx); if (x < -150 || x > W + 150) return;
+      const alt = (170 + (i % 2) * 40) * k, inc = (i % 2 ? -1 : 1) * 30 * k;
+      c.strokeStyle = '#8d6e3f'; c.lineWidth = 12 * k; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, chaoY); c.quadraticCurveTo(x + inc * 0.2, chaoY - alt * 0.6, x + inc, chaoY - alt); c.stroke();
+      const tx = x + inc, ty = chaoY - alt;
+      c.strokeStyle = '#2d6a4f'; c.lineWidth = 9 * k;
+      for (let f = 0; f < 6; f++) {
+        const ang = -Math.PI / 2 + (f - 2.5) * 0.55 + Math.sin(t * 1.5 + i + f) * 0.06;
+        c.beginPath(); c.moveTo(tx, ty); c.quadraticCurveTo(tx + Math.cos(ang) * 50 * k, ty + Math.sin(ang) * 50 * k - 10 * k, tx + Math.cos(ang) * 85 * k, ty + Math.sin(ang) * 85 * k + 30 * k); c.stroke();
+      }
+      circ(c, tx - 6 * k, ty + 8 * k, 8 * k, '#6b4226'); circ(c, tx + 7 * k, ty + 10 * k, 8 * k, '#6b4226');
+    });
+    // o baú do tesouro
+    const bx = sx(BAU_X);
+    if (bx > -100 && bx < W + 100) {
+      c.fillStyle = '#8d5524'; rr(c, bx - 34 * k, chaoY - 40 * k, 68 * k, 40 * k, 6 * k); c.fill();
+      c.fillStyle = '#ffd166'; c.fillRect(bx - 34 * k, chaoY - 24 * k, 68 * k, 5 * k); c.fillRect(bx - 4 * k, chaoY - 30 * k, 8 * k, 14 * k);
+      if (ilhaEst.bau) {
+        c.fillStyle = '#6f4518'; c.beginPath(); c.moveTo(bx - 34 * k, chaoY - 40 * k); c.lineTo(bx - 28 * k, chaoY - 82 * k); c.lineTo(bx + 30 * k, chaoY - 82 * k); c.lineTo(bx + 34 * k, chaoY - 40 * k); c.closePath(); c.fill();
+        ['🪙', '💎', '👑'].forEach(function (ic, i) { emoji(c, ic, bx + (i - 1) * 20 * k, chaoY - 46 * k - Math.abs(Math.sin(t * 3 + i)) * 6 * k, 20 * k); });
+      } else { c.fillStyle = '#6f4518'; rr(c, bx - 36 * k, chaoY - 56 * k, 72 * k, 20 * k, 10 * k); c.fill(); }
+    }
+    // os animais da ilha
+    ILHA_BICHOS.forEach(function (bb) {
+      const x = sx(bb.x); if (x < -80 || x > W + 80) return;
+      const salt = bb.feliz > 0 ? Math.abs(Math.sin(t * 8)) * 14 * k : 0;
+      if (bb.feliz > 0) bb.feliz -= 1 / 60;
+      emoji(c, bb.ic, x, chaoY - (22 + bb.alto) * k - salt, 40 * k);
+    });
+    // a placa
+    const px = sx(ILHA0 + 40);
+    if (px > -100 && px < W + 100) {
+      c.fillStyle = '#9c6644'; c.fillRect(px - 4 * k, chaoY - 80 * k, 8 * k, 80 * k);
+      c.fillStyle = '#fefae0'; rr(c, px - 50 * k, chaoY - 110 * k, 100 * k, 36 * k, 8 * k); c.fill();
+      letreiro(c, '🏝️ ILHA', px, chaoY - 85 * k, 16 * k + 2, '#0077b6');
+    }
+  }
+  function desenhaGruta(c, t) {
+    const W = G.W, H = G.H;
+    const g = c.createRadialGradient(W / 2, H * 0.55, 20, W / 2, H * 0.55, Math.max(W, H) * 0.7);
+    g.addColorStop(0, '#3d3a4b'); g.addColorStop(1, '#0b0a10');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // as estalactites
+    c.fillStyle = '#25232e';
+    for (let i = 0; i < 14; i++) { const x = (i + 0.5) * W / 14, l = (40 + hashR(i, 2) * 90) * k; c.beginPath(); c.moveTo(x - 18 * k, 0); c.lineTo(x, l); c.lineTo(x + 18 * k, 0); c.closePath(); c.fill(); }
+    c.fillRect(0, H * 0.78, W, H * 0.22);
+    // os brilhantes que brilham
+    for (let i = 0; i < 9; i++) {
+      const x = W * (0.08 + i * 0.105), y = H * (0.72 + hashR(i, 4) * 0.08);
+      c.globalAlpha = 0.25; circ(c, x, y, 26 * k, ['#4cc9f0', '#f72585', '#ffd166'][i % 3]); c.globalAlpha = 0.7 + 0.3 * Math.sin(t * 3 + i);
+      emoji(c, '💎', x, y, 26 * k); c.globalAlpha = 1;
+    }
+    // os morcegos amigos (de cabeça para baixo)
+    for (let i = 0; i < 4; i++) {
+      const x = W * (0.15 + i * 0.23), y = sa.t + 90 * k + Math.sin(t * 2 + i) * 4 * k;
+      c.save(); c.translate(x, y); c.scale(1, -1); emoji(c, '🦇', 0, 0, 34 * k); c.restore();
+    }
+    // o ninho com o ovo (ou o dragão bebé)
+    const nx = W * 0.5, ny = H * 0.62;
+    elipse(c, nx, ny + 34 * k, 70 * k, 18 * k, '#8d6e3f');
+    if (!ilhaEst.ovo) {
+      c.save(); c.translate(nx, ny); c.rotate(Math.sin(t * 6) * 0.08); elipse(c, 0, 0, 30 * k, 40 * k, '#fff8e7');
+      circ(c, -8 * k, -10 * k, 5 * k, '#2ec27e'); circ(c, 10 * k, 6 * k, 6 * k, '#2ec27e'); c.restore();
+    } else if (ilhaEst.bebe) {
+      const cc = CORES_CIDADE[ilhaEst.bebe.ci];
+      const pula = Math.abs(Math.sin(ilhaEst.bebe.t * 4)) * 14 * k;
+      desenhaDragao(c, nx, ny - pula, k * 0.6, 1, { cor: cc.cor, escura: cc.escura, clara: cc.clara, asa: t * 12, sorri: true, voa: true });
+    }
+    letreiro(c, ilhaEst.ovo ? '🐣 O dragão bebé vai viver connosco!' : '🥚 Um ovo! Toca no 🥚', W / 2, sa.t + 170 * k, 18 * k + 4, '#ffd166');
+  }
+  // 🐬 o nosso golfinho (com o lenço verde e os corninhos do dragão)
+  function desenhaGolfinho(c, x, y, s, face, rot) {
+    c.save(); c.translate(x, y); c.scale(face * s, s); c.rotate(-rot);
+    c.fillStyle = '#4ea8de';
+    c.beginPath(); c.moveTo(-40, 0); c.lineTo(-66, -18); c.lineTo(-58, 0); c.lineTo(-66, 18); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-6, -16); c.lineTo(4, -36); c.lineTo(18, -16); c.closePath(); c.fill();
+    elipse(c, 0, 0, 50, 19, '#4ea8de');
+    elipse(c, 6, 7, 36, 9, '#caf0f8');
+    elipse(c, 52, 4, 16, 6, '#4ea8de');
+    c.beginPath(); c.moveTo(8, 8); c.lineTo(-6, 26); c.lineTo(20, 12); c.closePath(); c.fillStyle = '#3a86c8'; c.fill();
+    c.fillStyle = NOS.cor;
+    c.beginPath(); c.moveTo(22, -16); c.lineTo(20, -30); c.lineTo(28, -17); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(32, -15); c.lineTo(34, -29); c.lineTo(38, -13); c.closePath(); c.fill();
+    c.fillRect(14, -14, 8, 28);
+    circ(c, 34, -4, 5, '#ffffff'); circ(c, 35.5, -4, 3, '#1b1b1e');
+    c.strokeStyle = '#1b1b1e'; c.lineWidth = 2; c.beginPath(); c.arc(50, 4, 9, 0.4, 1.4); c.stroke();
+    c.restore();
+  }
+  // 🦌 uma gazela (pés em y)
+  function desenhaGazela(c, x, y, s, face, passo, laco) {
+    if (x < -100 || x > G.W + 100) return;
+    c.save(); c.translate(x, y); c.scale(face * s, s);
+    const pa = Math.sin(passo) * 10;
+    c.strokeStyle = '#a0522d'; c.lineWidth = 5; c.lineCap = 'round';
+    [[-22, pa], [-12, -pa], [18, -pa], [28, pa]].forEach(function (p) { c.beginPath(); c.moveTo(p[0], -42); c.lineTo(p[0] + p[1] * 0.6, 0); c.stroke(); });
+    elipse(c, 3, -50, 36, 15, '#c68b59');
+    elipse(c, 5, -43, 26, 6, '#fff3e0');
+    c.strokeStyle = '#c68b59'; c.lineWidth = 10; c.beginPath(); c.moveTo(30, -56); c.lineTo(40, -82); c.stroke();
+    elipse(c, 48, -86, 13, 9, '#c68b59');
+    c.strokeStyle = '#3d2b1f'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(42, -94); c.quadraticCurveTo(34, -116, 44, -124); c.moveTo(48, -95); c.quadraticCurveTo(44, -116, 54, -122); c.stroke();
+    elipse(c, 40, -92, 4, 7, '#c68b59');
+    circ(c, 51, -88, 2.6, '#1b1b1e');
+    c.strokeStyle = '#1b1b1e'; c.lineWidth = 1.5; c.beginPath(); c.arc(56, -83, 4, 0.3, 1.5); c.stroke();
+    elipse(c, -33, -56, 4, 8, '#3d2b1f');
+    c.restore();
+    if (laco) emoji(c, '🎀', x + face * 30 * s, y - 70 * s, 26 * s);
   }
   function desenhaCidadeMundo(c, t) {
     const W = G.W, H = G.H + camY;
@@ -1667,6 +2040,7 @@
     desenhaCasaFora(c, sx(CASA_X));
     desenhaPraia(c, t);
     desenhaFundoMar(c, t);
+    desenhaIlha(c, t);
     // os amigos que vivem na cidade
     amigosNaRua().forEach(function (a) {
       const x = sx(a.x);
@@ -1684,18 +2058,34 @@
     });
     // o dono e o nosso cão
     if (!(C.mota && animal())) {
-      if (D.cx > MAR) desenhaDono(c, sx(D.cx), chaoY + 70 * k + (D.fundo || 0) * k + Math.sin(tempo * 4) * 3 * k, k * 1.1, D.face || 1, tempo * 6);   // a nadar (e a mergulhar connosco)
+      if (emAgua(D.cx)) desenhaDono(c, sx(D.cx), chaoY + 70 * k + (D.fundo || 0) * k + Math.sin(tempo * 4) * 3 * k, k * 1.1, D.face || 1, tempo * 6);   // a nadar (e a mergulhar connosco)
       else desenhaDono(c, sx(D.cx), chaoY + 2 * k, k * 1.1, D.face || 1, D.passo);
     }
     const cx = sx(C.x), cy = chaoY - C.h * k;
+    // as gazelas, os leõezinhos e os animais do mar amigos
+    gaz.forEach(function (g) { desenhaGazela(c, sx(g.x), chaoY, k * 0.8, g.face, g.passo, g.laco); });
+    cubs.forEach(function (cb) {
+      const ag = emAgua(cb.x);
+      desenhaFelino(c, sx(cb.x), chaoY - 18 * k - cb.h * k + (ag ? 22 * k + (C.fundo || 0) * k * 0.9 + Math.sin(tempo * 5 + cb.x) * 3 * k : 0), k * 0.45, C.face, { passo: cb.passo, sorri: true, bebe: true, salto: cb.h > 2 });
+    });
+    if (emAgua(C.x) && !C.mota) segueMar.forEach(function (ic, i) {
+      const lado = i % 2 ? 1 : -1, wx = C.x - C.face * (90 + i * 55);
+      const yy = chaoY + Math.max(40, (C.fundo || 0) + 40 + lado * 30) * k + Math.sin(tempo * 2 + i) * 10 * k;
+      c.save(); c.translate(sx(wx), yy); c.scale(C.face > 0 ? -1 : 1, 1); emoji(c, ic, 0, 0, (ic === '🐋' || ic === '🐳' ? 90 : 55) * k); c.restore();
+    });
     if (animal() && C.mota) {
       desenhaMota(c, cx, cy + 6 * k + Math.sin(tempo * 6) * 2 * k, k * 1.15, C.face);
+    } else if (C.forma === 'golfinho') {
+      desenhaGolfinho(c, cx, chaoY + 12 * k + (C.fundo || 0) * k - C.h * k + (C.h > 0 ? 0 : Math.sin(tempo * 4) * 3 * k), k * 1.1, C.face, C.rot || 0);
     } else if (C.forma === 'leao') {
       // o nosso leão (com o lenço verde): a andar, a nadar ou a mergulhar
-      const ny = C.x > MAR ? cy + 22 * k + (C.fundo || 0) * k + Math.sin(tempo * 5) * 3 * k : cy;
-      if (C.x <= MAR) { c.globalAlpha = 0.2; elipse(c, cx, chaoY + 3, 46 * k, 6 * k, '#000000'); c.globalAlpha = 1; }
-      desenhaFelino(c, cx, ny - 36 * k, k * 0.95, C.face, { passo: C.x > MAR ? tempo * 10 : C.passo, sorri: true, nosso: true, ruge: C.ladraT > 0 });
-    } else if (C.forma === 'cao' && C.x > MAR) {
+      const ny = emAgua(C.x) ? cy + 22 * k + (C.fundo || 0) * k + Math.sin(tempo * 5) * 3 * k : cy;
+      if (!emAgua(C.x)) { c.globalAlpha = 0.2; elipse(c, cx, chaoY + 3, 46 * k, 6 * k, '#000000'); c.globalAlpha = 1; }
+      desenhaFelino(c, cx, ny - 36 * k, k * 0.95, C.face, { passo: emAgua(C.x) ? tempo * 10 : C.passo, sorri: true, nosso: true, ruge: C.ladraT > 0 });
+    } else if (C.forma === 'dragao' && emAgua(C.x) && C.h <= 1) {
+      // 🐉 o dragão a nadar (ou a mergulhar)
+      desenhaDragao(c, cx, chaoY + 6 * k + (C.fundo || 0) * k + Math.sin(tempo * 3) * 4 * k, k * 1.1, C.face, { cor: NOS.cor, escura: NOS.escura, clara: NOS.clara, asa: tempo * 3, voa: false, sorri: true });
+    } else if (C.forma === 'cao' && emAgua(C.x)) {
       // a nadar: só se vê a cabeça e as costas por cima da água (ou lá em baixo, a mergulhar)
       desenhaCao(c, cx, cy + 22 * k + (C.fundo || 0) * k + Math.sin(tempo * 5) * 3 * k, k * 1.15, C.face, { passo: tempo * 10, cauda: C.cauda, ladra: C.ladraT > 0 });
     } else if (C.forma === 'cao') {
@@ -1711,6 +2101,8 @@
       c.fillStyle = g; c.beginPath(); c.arc(tr.x, tr.y, tr.r * 1.3, 0, TAU); c.fill();
     });
     desenhaAguaFrente(c, t);
+    if (naIlha(C.x) && Math.abs(C.x - BAU_X) < 100 && !ilhaEst.bau) letreiro(c, '🗝️ Abrir o tesouro', sx(BAU_X), chaoY - 120 * k, 16 * k + 4, '#ffd166');
+    if (naIlha(C.x) && Math.abs(C.x - GRUTA_X) < 110) letreiro(c, '🔦 Entrar na gruta', sx(GRUTA_X), chaoY - 270 * k, 16 * k + 4, '#ffffff');
     if (animal() && !C.mota && C.x > MAR - 140 && C.x < MAR + 400 && !(C.fundo > 5)) letreiro(c, '🚤 Mota de água', sx(Math.max(C.x, MAR)), chaoY - 120 * k, 16 * k + 4, '#caf0f8');
     if (Math.abs(C.x - CASA_X) < 90 && C.h < 5) { c.fillStyle = '#ffffff'; letreiro(c, '🚪 Entrar em casa', sx(CASA_X), chaoY - 190 * k, 18 * k + 4); }
   }
@@ -1760,6 +2152,11 @@
   }
   // a água à frente (tapa a barriga de quem nada)
   function desenhaAguaFrente(c, t) {
+    c.save(); semIlha(c);
+    desenhaAguaFrente2(c, t);
+    c.restore();
+  }
+  function desenhaAguaFrente2(c, t) {
     const W = G.W, H = G.H + camY, xm = sx(MAR);
     if (xm > W) return;
     const x0 = Math.max(0, xm);
@@ -1787,6 +2184,7 @@
     const W = G.W, H = G.H + camY, xm = sx(MAR);
     if (xm > W) return;
     const x0 = Math.max(0, xm - 20);
+    c.save(); semIlha(c);
     // a água fica mais escura lá em baixo
     const g = c.createLinearGradient(0, chaoY, 0, chaoY + 1100 * k);
     g.addColorStop(0, 'rgba(0,150,199,0)'); g.addColorStop(1, 'rgba(3,4,94,0.85)');
@@ -1794,12 +2192,14 @@
     // os animais
     const wx0 = camx - W / 2 / k - 200, wx1 = camx + W / 2 / k + 200;
     bichosDoMar(wx0, wx1, t).forEach(function (b) {
+      if (amigosMar[b.id] || !emAgua(b.x)) return;
       const x = sx(b.x), y = chaoY + b.d * k;
       if (y < camY - 100 || y > H + 100) return;
       c.save(); c.translate(x, y); c.scale(b.dir > 0 ? -1 : 1, 1);
       emoji(c, b.ic, 0, 0, b.tam * k);
       c.restore();
     });
+    c.restore();
     // a areia do fundo e as algas
     c.fillStyle = '#e9d8a6';
     c.beginPath(); c.moveTo(x0, H);
@@ -1807,11 +2207,21 @@
     c.lineTo(W + 16, H); c.closePath(); c.fill();
     c.strokeStyle = '#2d6a4f'; c.lineWidth = 5 * k; c.lineCap = 'round';
     for (let wx = Math.floor(wx0 / 90) * 90; wx < wx1; wx += 90) {
-      if (wx < MAR + 100) continue;
+      if (wx < MAR + 100 || !emAgua(wx)) continue;
       const x = sx(wx), yb = chaoY + fundoMax(wx) * k, alt = (30 + hashR(wx, 3) * 60) * k;
       c.beginPath(); c.moveTo(x, yb);
       c.quadraticCurveTo(x + Math.sin(t * 2 + wx) * 14 * k, yb - alt * 0.5, x + Math.sin(t * 2 + wx + 1) * 10 * k, yb - alt);
       c.stroke();
+    }
+    // 🐉 "e os dragões nadam": dragões amigos a nadar à superfície e lá em baixo
+    for (let i = Math.max(0, Math.floor((wx0 - MAR - 1200) / 1700)); i <= Math.floor((wx1 - MAR - 1200) / 1700) + 1; i++) {
+      const base = MAR + 1200 + i * 1700, mov = Math.sin(t * 0.25 + i * 1.7);
+      const wx = base + mov * 260;
+      if (!emAgua(wx - 80) || !emAgua(wx + 80)) continue;
+      const cc = CORES_CIDADE[i % CORES_CIDADE.length];
+      const fundo = i % 3 === 2 ? Math.max(0, Math.min(fundoMax(wx) - 120, 260 + hashR(i, 5) * 400)) : 0;
+      const face = Math.cos(t * 0.25 + i * 1.7) >= 0 ? 1 : -1;
+      desenhaDragao(c, sx(wx), chaoY + 6 * k + fundo * k + Math.sin(t * 3 + i) * 4 * k, k * 0.9, face, { cor: cc.cor, escura: cc.escura, clara: cc.clara, asa: t * 3 + i, voa: false, sorri: true });
     }
   }
   // o nosso cão na mota de água 🚤 (os pés do cão no assento)
@@ -1995,6 +2405,9 @@
     cidade: function () { C = null; D = null; entraCidade(true); return fase; },
     casa: function () { if (fase !== 'cidade') S.api.cidade(); entraCasa(); return fase; },
     leaoAmigo: function () { amigosCidade++; amigosLista.push('l'); grava('lutaDragoesAmigos', amigosCidade); grava('lutaDragoesAmigosLista', amigosLista.join(',')); return amigosLista.join(','); },
+    vai: function (x) { C.x = x; camx = x; C.mota = false; C.h = 0; C.vh = 0; C.fundo = 0; D.cx = x - 70; return { agua: emAgua(x), ilha: naIlha(x) }; },
+    forma: function (f) { transformaCidade(true, f); return C.forma; },
+    extra: function () { return { gaz: gaz.map(function (g) { return [Math.round(g.x), g.laco]; }), cubs: cubs.length, ilha: ilhaEst, mar: segueMar.slice(), brinca: brinca, gruta: !!C.gruta, rot: C.rot, h: Math.round(C.h), fundo: Math.round(C.fundo || 0), forma: C.forma, x: Math.round(C.x), mota: !!C.mota }; },
     lutaJa: function () { if (fase === 'cidade') lutaT = 0.01; return fase; },
     energia: function (n) { P.energia = n; return n; },
     superCheio: function () { P.super = 100; },
