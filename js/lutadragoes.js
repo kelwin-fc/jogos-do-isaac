@@ -154,7 +154,8 @@
 
   function novoP() {
     return { x: G.W * 0.28, y: G.H * 0.45, vx: 0, vy: 0, face: 1, energia: 100, super: 0, inv: 0, flash: 0,
-      fogoCd: 0, garraT: 0, garraCd: 0, defende: false, descansa: 0, tam: 1, asa: 0, boca: 0, cresce: 0 };
+      fogoCd: 0, garraT: 0, garraCd: 0, defende: false, descansa: 0, tam: 1, asa: 0, boca: 0, cresce: 0,
+      leao: false, passo: 0, rugeCd: 0, rugeT: 0, saltoBateu: false, superSalto: false };
   }
 
   function comecaHistoria() {
@@ -270,10 +271,14 @@
     P = P || novoP();
     P.x = G.W * 0.28; P.y = G.H * 0.45; P.vx = P.vy = 0; P.energia = 100; P.tam = 1.3 + Math.min(0.3, (forca - 1.6) * 0.25);
     P.descansa = 0; P.super = Math.max(P.super, 0);
+    // "nas lutas novas também podemos virar um leão": se já éramos leão, lutamos como leão; o 🔄 troca na luta
+    P.leao = !!(C && C.forma === 'leao'); P.vy = 0; P.superSalto = false; P.rugeCd = 0;
+    if (P.leao) P.y = limitesP().y1;
     fase = 'entre'; faseT = 2.0;
     sfx('roar');
-    banner(L.tipo === 'dragao' ? '🐉 Vem aí ' + L.nome.toLowerCase() + '! Somos dragão outra vez!' : '🦁 Vem aí um leão! Somos dragão outra vez!', 2400);
-    diz('Uma luta nova! Viramos dragão!', true);
+    const quem = L.tipo === 'dragao' ? '🐉 Vem aí ' + L.nome.toLowerCase() + '!' : '🦁 Vem aí um leão!';
+    banner(quem + (P.leao ? ' Lutamos como LEÃO! 🦁' : ' Somos dragão! (🔄 = leão)'), 2600);
+    diz(P.leao ? 'Uma luta nova! Vamos lutar como leão!' : 'Uma luta nova! Viramos dragão! Também podemos ser leão!', true);
   }
 
   /* =====================================================================
@@ -346,7 +351,7 @@
 
   function carregou(n) {
     const I = G.input;
-    const teclas = { fogo: 'fire', garra: 'horn', trans: 'chama', super: 'desliza', salta: 'jump', ladra: 'horn', come: 'fire', porta: 'campo', sair: 'campo', historia: 'desliza', mota: 'campo', turbo: 'fire', ruge: 'horn' };
+    const teclas = { fogo: 'fire', garra: 'horn', trans: 'chama', super: 'desliza', salta: 'jump', ladra: 'horn', come: 'fire', porta: 'campo', sair: 'campo', historia: 'desliza', mota: 'campo', turbo: 'fire', ruge: 'horn', patada: 'fire' };
     return !!just[n] || !!(teclas[n] && I && I.just && I.just[teclas[n]]);
   }
   function segura(n) {
@@ -373,10 +378,19 @@
     const out = [];
     let n = 0;
     function poe(b) { const s = sitios[n++]; b.x = s[0]; b.y = s[1]; if (!b.r) b.r = R; out.push(b); }
-    if (fase === 'luta' && P && P.descansa <= 0) {
+    if (fase === 'luta' && P && P.descansa <= 0 && P.leao) {
+      // 🦁 a lutar como leão: patada, salto, rugido que deixa o outro tonto
+      poe({ nome: 'patada', ic: '🐾', cor: '#d9a441', r: R * 1.12, carga: P.garraCd > 0 ? 1 - P.garraCd / 0.45 : 1 });
+      poe({ nome: 'salta', ic: '⬆', cor: '#2a9d8f' });
+      poe({ nome: 'ruge', ic: '🦁', cor: '#9c4a1a', carga: P.rugeCd > 0 ? 1 - P.rugeCd / 3.5 : 1 });
+      poe({ nome: 'def', ic: '🛡️', cor: '#457b9d' });
+      if (naCidade) poe({ nome: 'trans', ic: '🐉', cor: '#2ec27e', mini: '🔄' });
+      if (P.super >= 100) poe({ nome: 'super', ic: '⭐', cor: '#ffb703', pisca: true });
+    } else if (fase === 'luta' && P && P.descansa <= 0) {
       poe({ nome: 'fogo', ic: '🔥', cor: '#e63946', r: R * 1.12, carga: P.fogoCd > 0 ? 1 - P.fogoCd / 0.38 : 1 });
       poe({ nome: 'garra', ic: '🐾', cor: '#f77f00' });
       poe({ nome: 'def', ic: '🛡️', cor: '#457b9d' });
+      if (naCidade) poe({ nome: 'trans', ic: '🦁', cor: '#d9a441', mini: '🔄' });
       if (P.super >= 100) poe({ nome: 'super', ic: '⭐', cor: '#ffb703', pisca: true });
     } else if (fase === 'dono' && comidas.length && comidas.some(function (f) { return !f.comido; })) {
       poe({ nome: 'come', ic: '🍖', cor: '#e76f51', r: R * 1.15, pisca: true });
@@ -438,6 +452,26 @@
   function moveP(dt, livre) {
     const v = volante(), lim = limitesP();
     const vel = 340 * k * (P.defende ? 0.55 : 1);
+    if (P.leao) {
+      // o leão anda no chão e salta (não voa)
+      const vl = 380 * k * (P.defende ? 0.55 : 1);
+      if (P.descansa > 0) P.vx *= 0.9;
+      else if (!P.superSalto) P.vx += (v.x * vl - P.vx) * Math.min(1, dt * (P.y < lim.y1 - 2 ? 3 : 9));
+      P.vy += 2000 * k * dt;
+      P.x = clamp(P.x + P.vx * dt, lim.x0, lim.x1);
+      P.y = Math.min(lim.y1, Math.max(sa.t + 80, P.y + P.vy * dt));
+      if (P.y >= lim.y1) { if (P.vy > 300 * k && P.superSalto) aterraSuper(); P.vy = 0; P.saltoBateu = false; P.superSalto = false; }
+      if (Math.abs(P.vx) > 20 * k && P.y >= lim.y1) P.passo += dt * 10;
+      if (E && E.estado === 'luta') P.face = E.x > P.x ? 1 : -1;
+      else if (Math.abs(v.x) > 0.2) P.face = v.x > 0 ? 1 : -1;
+      if (P.inv > 0) P.inv -= dt;
+      if (P.flash > 0) P.flash -= dt;
+      if (P.garraT > 0) P.garraT -= dt;
+      if (P.garraCd > 0) P.garraCd -= dt;
+      if (P.rugeCd > 0) P.rugeCd -= dt;
+      if (P.rugeT > 0) P.rugeT -= dt;
+      return;
+    }
     if (P.descansa > 0) {
       P.vx *= 0.9; P.vy = 200 * k;
     } else {
@@ -465,11 +499,24 @@
       P.descansa -= dt;
       P.energia = Math.min(100, P.energia + dt * 45);
       if (P.descansa <= 0) { P.energia = 100; P.inv = 1.2; banner('💪 Já descansámos! Vamos!', 1500); diz('Já está! Vamos outra vez!', true); }
+    } else if (P.leao) {
+      if (carregou('patada') && P.garraCd <= 0) patada();
+      if (carregou('salta') && P.y >= limitesP().y1 - 2) { P.vy = -980 * k; P.saltoBateu = false; sfx('boing'); }
+      if (carregou('ruge') && P.rugeCd <= 0) rugeLuta();
+      if (carregou('super') && P.super >= 100) superSalto();
+      // a cair em cima do outro também conta
+      if (E && E.estado === 'luta' && P.y < limitesP().y1 - 30 * k && P.vy > 0 && !P.saltoBateu &&
+          dist(P.x, P.y, E.x, alvoY(E)) < 60 * escalaP() + 40 * escalaE(E.L)) {
+        P.saltoBateu = true;
+        if (P.superSalto) aterraSuper();
+        else { bateE(9 * forcaAgora(), P.face); brilhos(E.x, E.y - 20 * k, 10, ['#ffd166', '#ffffff'], 0.8); }
+      }
     } else {
       if (carregou('fogo') && P.fogoCd <= 0) cospeFogo();
       if (carregou('garra') && P.garraCd <= 0) garras();
       if (carregou('super') && P.super >= 100) grandeFogo();
     }
+    if (naCidade && P.descansa <= 0 && carregou('trans')) trocaLeao();
     if (raio) atualizaRaio(dt);
     if (E) atualizaE(dt);
     atualizaTiros(dt);
@@ -508,6 +555,53 @@
       bateE(10 * forcaAgora(), P.face);
       brilhos(E.x - P.face * 20 * k, E.y - 10 * k, 8, ['#ffffff', '#ffd166'], 0.8);
     } else texto('🐾', P.x + P.face * 80 * s, P.y - 30 * s, '#ffffff');
+  }
+  // ---- os golpes do nosso leão ----
+  function patada() {
+    P.garraT = 0.28; P.garraCd = 0.45; P.rugeT = 0.2;
+    P.vx += P.face * 420 * k;   // dá um salto pequenino para a frente
+    sfx('kick');
+    if (!E || E.estado !== 'luta') return;
+    const s = escalaP();
+    const d = dist(P.x, P.y, E.x, alvoY(E));
+    const frente = (E.x - P.x) * P.face > -20 * k;
+    if (d < 150 * s + 50 * escalaE(E.L) && frente) {
+      bateE(6.5 * forcaAgora(), P.face);
+      brilhos(E.x - P.face * 20 * k, E.y - 10 * k, 8, ['#ffffff', '#ffd166'], 0.8);
+    } else texto('🐾', P.x + P.face * 80 * s, P.y - 30 * s, '#ffffff');
+  }
+  function rugeLuta() {
+    P.rugeCd = 3.5; P.rugeT = 0.9;
+    sfx('roar'); G.shake = Math.max(G.shake || 0, 0.3);
+    texto('ROAR!', P.x + P.face * 60 * k, P.y - 90 * k, '#ffd166', 1.4);
+    if (E && E.estado === 'luta' && dist(P.x, P.y, E.x, E.y) < 460 * k) {
+      E.tonto = 1.7; E.acao = null;
+      tiros = tiros.filter(function (t) { return t.nosso; });
+      bateE(4 * forcaAgora(), P.face, true);
+      texto('💫 TONTO!', E.x, E.y - 80 * k, '#ffffff', 1.1);
+      diz('Roar! Ficou tonto!', true);
+    }
+  }
+  function superSalto() {
+    P.super = 0; P.superSalto = true; P.saltoBateu = false;
+    P.vy = -1150 * k;
+    if (E) P.vx = clamp((E.x - P.x) / 1.1, -800 * k, 800 * k);
+    sfx('tornado'); banner('⭐ SUPER SALTO DO LEÃO! ⭐', 1500); diz('Super salto!', true);
+  }
+  function aterraSuper() {
+    if (!P.superSalto) return;
+    P.superSalto = false;
+    G.shake = Math.max(G.shake || 0, 0.5); sfx('roar');
+    brilhos(P.x, chaoY - 10 * k, 24, ['#ffd166', '#ffb703', '#ffffff'], 1.3);
+    if (E && E.estado === 'luta' && Math.abs(E.x - P.x) < 260 * k) { E.tonto = 1.5; bateE(24 * forcaAgora(), P.face); }
+  }
+  function trocaLeao() {
+    P.leao = !P.leao; P.vy = 0; P.superSalto = false; raio = null;
+    C.forma = P.leao ? 'leao' : 'dragao';
+    sfx('magia');
+    brilhos(P.x, P.y - 30 * k, 24, ['#ffd166', '#2ec27e', '#ffffff'], 1.1);
+    banner(P.leao ? '🦁 Agora lutamos como LEÃO!' : '🐉 Outra vez dragão!', 1600);
+    diz(P.leao ? 'Agora sou um leão! Roar!' : 'Outra vez dragão!', true);
   }
   function grandeFogo() {
     P.super = 0;
@@ -594,6 +688,12 @@
       return;
     }
     if (e.estado === 'dorme') return;
+    if (e.tonto > 0) {   // 💫 tonto com o rugido: fica parado um bocadinho
+      e.tonto -= dt; e.acao = null; e.noAr = false; e.vy = 0;
+      if (chao) e.y = yChao;
+      e.x = clamp(e.x + e.vx * dt, sa.l + 50 * k, G.W - sa.r - 50 * k);
+      return;
+    }
 
     // a lutar
     const dx = P.x - e.x;
@@ -937,7 +1037,7 @@
     camY += (alvoY - camY) * Math.min(1, dt * 4);
     // de vez em quando há uma luta nova (o jogo nunca acaba)
     lutaT -= dt;
-    if (lutaT <= 0) { lutaT = rnd(40, 65); C.forma = 'dragao'; C.mota = false; C.fundo = 0; camY = 0; lutaNaCidade(); }
+    if (lutaT <= 0) { lutaT = rnd(40, 65); if (C.forma !== 'leao') C.forma = 'dragao'; C.mota = false; C.fundo = 0; camY = 0; lutaNaCidade(); }
   }
 
   function splash(wx, n) {
@@ -1464,7 +1564,16 @@
     if (E) desenhaE(c, E);
     // o nosso dragão
     const deit = fase === 'cansado' || fase === 'dono' && !(D && D.fim) || P.descansa > 0;
-    if (!(P.inv > 0 && P.descansa <= 0 && Math.floor(tempo * 16) % 2 === 0 && fase === 'luta')) {
+    if (E && E.tonto > 0) {
+      const ty = E.y - 70 * escalaE(E.L);
+      for (let i = 0; i < 3; i++) { const a = tempo * 5 + i * TAU / 3; emoji(c, i ? '⭐' : '💫', E.x + Math.cos(a) * 30 * k, ty + Math.sin(a) * 8 * k, 20 * k); }
+    }
+    if (P.leao && !(P.inv > 0 && P.descansa <= 0 && Math.floor(tempo * 16) % 2 === 0 && fase === 'luta')) {
+      const sl = s * 0.95;
+      desenhaFelino(c, P.x, P.y, sl, P.face, { passo: P.passo, salto: P.y < limitesP().y1 - 4, ruge: P.rugeT > 0, garra: P.garraT > 0, flash: P.flash > 0,
+        deitado: deit, dorme: deit && fase !== 'luta', sorri: true, nosso: true });
+      if (P.defende) { c.strokeStyle = 'rgba(69,123,157,0.8)'; c.lineWidth = 6 * k; c.beginPath(); c.arc(P.x + P.face * 30 * sl, P.y, 70 * sl, (P.face > 0 ? 0 : Math.PI) - 1.3, (P.face > 0 ? 0 : Math.PI) + 1.3); c.stroke(); }
+    } else if (!(P.inv > 0 && P.descansa <= 0 && Math.floor(tempo * 16) % 2 === 0 && fase === 'luta')) {
       desenhaDragao(c, P.x, P.y, s, P.face, { cor: NOS.cor, escura: NOS.escura, clara: NOS.clara, asa: P.asa, voa: !deit && P.y < limitesP().y1 - 4,
         boca: P.boca * 4, garra: P.garraT, defende: P.defende, flash: P.flash > 0, deitado: deit, sorri: fase !== 'luta' && !deit });
     }
