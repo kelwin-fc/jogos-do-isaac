@@ -66,10 +66,12 @@
     magnetao: { nome: 'o Magnetão', carro: '#d62828', faixa: '#adb5bd', fato: '#d62828', cabelo: '#adb5bd', ataque: 'iman', vel: 295, hp: 4,
       falas: ['Vem cá, carrinho!', 'Íman gigante!', 'Zzzum!'] },
     rochedo: { nome: 'o Rochedo', carro: '#6c757d', faixa: '#a98467', fato: '#8d8d8d', cabelo: '#6c757d', ataque: 'empurra', vel: 265, hp: 6, grande: true,
-      falas: ['Sai da frente!', 'Sou de pedra!', 'Uuuh!'] }
+      falas: ['Sai da frente!', 'Sou de pedra!', 'Uuuh!'] },
+    flutuador: { nome: 'o Flutuador', carro: '#4361ee', faixa: '#80ffdb', fato: '#3f37c9', cabelo: '#80ffdb', ataque: 'flutua', vel: 300, hp: 3, escudo: true,
+      falas: ['Tudo a flutuar!', 'Uuuh, a girar!', 'O meu escudo é mais forte!'] }
   };
-  const ORDEM = ['gargalhada', 'fumaca', 'bolhas', 'magnetao', 'rochedo'];
-  const RONDAS = [['gargalhada', 'fumaca'], ['bolhas', 'magnetao', 'gargalhada'], ['gargalhada', 'fumaca', 'bolhas', 'magnetao', 'rochedo']];
+  const ORDEM = ['gargalhada', 'fumaca', 'bolhas', 'magnetao', 'rochedo', 'flutuador'];
+  const RONDAS = [['gargalhada', 'flutuador'], ['bolhas', 'magnetao', 'fumaca'], ['gargalhada', 'fumaca', 'bolhas', 'magnetao', 'rochedo', 'flutuador']];
   const CORES_CARRO = ['#e63946', '#f1faee', '#457b9d', '#ffb703', '#8ac926', '#b5838d', '#e76f51', '#4361ee'];
   const CORES_ROUPA = ['#e63946', '#1982c4', '#8ac926', '#ffca3a', '#6a4c93', '#ff924c', '#f15bb5', '#00bbf9'];
 
@@ -95,7 +97,7 @@
   function texto(t, x, y, cor) { textos.push({ t: t, x: x, y: y, age: 0, life: 1.2, cor: cor || '#ffd60a' }); }
   function fala(alvo, txt) { falas = falas.filter(function (f) { return f.alvo !== alvo; }); falas.push({ alvo: alvo, txt: txt, t: 0 }); }
   function classe(nome, on) { if (typeof document !== 'undefined' && document.body) document.body.classList.toggle(nome, !!on); }
-  function limpaClasses() { if (typeof document !== 'undefined' && document.body) document.body.classList.remove('mn-pe', 'mn-festa', 'mn-mar', 'mn-boca', 'mn-moto'); }
+  function limpaClasses() { if (typeof document !== 'undefined' && document.body) document.body.classList.remove('mn-pe', 'mn-festa', 'mn-mar', 'mn-boca', 'mn-moto', 'mn-poder'); }
   function btn(id) { return typeof document !== 'undefined' && document.getElementById ? document.getElementById(id) : null; }
   function circ(c, x, y, r, cor) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = cor; c.fill(); }
   function rr(c, x, y, w, h, r) {
@@ -334,7 +336,7 @@
   S.enter = function () {
     limpaClasses();
     nId = 1; piloto = null; mar = null;
-    stats = { moto: 0, mar: 0, bocas: 0, espirros: 0, caudas: 0, peixesLivres: 0, comidos: 0, tempo: 0, batidas: 0, redes: 0, acertos: 0, carrosPartidos: 0, algemados: 0, presos: 0, policia: 0, tartes: 0, desmontes: 0, estrelas: 0, rondas: 0 };
+    stats = { poder: 0, moto: 0, mar: 0, bocas: 0, espirros: 0, caudas: 0, peixesLivres: 0, comidos: 0, tempo: 0, batidas: 0, redes: 0, acertos: 0, carrosPartidos: 0, algemados: 0, presos: 0, policia: 0, tartes: 0, desmontes: 0, estrelas: 0, rondas: 0 };
     constroiCidade();
     tempo = 0; falaT = 0;
     const p0 = noPos(GRUTA.i, GRUTA.j + 1);
@@ -343,6 +345,8 @@
     moto = { x: p0.x + 100, y: p0.y + FAIXA, a: Math.PI, vx: 0, vy: 0, volante: 0, incl: 0, turbo: 0, roda: 0, bumpT: 0, falaT: 0 };
     heroi = { naMoto: false, noCarro: true, x: car.x, y: car.y + 60, a: 0, desmonta: 0, inv: 0, corda: null, cd: 0, anda: 0, alvo: null, seguidores: [] };
     cam = { x: car.x, y: car.y, z: 1 };
+    flutuantes = []; ondas = []; poderFlutua = false; poderCd = 0;
+    const bj = btn('btnJump'); if (bj) bj.textContent = '⬆';
     redes = []; tartes = []; nuvens = []; pocas = []; parts = []; textos = []; falas = [];
     agentes = []; pessoas = [];
     for (let k = 0; k < DIF.TRANSITO; k++) poeTransito();
@@ -410,7 +414,7 @@
       const ag = novoAgente(i, j, d, 'vilao', def.vel * DIF.VILAO_V, def.carro);
       ag.v = ag.vmax;
       const v = { id: id, def: def, estado: 'carro', ag: ag, x: ag.x, y: ag.y, a: ag.a, hp: def.hp + (extra || 0), hpMax: def.hp + (extra || 0),
-        atk: rnd(2, 4), batT: 0, t: 0, tonto: 0, algT: 0, policia: null, preso: null, falaT: rnd(3, 8) };
+        atk: rnd(2, 4), batT: 0, t: 0, tonto: 0, escudo: !!def.escudo, flutuaT: 0, algT: 0, policia: null, preso: null, falaT: rnd(3, 8) };
       ag.vilao = v;
       agentes.push(ag); viloes.push(v);
       return v;
@@ -432,6 +436,7 @@
     o.trava = !!(I.held.brake || I.held.down);
     o.fire = !!(I.just.fire);
     o.turbo = !!(I.held.fire);
+    o.poder = !!(I.just.jump);
     o.porta = !!(I.just.door || I.just.horn);
     const ax = I.axis();
     o.ax = ax.x; o.ay = ax.y;
@@ -449,6 +454,7 @@
     if (fase === 'jogo') {
       if (heroi.noCarro) atualizaCarro(dt, k);
       else atualizaPe(dt, k);
+      if (k.poder) usaPoder();
     } else {
       // na festa o carro vai parando sozinho
       car.vx *= Math.exp(-3 * dt); car.vy *= Math.exp(-3 * dt);
@@ -459,6 +465,8 @@
 
     for (let n = 0; n < agentes.length; n++) {
       const ag = agentes[n];
+      // a flutuar e a girar no ar: fica parado lá em cima
+      if (ag.flutua > 0) { ag.flutua -= dt; ag.giro = (ag.giro || 0) + dt * 5; if (ag.vilao) { ag.vilao.x = ag.x; ag.vilao.y = ag.y; } continue; }
       if (ag.tipo === 'transito') moveAgente(ag, dt, escolheAoCalhas);
       else if (ag.tipo === 'vilao') moveAgente(ag, dt, escolheFoge);
       else if (ag.tipo === 'policia') atualizaPolicia(ag, dt);
@@ -474,6 +482,7 @@
     });
 
     viloes.forEach(function (v) { atualizaVilao(v, dt); });
+    atualizaFlutuantes(dt);
     atualizaPessoas(dt);
     atualizaRedes(dt);
     atualizaTartes(dt);
@@ -549,6 +558,7 @@
 
     car.x += car.vx * dt; car.y += car.vy * dt;
     colisoesCarro();
+    colisoesFlutuantes();
     // o carro empurra a moto estacionada (não a deita abaixo)
     const dmc = dist(car.x, car.y, moto.x, moto.y);
     if (dmc < 72 && dmc > 1e-3) { moto.x += (moto.x - car.x) / dmc * (72 - dmc); moto.y += (moto.y - car.y) / dmc * (72 - dmc); empurra(moto, MOTO.R); }
@@ -694,6 +704,10 @@
         if (r.t > 0.5) { r.morta = true; faiscas(r.x, r.y, 5, '#c77dff'); return; }
         r.x -= Math.cos(r.a) * r.v * dt * 2; r.y -= Math.sin(r.a) * r.v * dt * 2; r.a += Math.PI * 0.6;
       }
+      for (let k = 0; k < flutuantes.length; k++) {
+        const f = flutuantes[k];
+        if ((f.estado === 'voa' || f.estado === 'sobe') && f.h > 15 && dist(r.x, r.y, f.x, f.y) < 32) { r.morta = true; faiscas(r.x, r.y, 5, '#80ffdb'); f.vr *= -1.3; return; }
+      }
       for (let k = 0; k < viloes.length; k++) {
         const v = viloes[k];
         if (v.estado === 'carro') {
@@ -710,6 +724,7 @@
 
   function acertaCarroVilao(v, como) {
     if (v.estado !== 'carro') return;
+    if (escudoTrava(v, como)) return;
     v.hp--; stats.acertos++;
     sfx(como === 'rede' ? 'rede' : 'kick');
     v.ag.lento = Math.max(v.ag.lento, como === 'rede' ? 0.8 : 1);
@@ -734,6 +749,8 @@
   function algema(v, como) {
     if (v.estado !== 'pe' && v.estado !== 'tonto') return;
     v.estado = 'algemado'; v.algT = 0; stats.algemados++;
+    v.flutuaT = 0;
+    if (v.id === 'flutuador') { ganhaPoder(); diz('Apanhaste o Flutuador! Olha, tudo a cair devagarinho!', true); }
     sfx('algemas'); estrelas(2);
     texto('APANHADO!', v.x, v.y - 40, '#80ed99');
     fala(v, 'Ai, os morcegos de lata!');
@@ -761,6 +778,7 @@
     }
     if (v.estado === 'tonto') {
       v.tonto -= dt;
+      v.flutuaT = Math.max(0, v.flutuaT - dt);
       if (v.tonto <= 0) v.estado = 'pe';
       return;
     }
@@ -781,6 +799,7 @@
       if (!heroi.noCarro && heroi.desmonta <= 0 && dist(v.x, v.y, heroi.x, heroi.y) < 38) algema(v, 'encosta');
       v.atk -= dt;
       if (v.id === 'gargalhada' && v.atk <= 0 && d < 420) { ataca(v, am); v.atk = rnd(5, 7); }
+      if (v.id === 'flutuador' && v.atk <= 0 && d < 650) ataca(v, am);
       return;
     }
     if (v.estado === 'algemado') {
@@ -823,6 +842,10 @@
       v.atk = 1.5;
       pocas.push({ x: v.x - Math.cos(v.a) * 60, y: v.y - Math.sin(v.a) * 60, r: 64, t: 0, life: 9, b: Math.random() * TAU });
       sfx('pop');
+    } else if (v.def.ataque === 'flutua') {
+      v.atk = 1.1;
+      if (!v.avisou) { v.avisou = true; diz('Cuidado! O Flutuador põe tudo a flutuar e tem um escudo! Só a moto de corrida lho parte!', true); }
+      poeAFlutuar(v);
     } else if (v.def.ataque === 'iman') {
       v.atk = 4; sfx('zap');
     } else {
@@ -852,6 +875,176 @@
       const a = Math.random() * TAU, s = rnd(40, 160);
       parts.push({ tipo: 'brilho', x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: 0.5, r: rnd(4, 8), rot: 0, vr: 0, cor: '#fff3e0' });
     }
+  }
+
+  /* ---------- o FLUTUADOR (pedido do Isaac, 2026-12-12) ----------
+     "O Manzão faz todo flutuar em todos ... e também defende com o escudo ... tudo a flutuar, a
+     girar ... nós podemos passar em moto ... quando apanhamos."
+     Vilão inventado: põe TUDO À VOLTA a flutuar e a girar (caixotes, caixotes do lixo, candeeiros,
+     pneus, cones e até os carros do trânsito). Tem um ESCUDO: os morcegos e o Trovão Negro batem
+     nele e fazem "plim". Só o encontrão da MOTO de corrida parte o escudo; a moto é baixinha e passa
+     por baixo das coisas a flutuar, o carro bate nelas e faz BOING. Quando é algemado tudo cai
+     devagarinho e fica no chão, sem estragos. Depois disso o herói fica com o poder dele: o 🌀 põe
+     os vilões a flutuar e a girar, tontos, e assim ficam fáceis de apanhar. */
+  const TIPOS_FLUT = ['caixote', 'lixo', 'candeeiro', 'pneu', 'cone', 'caixote', 'lixo'];
+  let flutuantes = [], poderFlutua = false, poderCd = 0, ondas = [];
+
+  function poeAFlutuar(v) {
+    const meus = flutuantes.filter(function (f) { return f.dono === v && (f.estado === 'sobe' || f.estado === 'voa'); });
+    if (meus.length < 9) {
+      const a = Math.random() * TAU, r = rnd(60, 170);
+      const f = { tipo: TIPOS_FLUT[Math.floor(Math.random() * TIPOS_FLUT.length)], dono: v, x: v.x + Math.cos(a) * r, y: v.y + Math.sin(a) * r,
+        ang: Math.random() * TAU, rad: rnd(120, 210), h: 0, alvoH: rnd(45, 95), rot: 0, vr: rnd(2, 5) * (Math.random() < 0.5 ? -1 : 1), estado: 'sobe', t: 0 };
+      if (!livre(f.x, f.y, 4)) { f.x = v.x; f.y = v.y; }
+      flutuantes.push(f);
+    }
+    // os carros do trânsito ao pé dele também sobem e rodam
+    agentes.forEach(function (ag) { if (ag.tipo === 'transito' && dist(ag.x, ag.y, v.x, v.y) < 240) ag.flutua = Math.max(ag.flutua || 0, 2.5); });
+    if (Math.random() < 0.25) sfx('tornado');
+  }
+
+  function atualizaFlutuantes(dt) {
+    poderCd = Math.max(0, poderCd - dt);
+    flutuantes.forEach(function (f) {
+      f.t += dt;
+      const v = f.dono;
+      const ativo = v && (v.estado === 'carro' || v.estado === 'pe' || v.estado === 'tonto');
+      if ((f.estado === 'sobe' || f.estado === 'voa') && !ativo) { f.estado = 'cai'; f.t = 0; }
+      if (f.estado === 'sobe' || f.estado === 'voa') {
+        f.ang += dt * 0.9;
+        const tx = v.x + Math.cos(f.ang) * f.rad, ty = v.y + Math.sin(f.ang) * f.rad;
+        f.x += (tx - f.x) * Math.min(1, dt * 2.5); f.y += (ty - f.y) * Math.min(1, dt * 2.5);
+        f.h = Math.min(f.alvoH, f.h + dt * 70) + 0;
+        if (f.h >= f.alvoH) f.estado = 'voa';
+        f.rot += f.vr * dt;
+      } else if (f.estado === 'cai') {
+        // cai devagarinho e pousa no chão
+        f.h -= dt * 38; f.rot += f.vr * dt * 0.4;
+        if (f.h <= 0) { f.h = 0; f.estado = 'chao'; f.t = 0; f.rot = Math.round(f.rot / (Math.PI / 2)) * Math.PI / 2; if (Math.random() < 0.3) sfx('hop'); }
+      } else if (f.estado === 'chao' && f.t > 25) f.fora = true;
+    });
+    flutuantes = flutuantes.filter(function (f) { return !f.fora; });
+    ondas.forEach(function (o) { o.t += dt; });
+    ondas = ondas.filter(function (o) { return o.t < 0.8; });
+  }
+
+  // o carro bate nas coisas que flutuam baixinho (a moto passa por baixo)
+  function colisoesFlutuantes() {
+    for (let k = 0; k < flutuantes.length; k++) {
+      const f = flutuantes[k];
+      if (f.estado === 'chao' || f.h < 15) continue;
+      if (Math.abs(f.x - car.x) > 110 || Math.abs(f.y - car.y) > 110) continue;
+      let tx = 0, ty = 0, toca = false;
+      circulosCarro().forEach(function (p) {
+        const dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy), m = 31 + 30;
+        if (d < m && d > 1e-4) { car.x += dx / d * (m - d) * 0.5; car.y += dy / d * (m - d) * 0.5; tx += dx / d; ty += dy / d; toca = true; }
+      });
+      if (toca) { resposta(tx, ty, null); f.vr *= -1; }
+    }
+  }
+
+  function escudoTrava(v, como) {
+    // devolve true se o escudo segurou o golpe
+    if (!v.escudo) return false;
+    if (como === 'moto') {
+      v.escudo = false;
+      sfx('desmonta'); abana(0.45); estrelas(2);
+      faiscas(v.x, v.y, 16, '#80ffdb');
+      texto('ESCUDO PARTIDO!', v.x, v.y - 70, '#80ffdb');
+      fala(v, 'O meu escudo!');
+      diz('Boa! A moto partiu o escudo do Flutuador! Agora já se pode apanhar!', true);
+      return false;
+    }
+    sfx('escudo'); faiscas(v.x, v.y, 6, '#80ffdb');
+    texto('PLIM!', v.x, v.y - 60, '#80ffdb');
+    if (!v.avisouEscudo || v.t - v.avisouEscudo > 8) {
+      v.avisouEscudo = v.t || 0.01;
+      fala(v, 'Tenho um escudo!');
+      diz('O escudo do Flutuador não deixa! Só a moto de corrida o parte. A moto está ao pé da gruta!', true);
+    }
+    return true;
+  }
+
+  function ganhaPoder() {
+    if (poderFlutua) return;
+    poderFlutua = true;
+    classe('mn-poder', true);
+    const bj = btn('btnJump'); if (bj && !mar) bj.textContent = '🌀';
+    banner('🌀 PODER DE FLUTUAR 🌀', 2400);
+    setTimeout(function () { diz('Agora tens o poder do Flutuador! Carrega no 🌀 e os vilões ficam a flutuar e a girar!', true); }, 1800);
+  }
+
+  function usaPoder() {
+    if (!poderFlutua || poderCd > 0 || fase !== 'jogo') return;
+    poderCd = 3.5; stats.poder++;
+    const c0 = heroi.noCarro ? car : heroi;
+    ondas.push({ x: c0.x, y: c0.y, t: 0 });
+    sfx('magia'); abana(0.2);
+    let algum = false;
+    viloes.forEach(function (v) {
+      if (dist(v.x, v.y, c0.x, c0.y) > 560) return;
+      if (v.estado === 'carro') {
+        if (v.escudo) { escudoTrava(v, 'poder'); return; }
+        v.ag.flutua = 2.4; v.ag.lento = Math.max(v.ag.lento, 2.4); algum = true;
+        acertaCarroVilao(v, 'poder');
+      } else if (v.estado === 'pe' || v.estado === 'tonto') {
+        v.estado = 'tonto'; v.tonto = 3.5; v.flutuaT = 2.2; algum = true;
+        fala(v, 'Uiii, estou a girar!');
+      }
+    });
+    agentes.forEach(function (ag) { if (ag.tipo === 'transito' && dist(ag.x, ag.y, c0.x, c0.y) < 420) ag.flutua = Math.max(ag.flutua || 0, 2); });
+    if (algum) diz('Tudo a flutuar e a girar! Agora apanha-os!');
+  }
+
+  function desenhaFlutuante(c, f, t) {
+    const h = f.h;
+    // sombra no chão (mais pequena quanto mais alto)
+    c.fillStyle = 'rgba(0,0,0,' + (0.35 - Math.min(0.2, h / 400)) + ')';
+    c.beginPath(); c.ellipse(f.x, f.y, 18 - Math.min(8, h / 12), 10 - Math.min(5, h / 20), 0, 0, TAU); c.fill();
+    c.save(); c.translate(f.x, f.y - h);
+    if (f.estado !== 'chao') {
+      c.strokeStyle = 'rgba(128,255,219,' + (0.35 + Math.sin(t * 6 + f.ang) * 0.2) + ')'; c.lineWidth = 3;
+      c.beginPath(); c.arc(0, 0, 40, 0, TAU); c.stroke();
+    }
+    c.rotate(f.rot); c.scale(1.5, 1.5);
+    if (f.tipo === 'caixote') {
+      c.fillStyle = '#b5835a'; c.fillRect(-16, -16, 32, 32);
+      c.strokeStyle = '#7f5539'; c.lineWidth = 3; c.strokeRect(-16, -16, 32, 32);
+      c.beginPath(); c.moveTo(-16, -16); c.lineTo(16, 16); c.moveTo(16, -16); c.lineTo(-16, 16); c.stroke();
+    } else if (f.tipo === 'lixo') {
+      circ(c, 0, 0, 16, '#2d6a4f'); circ(c, 0, 0, 12, '#40916c'); c.fillStyle = '#1b4332'; c.fillRect(-10, -2, 20, 4);
+    } else if (f.tipo === 'candeeiro') {
+      c.fillStyle = '#6c757d'; rr(c, -30, -3, 50, 6, 3); c.fill();
+      circ(c, 24, 0, 8, '#ffd60a'); circ(c, 24, 0, 4, '#fff3b0');
+    } else if (f.tipo === 'pneu') {
+      circ(c, 0, 0, 15, '#1b1b1b'); circ(c, 0, 0, 7, '#495057');
+    } else {
+      c.fillStyle = '#ff7b00'; c.beginPath(); c.moveTo(0, -16); c.lineTo(12, 14); c.lineTo(-12, 14); c.closePath(); c.fill();
+      c.fillStyle = '#ffffff'; c.fillRect(-7, 0, 14, 4);
+    }
+    c.restore();
+  }
+
+  function desenhaEscudo(c, x, y, r, t) {
+    c.save();
+    c.globalAlpha = 0.25 + Math.sin(t * 5) * 0.08;
+    circ(c, x, y, r, '#80ffdb');
+    c.globalAlpha = 0.85;
+    c.strokeStyle = '#80ffdb'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r - 7, t * 2, t * 2 + 1.4); c.stroke();
+    c.restore();
+  }
+
+  function desenhaOndas(c) {
+    ondas.forEach(function (o) {
+      const k = o.t / 0.8;
+      c.strokeStyle = 'rgba(128,255,219,' + (1 - k) + ')'; c.lineWidth = 8 * (1 - k) + 2;
+      c.beginPath(); c.arc(o.x, o.y, 40 + k * 520, 0, TAU); c.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * TAU + k * 6;
+        c.beginPath(); c.arc(o.x, o.y, 30 + k * 380, a, a + 0.5); c.stroke();
+      }
+    });
   }
 
   /* ---------- a polícia vem buscar quem ficou algemado ---------- */
@@ -1174,7 +1367,7 @@
       abana(Math.min(0.5, -vn / 1000)); sfx(ag && ag !== 'carro' ? 'kick' : 'boing');
       if (-vn > 330) { texto('BOING!', m.x - nx * 30, m.y - ny * 30, '#ffffff'); faiscas(m.x - nx * 26, m.y - ny * 26, 6, '#ffd60a'); }
       if (ag && ag !== 'carro' && ag.tipo === 'vilao' && ag.vilao.batT <= 0) {
-        ag.vilao.batT = 0.7; ag.lento = 0.9; acertaCarroVilao(ag.vilao, 'encontrão');
+        ag.vilao.batT = 0.7; ag.lento = 0.9; acertaCarroVilao(ag.vilao, 'moto');
       } else if (ag && ag !== 'carro' && ag.tipo === 'transito' && !ag.buzina) { ag.buzina = 3; ag.v = 0; sfx('beep'); fala(ag, 'Ei! Cuidado!'); }
     }
   }
@@ -1254,7 +1447,9 @@
 
   // o mostrador da moto: a moto vista de trás a inclinar-se e a velocidade
   function mostradorMoto(c, t) {
-    const m = moto, x0 = sa.l + 14, y0 = sa.t + 120, w = 128, h = 78;
+    // ecrã baixo (telemóvel deitado): o mostrador vai para cima ao meio, senão fica debaixo do 🌀
+    const baixo = G.H < 520, w = 128, h = 78;
+    const m = moto, x0 = baixo ? G.W / 2 - w / 2 : sa.l + 14, y0 = baixo ? sa.t + 8 : sa.t + 120;
     const vel = Math.hypot(m.vx, m.vy);
     c.save();
     c.fillStyle = 'rgba(72,84,150,0.85)'; rr(c, x0, y0, w, h, 12); c.fill();
@@ -1352,6 +1547,7 @@
 
     desenhaChao(c, t, ve, vx0, vy0, vx1, vy1);
     pocas.forEach(function (p) { if (ve(p.x - p.r, p.y - p.r, p.x + p.r, p.y + p.r)) desenhaPoca(c, p, t); });
+    flutuantes.forEach(function (f) { if (f.estado === 'chao' && ve(f.x - 40, f.y - 40, f.x + 40, f.y + 40)) desenhaFlutuante(c, f, t); });
     pessoas.forEach(function (p) { if (p.salto <= 0 && ve(p.x - 20, p.y - 20, p.x + 20, p.y + 20)) boneco(c, p.x, p.y, p.a, { roupa: p.roupa, cabelo: p.cabelo }, Math.sin(p.fase), 1); });
     viloes.forEach(function (v) {
       if ((v.estado === 'preso') && ve(v.x - 30, v.y - 30, v.x + 30, v.y + 30)) boneco(c, v.x, v.y, v.a, lookVilao(v), Math.sin(v.anda || 0), 1);
@@ -1361,7 +1557,9 @@
     viloes.forEach(function (v) {
       if (!ve(v.x - 40, v.y - 40, v.x + 40, v.y + 40)) return;
       if (v.estado === 'pe' || v.estado === 'tonto' || v.estado === 'algemado' || v.estado === 'segue') {
-        boneco(c, v.x, v.y, v.a, lookVilao(v), v.estado === 'pe' || v.estado === 'segue' ? Math.sin(v.anda || 0) : 0, v.def.grande ? 1.35 : 1.1);
+        const lv = v.flutuaT > 0 ? 34 * Math.min(1, v.flutuaT * 2) : 0;
+        if (lv) { c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(v.x, v.y, 14, 8, 0, 0, TAU); c.fill(); }
+        boneco(c, v.x, v.y - lv, v.a + (lv ? t * 8 : 0), lookVilao(v), v.estado === 'pe' || v.estado === 'segue' ? Math.sin(v.anda || 0) : 0, v.def.grande ? 1.35 : 1.1);
         if (v.estado === 'tonto') for (let i = 0; i < 3; i++) G.gfx.star(c, v.x + Math.cos(t * 5 + i * 2.1) * 22, v.y + Math.sin(t * 5 + i * 2.1) * 22, 6, '#ffd60a', t);
         if (v.estado === 'algemado' || v.estado === 'segue') {
           algemas(c, v.x, v.y - 26, t);
@@ -1379,6 +1577,9 @@
     desenhaCarro(c, car.x, car.y, car.a, t, { gas: car.gas && heroi.noCarro, trava: car.trava && heroi.noCarro, vazio: !heroi.noCarro, banco: car.banco, rede: car.rede, volante: car.volante });
     desenhaMoto(c, moto, t, !!heroi.naMoto);
     if (!heroi.noCarro && !heroi.naMoto) desenhaHeroiPe(c, t);
+    viloes.forEach(function (v) { if (v.escudo && v.estado === 'carro' && ve(v.x - 90, v.y - 90, v.x + 90, v.y + 90)) desenhaEscudo(c, v.x, v.y - (v.ag && v.ag.flutua > 0 ? 30 : 0), 76, t); });
+    flutuantes.forEach(function (f) { if (f.estado !== 'chao' && ve(f.x - 40, f.y - 140, f.x + 40, f.y + 40)) desenhaFlutuante(c, f, t); });
+    desenhaOndas(c);
     car.rede = Math.max(0, car.rede - 1 / 60);
     // luzes: faróis e candeeiros por cima de tudo (modo "lighter")
     desenhaLuzes(c, t, ve, vx0, vy0, vx1, vy1);
@@ -1657,6 +1858,11 @@
       c.strokeStyle = '#d62828'; c.lineWidth = 6; c.beginPath(); c.arc(-2, 0, 9, Math.PI * 0.6, Math.PI * 1.4, true); c.stroke();
       c.fillStyle = '#e9ecef'; c.fillRect(4, -11, 5, 5); c.fillRect(4, 6, 5, 5);
     };
+    else if (v.id === 'flutuador') o.extra = function (c) {
+      // cabelo em remoinho e óculos de mergulhador do ar
+      c.strokeStyle = d.cabelo; c.lineWidth = 3; c.beginPath(); c.arc(-2, 0, 7, 0, Math.PI * 1.6); c.stroke();
+      c.fillStyle = '#ffffff'; c.fillRect(4, -6, 4, 5); c.fillRect(4, 1, 4, 5);
+    };
     else if (v.id === 'rochedo') { o.cara = '#8d8d8d'; o.maos = '#6c757d'; o.extra = function (c) { circ(c, -3, -3, 3, '#6c757d'); circ(c, 3, 4, 2.5, '#6c757d'); }; }
     return o;
   }
@@ -1748,7 +1954,10 @@
     const v = ag.vilao;
     const grande = v && v.def.grande;
     const L = grande ? 140 : 100, Wd = grande ? 70 : 52;
-    c.save(); c.translate(ag.x, ag.y); c.rotate(ag.a);
+    const lift = ag.flutua > 0 ? 30 * Math.min(1, ag.flutua * 2) : 0;
+    if (lift) { c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(ag.x, ag.y, L * 0.45, Wd * 0.45, ag.a, 0, TAU); c.fill(); }
+    c.save(); c.translate(ag.x, ag.y - lift); c.rotate(ag.a + (lift ? (ag.giro || 0) : 0));
+    if (lift) { c.strokeStyle = 'rgba(128,255,219,0.6)'; c.lineWidth = 4; c.beginPath(); c.ellipse(0, 0, L * 0.62, Wd * 0.75, 0, 0, TAU); c.stroke(); }
     c.fillStyle = 'rgba(0,0,0,0.35)'; rr(c, -L / 2 + 5, -Wd / 2 + 5, L, Wd, 10); c.fill();
     rodas(c, L, Wd + 10);
     const cor = ag.tipo === 'policia' ? '#f8f9fa' : ag.cor;
@@ -1778,6 +1987,11 @@
         // ondas do íman
         c.strokeStyle = 'rgba(255,80,80,' + (0.3 + Math.sin(t * 8) * 0.2) + ')'; c.lineWidth = 3;
         for (let k = 1; k <= 3; k++) { c.beginPath(); c.arc(0, 0, 40 + k * 22 + (t * 40) % 22, 0, TAU); c.stroke(); }
+      } else if (v.id === 'flutuador') {
+        // espiral a rodar no tejadilho
+        c.strokeStyle = v.def.faixa; c.lineWidth = 4; c.beginPath();
+        for (let k = 0; k < 30; k++) { const a = k * 0.45 + t * 4, r = 2 + k * 0.7; if (k === 0) c.moveTo(Math.cos(a) * r, Math.sin(a) * r); else c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        c.stroke();
       } else if (v.id === 'rochedo') {
         c.fillStyle = '#495057'; c.fillRect(-L / 2 + 6, -Wd / 2 + 6, L * 0.55, Wd - 12);
         for (let k = 0; k < 5; k++) circ(c, -L / 2 + 20 + k * 14, Math.sin(k * 2.1) * 14, 9, '#a98467');
@@ -1891,6 +2105,7 @@
     else if (v.id === 'fumaca') { c.fillStyle = '#111'; c.fillRect(x - r * 0.7, y - r * 1.6, r * 1.4, r * 0.9); c.fillRect(x - r, y - r * 0.75, r * 2, r * 0.2); }
     else if (v.id === 'bolhas') { c.strokeStyle = '#caf0f8'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, r * 1.2, 0, TAU); c.stroke(); circ(c, x, y - r * 0.8, r * 0.5, v.def.cabelo); }
     else if (v.id === 'magnetao') { c.strokeStyle = '#d62828'; c.lineWidth = r * 0.4; c.beginPath(); c.arc(x, y - r * 0.2, r * 0.9, Math.PI, 0); c.stroke(); }
+    else if (v.id === 'flutuador') { c.strokeStyle = v.def.cabelo; c.lineWidth = 3; c.beginPath(); for (let k = 0; k < 20; k++) { const a = k * 0.6, rr2 = r * 0.2 + k * r * 0.05; const px2 = x + Math.cos(a) * rr2, py2 = y - r * 0.9 + Math.sin(a) * rr2 * 0.5; if (k === 0) c.moveTo(px2, py2); else c.lineTo(px2, py2); } c.stroke(); }
     else if (v.id === 'rochedo') { circ(c, x, y, r, '#8d8d8d'); circ(c, x - r * 0.3, y - r * 0.3, r * 0.2, '#6c757d'); }
     // olhos e sorriso maroto
     circ(c, x - r * 0.33, y - r * 0.05, r * 0.12, '#1b1b2f'); circ(c, x + r * 0.33, y - r * 0.05, r * 0.12, '#1b1b2f');
@@ -2068,6 +2283,7 @@
     sfx('splash');
     classe('mn-mar', true); classe('mn-boca', false);
     const bd = btn('btnDesliza'); if (bd) bd.textContent = '⬇';
+    const bj = btn('btnJump'); if (bj) bj.textContent = '⬆';
     if (G.audio && G.audio.engineSet) G.audio.engineSet(0);
     diz('Splash! O Trovão Negro virou submarino! Vamos ver os peixes e os tubarões!', true);
   }
@@ -2075,6 +2291,7 @@
     mar = null;
     classe('mn-mar', false); classe('mn-boca', false);
     const bd = btn('btnDesliza'); if (bd) bd.textContent = '🦶';
+    const bj = btn('btnJump'); if (bj) bj.textContent = poderFlutua ? '🌀' : '⬆';
     if (!heroi.noCarro) { heroi.noCarro = true; }
     car.x = (RAMPA.x0 + RAMPA.x1) / 2; car.y = MUNDO + MEIA - 70; car.a = -Math.PI / 2; car.vx = 0; car.vy = -140;
     cam.x = car.x; cam.y = car.y;
@@ -2662,13 +2879,14 @@
   S.debug = function () {
     if (!car) return {};
     return {
-      fase: fase, ronda: ronda + 1, noCarro: heroi.noCarro, naMoto: !!heroi.naMoto,
+      fase: fase, ronda: ronda + 1, noCarro: heroi.noCarro, naMoto: !!heroi.naMoto, poder: poderFlutua,
+      flutuantes: { voam: flutuantes.filter(function (f) { return f.estado === 'voa' || f.estado === 'sobe'; }).length, caem: flutuantes.filter(function (f) { return f.estado === 'cai'; }).length, chao: flutuantes.filter(function (f) { return f.estado === 'chao'; }).length },
       moto: moto ? { x: Math.round(moto.x), y: Math.round(moto.y), a: +moto.a.toFixed(2), vel: Math.round(Math.hypot(moto.vx, moto.vy)), incl: +moto.incl.toFixed(2), turbo: +moto.turbo.toFixed(2) } : null,
       mar: mar ? { sub: { x: Math.round(mar.sub.x), y: Math.round(mar.sub.y) }, boca: mar.boca ? { cocegas: mar.boca.cocegas, morcegos: mar.boca.morcegos.length, x: Math.round(mar.boca.sub.x), y: Math.round(mar.boca.sub.y), peixes: mar.boca.peixes.length, fogem: mar.boca.peixes.filter(function (p) { return p.foge; }).length, cauda: !!mar.boca.sh.cauda } : null,
         amigos: mar.tubaroes.filter(function (s) { return s.amigo; }).length, peixes: mar.peixes.length, morcegos: mar.morcegos.length } : null,
       carro: { x: Math.round(car.x), y: Math.round(car.y), a: +car.a.toFixed(2), vel: Math.round(Math.hypot(car.vx, car.vy)), banco: car.banco.length, creme: +car.creme.toFixed(1) },
       heroi: { x: Math.round(heroi.x), y: Math.round(heroi.y), desmonta: +heroi.desmonta.toFixed(1), seguidores: heroi.seguidores.length },
-      viloes: viloes.map(function (v) { return { id: v.id, estado: v.estado, hp: v.hp, x: Math.round(v.x), y: Math.round(v.y) }; }),
+      viloes: viloes.map(function (v) { return { id: v.id, estado: v.estado, hp: v.hp, escudo: v.escudo, x: Math.round(v.x), y: Math.round(v.y) }; }),
       agentes: agentes.length, pessoas: pessoas.length, redes: redes.length, tartes: tartes.length, nuvens: nuvens.length, pocas: pocas.length, parts: parts.length,
       stats: stats
     };
@@ -2688,6 +2906,7 @@
     sair: function () { if (heroi.noCarro) { car.vx = car.vy = 0; saiDoCarro(); } return heroi.noCarro; },
     moto: function (x, y, a) { if (!car) S.enter(); if (heroi.noCarro) { car.vx = car.vy = 0; saiDoCarro(); } if (x !== undefined) { moto.x = x; moto.y = y; moto.a = a || 0; } if (!heroi.naMoto) entraNaMoto(); cam.x = moto.x; cam.y = moto.y; return S.debug().moto; },
     saiMoto: function () { if (heroi.naMoto) { moto.vx = moto.vy = 0; saiDaMoto(); } return !heroi.naMoto; },
+    poder: function () { ganhaPoder(); usaPoder(); return poderFlutua; },
     entrar: function () { if (!heroi.noCarro) entraNoCarro(); return heroi.noCarro; },
     tarte: function () { car.creme = 2.4; return true; },
     desmonta: function () { desmontaHeroi(); return heroi.desmonta; },

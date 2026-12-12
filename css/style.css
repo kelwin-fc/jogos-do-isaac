@@ -757,6 +757,8 @@ body.splash-on #splash { display: flex; }
 /* Marvel: vermelho e dourado do Homem de Ferro */
 #btnPlayMarvel { background: linear-gradient(#ff5a5f, #b0101c); animation-delay: 4.25s; }
 /* os lobinhos: noite de lua cheia no bosque */
+/* luta de dragões: céu ao fim da tarde com fogo */
+#btnPlayLutaDragoes { background: radial-gradient(circle at 80% 30%, #ffd166 0 8%, transparent 9%), linear-gradient(#ff7b54, #2e7d4f); }
 #btnPlayLobinhos { background: radial-gradient(circle at 78% 26%, #fff3b0 0 9%, transparent 10%), linear-gradient(#5c677d, #2b2d42); }
 /* a chita: dourada com pintas pretas */
 #btnPlayPokebola { background: radial-gradient(circle at 50% 50%, #fff 0 9%, #222 10% 13%, transparent 14%), linear-gradient(#ffd60a 0 48%, #222 48% 52%, #3fa34d 52%); }
@@ -1180,6 +1182,9 @@ body.scene-morcegonegro.mn-pe #btnDoor {
 }
 /* na moto de corrida o botão dos morcegos é o TURBO 💨 (a moto não dispara) */
 body.scene-morcegonegro.mn-moto #btnFire { background: rgba(255, 159, 28, 0.7); }
+/* depois de apanhar o Flutuador: o 🌀 (btnJump) por cima do ◀; a pé fica em baixo à esquerda */
+body.scene-morcegonegro.mn-poder #btnJump { display: block; left: calc(18px + env(safe-area-inset-left)); right: auto; bottom: calc(126px + env(safe-area-inset-bottom)); background: rgba(128, 255, 219, 0.55); }
+body.scene-morcegonegro.mn-poder.mn-pe #btnJump { bottom: calc(20px + env(safe-area-inset-bottom)); }
 body.scene-morcegonegro.mn-festa .ctl,
 body.scene-morcegonegro.mn-festa .pedal { display: none !important; }
 @media (max-width: 420px) {
