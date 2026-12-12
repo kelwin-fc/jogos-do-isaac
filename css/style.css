@@ -1237,4 +1237,5 @@ body.scene-morcegonegro.mn-mar #btnDoor { right: calc(132px + env(safe-area-inse
 #btnPlayMorcegoNegro { background: linear-gradient(#5a189a, #10002b); }
 #btnPlayNaveBranca { background: linear-gradient(#caf0f8, #0077b6); }
 #btnPlayCarrosVoadores { background: linear-gradient(#ffd60a, #1e6fd9); }
+#btnPlayAranhaVerde { background: linear-gradient(#7CFC00, #1f8f39); }
 #btnPlayPolicias { background: linear-gradient(#4361ee, #5a189a); }
