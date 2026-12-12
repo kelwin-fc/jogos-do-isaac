@@ -65,6 +65,17 @@
   const ARBUSTOS = [];
   for (let x = 640; x < PRAIA - 150; x += 380) ARBUSTOS.push(x);
   ARBUSTOS.push(ILHA0 + 300, ILHA0 + 820, ILHA0 + 1450);
+  // 🐶 "quando tivermos cão bebé [...] e vai haver mais, até tivermos todos": 8 cachorrinhos para encontrar
+  const CAES = [
+    { nome: 'Bolinha', cor: '#f8f9fa', esc: '#adb5bd', clara: '#ffffff', lenco: '#e63946', x: 1150, onde: 'caixa', dica: 'numa caixa na rua' },
+    { nome: 'Chocolate', cor: '#7f5539', esc: '#4a2c17', clara: '#b08968', lenco: '#ffd166', x: 1880, onde: 'rua', dica: 'debaixo de uma árvore' },
+    { nome: 'Pipoca', cor: '#ffd6a5', esc: '#d4a373', clara: '#fff3e0', lenco: '#4cc9f0', x: 2480, onde: 'caixa', dica: 'noutra caixa' },
+    { nome: 'Mancha', cor: '#ffffff', esc: '#1b1b1e', clara: '#ffffff', lenco: '#f72585', manchas: true, x: PRAIA + 330, onde: 'praia', dica: 'na praia' },
+    { nome: 'Bóia', cor: '#ffb703', esc: '#9a6700', clara: '#ffe8a3', lenco: '#0077b6', x: MAR + 1300, onde: 'boia', dica: 'numa boia no mar' },
+    { nome: 'Coco', cor: '#9c6644', esc: '#6f4518', clara: '#e6ccb2', lenco: '#2ec27e', x: ILHA0 + 600, onde: 'rua', dica: 'na ilha' },
+    { nome: 'Estrela', cor: '#adb5bd', esc: '#495057', clara: '#e9ecef', lenco: '#ffd166', x: ILHA0 + 1250, onde: 'rua', dica: 'ao pé da gruta' },
+    { nome: 'Soninho', cor: '#e9c46a', esc: '#b5838d', clara: '#fff8e7', lenco: '#7b2cbf', x: null, onde: 'casa', dica: 'num cesto em casa' }
+  ];
   function atrasArbusto(x) { return ARBUSTOS.some(function (b) { return Math.abs(b - x) < 80; }); }
   function emAgua(x) { return x > MAR && !naIlha(x); }
   function fundoMax(wx) {
@@ -83,6 +94,7 @@
   let C, D, camx, camY = 0, lutaT, comidas, itens, voaT, dormeT, naCidade, viuBicho = {}, avisoFundo = 0;
   let ilhaEst = { bau: false, ovo: false, bebe: null }, avisos = {};
   let cubs = [], gaz = [], gazelasAmigas = 0, brinca = {}, amigosMar = {}, segueMar = [];
+  let caes = [], caesPos = [], festaT = 0;   // os cachorrinhos que já são nossos (para sempre)
 
   /* ---------- pequenas ajudas ---------- */
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -159,7 +171,10 @@
     lutasCidade = 0;
     gazelasAmigas = clamp(+ler('lutaDragoesGazelas', 0) || 0, 0, 999);
     segueMar = String(ler('lutaDragoesMar', '')).split(',').filter(function (x) { return x !== ''; }).slice(-6);
-    gaz = []; cubs = []; brinca = {}; amigosMar = {};
+    gaz = []; cubs = []; brinca = {}; amigosMar = {}; festaT = 0;
+    caes = String(ler('lutaDragoesCaes', '')).split(',').filter(function (x) { return x !== '' && CAES[+x]; }).map(Number);
+    caes = caes.filter(function (v, i) { return caes.indexOf(v) === i; });
+    caesPos = [];
     if (typeof document !== 'undefined' && document.body) document.body.classList.add('scene-lutadragoes');
     layout();
     ligaToques();
@@ -275,6 +290,7 @@
       { id: 'maca', ic: '🍎', nome: 'a maçã', fx: 0.84, mesa: true, volta: 0 },
       { id: 'cama', ic: '🛏️', nome: 'a cama', fx: 0.14, mesa: false, volta: 0 }
     ];
+    if (caes.indexOf(7) < 0) itens.push({ id: 'cesto', ic: '🧺', nome: 'o cesto', fx: 0.53, mesa: false, volta: 0 });
     C.cx = W * 0.56; C.alvo = null; C.come = 0;
     banner('🏠 A NOSSA CASA — toca na comida!', 2400);
     diz('Estamos em casa! Toca na comida para comer!', true);
@@ -1114,6 +1130,7 @@
     if (carregou('bau') && naIlha(C.x) && Math.abs(C.x - BAU_X) < 100 && !ilhaEst.bau) abreBau();
     if (carregou('gruta') && naIlha(C.x) && Math.abs(C.x - GRUTA_X) < 110) entraGruta();
     atualizaLeao(dt);
+    atualizaCaes(dt);
     C.noMar = emAgua(C.x);
     if (Math.abs(C.vx) > 15) C.passo += dt * Math.abs(C.vx) / 22;
     C.cauda += dt * (Math.abs(C.vx) > 15 ? 14 : 8);
@@ -1146,6 +1163,48 @@
     if (lutaT <= 0) { lutaT = rnd(40, 65); C.forteAgua = C.forma === 'leao' && emAgua(C.x); if (C.forma !== 'leao') C.forma = 'dragao'; C.mota = false; C.fundo = 0; camY = 0; lutaNaCidade(); }
   }
 
+  function adota(i) {
+    if (caes.indexOf(i) >= 0) return;
+    caes.push(i); grava('lutaDragoesCaes', caes.join(','));
+    const cd = CAES[i];
+    caesPos[caes.length - 1] = { x: cd.x != null ? cd.x : C.x, h: 0, vh: 0, passo: 0 };
+    sfx('magia'); estrelas(2);
+    coracoes(fase === 'casa' ? G.W * 0.53 : sx(cd.x != null ? cd.x : C.x), chaoY - 60 * k - (fase === 'casa' ? 0 : camY), 6);
+    if (caes.length >= CAES.length) {
+      festaT = 6; estrelas(10); sfx('tornado');
+      banner('🎉 TEMOS TODOS OS CACHORRINHOS! 🐶 ' + CAES.length + ' de ' + CAES.length + ' — FESTA! 🎉', 4000);
+      diz('Temos todos os cachorrinhos! Vamos fazer uma festa!', true);
+    } else {
+      banner('🐶 Encontrámos o ' + cd.nome + '! Fica connosco para sempre! (' + caes.length + ' de ' + CAES.length + ')', 2600);
+      diz('Olá ' + cd.nome + '! Agora és nosso para sempre!', true);
+    }
+  }
+  function atualizaCaes(dt) {
+    // encontrar um cachorrinho perdido: só o cão é que o pode adotar
+    CAES.forEach(function (cd, i) {
+      if (cd.x == null || caes.indexOf(i) >= 0 || Math.abs(C.x - cd.x) > 70 || C.h > 20 || C.fundo > 30) return;
+      if (C.forma === 'cao') adota(i);
+      else if (!avisos.caoBebe || tempo - avisos.caoBebe > 8) { avisos.caoBebe = tempo; diz('Um cachorrinho! Vira cão 🐶 para ficar com ele!', true); texto('🐶❓', sx(cd.x), chaoY - 110 * k - camY, '#ffffff', 1.1); }
+    });
+    // os nossos cachorrinhos seguem o cão em fila (se não formos cão, ficam à espera)
+    caes.forEach(function (ci, n) {
+      if (!caesPos[n]) caesPos[n] = { x: C.x - C.face * (70 + n * 40), h: 0, vh: 0, passo: 0 };
+      const cp = caesPos[n];
+      if (C.forma === 'cao') {
+        const ax = C.x - C.face * (70 + n * 42);
+        const vmax = Math.max(260, Math.abs(C.vx || 0) * 1.15);
+        const dd = ax - cp.x;
+        if (Math.abs(dd) > 5) { cp.x += Math.sign(dd) * Math.min(Math.abs(dd), vmax * dt); cp.passo += dt * 14; cp.face = Math.sign(dd); }
+        else cp.face = C.face;
+      }
+      if (cp.h > 0 || cp.vh > 0) { cp.vh -= 1500 * dt; cp.h += cp.vh * dt; if (cp.h <= 0) { cp.h = 0; cp.vh = 0; } }
+      else if (!emAgua(cp.x) && Math.random() < dt * (festaT > 0 ? 3 : 0.25)) cp.vh = festaT > 0 ? 420 : 240;   // brincam aos saltinhos
+    });
+    if (festaT > 0) {
+      festaT -= dt;
+      if (Math.random() < dt * 10) brilhos(rnd(0, G.W), rnd(G.H * 0.1, G.H * 0.5), 10, ['#ffd166', '#2ec27e', '#4cc9f0', '#f72585', '#ffffff'], 1.2);
+    }
+  }
   function pertoAgua(x) { return emAgua(x) || emAgua(x + 140) || emAgua(x - 140); }
   function praAgua(x) {
     if (emAgua(x)) return Math.max(x, MAR + 60);
@@ -1470,11 +1529,12 @@
       C.passo = (C.passo || 0) + dt * 12;
       if (Math.abs(dd) < 4) {
         const it = C.alvo; C.alvo = null;
-        if (it.id === 'cama') { dormeT = 3; banner('😴 A dormir na caminha...', 2000); diz('Vou dormir um bocadinho na minha caminha.', true); }
+        if (it.id === 'cesto') { it.volta = 1e9; adota(7); }
+        else if (it.id === 'cama') { dormeT = 3; banner('😴 A dormir na caminha...', 2000); diz('Vou dormir um bocadinho na minha caminha.', true); }
         else { C.come = 1.0; C.alvoFeito = it; sfx('nham'); }
       }
     }
-    if (carregou('sair')) { sfx('door'); entraCidade(false); C.x = CASA_X + 10; D.cx = CASA_X - 60; camx = C.x; banner('🏙️ Vamos passear na cidade!', 1800); return; }
+    if (carregou('sair')) { sfx('door'); entraCidade(false); C.x = CASA_X + 10; caesPos = []; D.cx = CASA_X - 60; camx = C.x; banner('🏙️ Vamos passear na cidade!', 1800); return; }
     if (carregou('historia')) { sfx('suit'); comecaHistoria(); }
   }
   function acabaDeComer(it) {
@@ -1704,7 +1764,7 @@
   function desenhaCao(c, x, y, s, face, o) {
     c.save();
     c.translate(x, y); c.scale(face * s, s);
-    const cor = '#d4a373', esc = '#9c6644';
+    const cor = o.cor || '#d4a373', esc = o.esc || '#9c6644', clara = o.clara || '#f3d5b5';
     const dorme = !!o.dorme;
     if (dorme) c.translate(0, 8);
     // a cauda a abanar
@@ -1720,23 +1780,26 @@
     }
     // o corpo
     elipse(c, 0, dorme ? -14 : -27, 29, 15, cor);
-    elipse(c, 4, dorme ? -8 : -20, 18, 7, '#f3d5b5');
+    elipse(c, 4, dorme ? -8 : -20, 18, 7, clara);
+    if (o.manchas) { circ(c, -10, dorme ? -18 : -31, 7, esc); circ(c, 8, dorme ? -16 : -30, 5, esc); }
     // a cabeça
     const hx = 28, hy = dorme ? -24 : -44;
-    // os corninhos verdes
-    c.fillStyle = NOS.cor;
-    c.beginPath(); c.moveTo(hx - 6, hy - 11); c.lineTo(hx - 9, hy - 22); c.lineTo(hx - 1, hy - 13); c.closePath(); c.fill();
-    c.beginPath(); c.moveTo(hx + 2, hy - 13); c.lineTo(hx + 2, hy - 24); c.lineTo(hx + 8, hy - 12); c.closePath(); c.fill();
+    // os corninhos verdes (os cachorrinhos bebés não têm)
+    if (!o.bebe) {
+      c.fillStyle = NOS.cor;
+      c.beginPath(); c.moveTo(hx - 6, hy - 11); c.lineTo(hx - 9, hy - 22); c.lineTo(hx - 1, hy - 13); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(hx + 2, hy - 13); c.lineTo(hx + 2, hy - 24); c.lineTo(hx + 8, hy - 12); c.closePath(); c.fill();
+    }
     circ(c, hx, hy, 14, cor);
     elipse(c, hx - 9, hy + 2, 6, 12, esc, 0.25);       // a orelha caída
-    elipse(c, hx + 13, hy + 4, 10, 7, '#f3d5b5');      // o focinho
+    elipse(c, hx + 13, hy + 4, 10, 7, clara);      // o focinho
     circ(c, hx + 21, hy + 1, 3.5, '#1b1b1e');          // o nariz
     if (dorme) { c.strokeStyle = '#1b1b1e'; c.lineWidth = 2; c.beginPath(); c.arc(hx + 3, hy - 3, 3.5, 0.2, Math.PI - 0.2); c.stroke(); }
     else { circ(c, hx + 4, hy - 4, 3, '#1b1b1e'); circ(c, hx + 5, hy - 5, 1, '#ffffff'); }
     if (o.ladra || o.come) { elipse(c, hx + 14, hy + 10, 6, (o.come ? 3 + Math.abs(Math.sin(tempo * 16)) * 3 : 5), '#7a1020'); }
     else if (!dorme) { c.fillStyle = '#ff8fa3'; rr(c, hx + 11, hy + 9, 6, 9, 3); c.fill(); }
     // o lenço verde
-    c.fillStyle = NOS.cor;
+    c.fillStyle = o.lenco || NOS.cor;
     c.beginPath(); c.moveTo(hx - 14, hy + 8); c.lineTo(hx + 4, hy + 13); c.lineTo(hx - 6, hy + 24); c.closePath(); c.fill();
     circ(c, hx - 4, hy + 13, 2.5, NOS.clara);
     c.restore();
@@ -1945,6 +2008,26 @@
     desenhaCidadeMundo(c, t);
     c.restore();
   }
+  function desenhaCaesPerdidos(c, t) {
+    CAES.forEach(function (cd, i) {
+      if (cd.x == null || caes.indexOf(i) >= 0) return;
+      const x = sx(cd.x); if (x < -100 || x > G.W + 100) return;
+      const o = { passo: 0, cauda: t * 12 + i, bebe: true, cor: cd.cor, esc: cd.esc, clara: cd.clara, lenco: cd.lenco, manchas: cd.manchas, ladra: Math.sin(t * 3 + i) > 0.85 };
+      const s = k * 0.55;
+      if (cd.onde === 'boia') {
+        const y = chaoY + 6 * k + Math.sin(t * 2.5 + i) * 4 * k;
+        c.lineWidth = 9 * k;
+        for (let q = 0; q < 8; q++) { c.strokeStyle = q % 2 ? '#ffffff' : '#e63946'; c.beginPath(); c.ellipse(x, y, 34 * k, 11 * k, 0, q * TAU / 8, (q + 1) * TAU / 8); c.stroke(); }
+        desenhaCao(c, x, y - 4 * k, s, -1, o);
+      } else if (cd.onde === 'caixa') {
+        desenhaCao(c, x, chaoY - 14 * k, s, -1, o);
+        c.fillStyle = '#c08552'; c.fillRect(x - 30 * k, chaoY - 26 * k, 60 * k, 26 * k);
+        c.fillStyle = '#a0693b'; c.beginPath(); c.moveTo(x - 30 * k, chaoY - 26 * k); c.lineTo(x - 42 * k, chaoY - 40 * k); c.lineTo(x - 18 * k, chaoY - 26 * k); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(x + 30 * k, chaoY - 26 * k); c.lineTo(x + 42 * k, chaoY - 40 * k); c.lineTo(x + 18 * k, chaoY - 26 * k); c.closePath(); c.fill();
+      } else desenhaCao(c, x, chaoY, s, -1, o);
+      emoji(c, '💛', x, chaoY - 70 * k - Math.abs(Math.sin(t * 3 + i)) * 10 * k + (cd.onde === 'boia' ? 10 * k : 0), 20 * k);
+    });
+  }
   function semIlha(c) {   // a água não tapa a ilha
     const a = sx(ILHA0), b = sx(ILHA1);
     c.beginPath(); c.rect(-10, -1e4, Math.max(0, a + 10), 3e4); c.rect(b, -1e4, Math.max(0, G.W - b + 10), 3e4); c.clip();
@@ -2112,6 +2195,7 @@
     desenhaPraia(c, t);
     desenhaFundoMar(c, t);
     desenhaIlha(c, t);
+    desenhaCaesPerdidos(c, t);
     // os amigos que vivem na cidade
     amigosNaRua().forEach(function (a) {
       const x = sx(a.x);
@@ -2133,6 +2217,14 @@
       else desenhaDono(c, sx(D.cx), chaoY + 2 * k, k * 1.1, D.face || 1, D.passo);
     }
     const cx = sx(C.x), cy = chaoY - C.h * k;
+    // os nossos cachorrinhos
+    caes.forEach(function (ci, n) {
+      const cp = caesPos[n]; if (!cp) return;
+      const x = sx(cp.x); if (x < -80 || x > G.W + 80) return;
+      const cd = CAES[ci], ag = emAgua(cp.x);
+      desenhaCao(c, x, chaoY - cp.h * k + (ag ? 20 * k + Math.sin(tempo * 5 + n) * 3 * k : 0), k * 0.55, cp.face || C.face,
+        { passo: cp.passo, cauda: tempo * 14 + n, bebe: true, cor: cd.cor, esc: cd.esc, clara: cd.clara, lenco: cd.lenco, manchas: cd.manchas });
+    });
     // as gazelas, os leõezinhos e os animais do mar amigos
     gaz.forEach(function (g) {
       const gx = sx(g.x);
@@ -2379,6 +2471,22 @@
         emoji(c, it.ic, it.sx, it.sy, 46 * k);
       } else if (dormeT <= 0) { emoji(c, '💤', it.sx, it.sy - 46 * k, 22 * k); }
     });
+    // o cesto do Soninho (ainda por adotar)
+    if (caes.indexOf(7) < 0) {
+      const bx2 = W * 0.53, cd = CAES[7];
+      desenhaCao(c, bx2, chaoY - 16 * k, k * 0.55, -1, { dorme: true, bebe: true, cor: cd.cor, esc: cd.esc, clara: cd.clara, lenco: cd.lenco });
+      c.fillStyle = '#b5835a'; rr(c, bx2 - 40 * k, chaoY - 22 * k, 80 * k, 22 * k, 8 * k); c.fill();
+      emoji(c, '💤', bx2 + 30 * k, chaoY - 50 * k - (t * 10 % 16) * k, 16 * k);
+    }
+    // os nossos cachorrinhos em casa: comem connosco e dormem connosco
+    caes.forEach(function (ci, n) {
+      const cd = CAES[ci];
+      const dormem = dormeT > 0;
+      const px = dormem ? W * 0.14 + (n - (caes.length - 1) / 2) * 22 * k : W * (0.2 + (n % 4) * 0.06) + Math.floor(n / 4) * 14 * k;
+      const salta = !dormem && C.come > 0 ? Math.abs(Math.sin(t * 8 + n)) * 10 * k : 0;
+      desenhaCao(c, px, chaoY - (dormem ? 20 * k : 0) - salta + (n >= 4 ? 10 * k : 0), k * 0.55, n % 2 ? -1 : 1,
+        { dorme: dormem, come: C.come > 0, cauda: t * 12 + n, bebe: true, cor: cd.cor, esc: cd.esc, clara: cd.clara, lenco: cd.lenco, manchas: cd.manchas });
+    });
     // o nosso cão
     const dorme = dormeT > 0;
     const cx = dorme ? W * 0.14 : C.cx;
@@ -2405,6 +2513,7 @@
     barra(c, x, y + (lutaOn ? 48 : 0), w, h - 4, fz / 3, '#e76f51', '💪');
     if (naCidade && (fase === 'cidade' || fase === 'casa')) {
       c.fillStyle = '#ffffff'; letreiro(c, '💚 ' + (4 + Math.min(amigosCidade, 99)) + ' amigos', x + w / 2, y + 44, 15, '#ffffff');
+      letreiro(c, '🐶 ' + caes.length + ' de ' + CAES.length + (caes.length >= CAES.length ? ' 🎉' : ''), x + w / 2, y + 66, 15, '#ffd166');
     }
     // a barra do bicho mau
     if (E && (E.estado === 'luta' || E.estado === 'entra')) {
@@ -2501,6 +2610,7 @@
     leaoAmigo: function () { amigosCidade++; amigosLista.push('l'); grava('lutaDragoesAmigos', amigosCidade); grava('lutaDragoesAmigosLista', amigosLista.join(',')); return amigosLista.join(','); },
     vai: function (x) { C.x = x; camx = x; C.mota = false; C.h = 0; C.vh = 0; C.fundo = 0; D.cx = x - 70; return { agua: emAgua(x), ilha: naIlha(x) }; },
     forma: function (f) { transformaCidade(true, f); return C.forma; },
+    caes: function () { return { caes: caes.slice(), pos: caesPos.map(function (p) { return p && Math.round(p.x); }), festa: festaT > 0 }; },
     extra: function () { return { agachado: !!C.agachado, arb: atrasArbusto(C.x), gazE: gaz.map(function (g) { return g.escapou ? 'escapou' : g.estado; }), gaz: gaz.map(function (g) { return [Math.round(g.x), g.laco]; }), cubs: cubs.length, ilha: ilhaEst, mar: segueMar.slice(), brinca: brinca, gruta: !!C.gruta, rot: C.rot, h: Math.round(C.h), fundo: Math.round(C.fundo || 0), forma: C.forma, x: Math.round(C.x), mota: !!C.mota }; },
     lutaJa: function () { if (fase === 'cidade') lutaT = 0.01; return fase; },
     energia: function (n) { P.energia = n; return n; },
