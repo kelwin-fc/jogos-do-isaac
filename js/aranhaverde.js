@@ -48,7 +48,7 @@
     GRAV: 2000, CORRE: 340, TREPA: 300, SALTO: 950, SALTO_GIG: 1550, CARGA: 0.5, TREMOR_V: 1150, TREMOR_R: 420,
     TEIA_MIN: 170, TEIA_MAX: 720, TEIA_L: 400, BOLA_V: 950, BOLA_T: 0.85, BOLA_CD: 0.32,
     COLADO: 1.8, TONTO: 2.4, LADRAO_V: 300, LADRAO_DASH: 440, PINTOR_V: 360, ROBO_V: 330,
-    GIG_FORCA: 15, GIG_CAIDO: 9, GIG_EMBRULHOS: 5
+    GIG_FORCA: 20, GIG_CAIDO: 9, GIG_EMBRULHOS: 5
   };
   const MW = 12600;                        // a largura da cidade (com o mar no fim)
   const MAR_X0 = 9500, SUP = 70, FUNDO = 950;   // o cais, a superfície da água e o fundo do mar
@@ -68,6 +68,7 @@
   let heroi, predios, ancoras, viloes, bolas, tiros, carros, policias, parts, textos, skyline, nuvens;
   let gato, menina, ambul, missoes, prisioneiros, mural, parque;
   let camx, camy, camk, botoes, held, just, toques, prevSalto, avisoTrepa, mar;
+  let luta, avisoLuta, avisoDorme;   // a luta (pedido do Isaac: "andamos à vontade e depois lutamos")
   const SETAS = ['cima', 'baixo', 'esq', 'dir'];
 
   /* ---------- pequenas ajudas ---------- */
@@ -120,19 +121,20 @@
      ===================================================================== */
   S.enter = function () {
     tempo = 0; falaT = 0; festa = 0; ganhou = false; gigAcordou = false; prisioneiros = 0; mural = null; parque = 0;
-    stats = { tempo: 0, socos: 0, teias: 0, bolas: 0, saltosGig: 0, tremores: 0, carros: 0, atirados: 0, embrulhados: 0, presos: 0, amigos: 0, tontoHeroi: 0, estrelas: 0, missoes: 0 };
+    stats = { tempo: 0, defesas: 0, pontapes: 0, lutas: 0, socos: 0, teias: 0, bolas: 0, saltosGig: 0, tremores: 0, carros: 0, atirados: 0, embrulhados: 0, presos: 0, amigos: 0, tontoHeroi: 0, estrelas: 0, missoes: 0 };
     sa = seguro();
     heroi = { x: 900, y: 0, vx: 0, vy: 0, dir: 1, st: 'chao', roof: null, b: null, corda: null, carga: 0, gig: false, tonto: 0, inv: 0,
-      lama: 0, pintado: 0, socoT: 0, socoCd: 0, bolaCd: 0, carro: null, gato: false, passo: 0, dropT: 0 };
+      lama: 0, pintado: 0, socoT: 0, socoCd: 0, bolaCd: 0, carro: null, gato: false, passo: 0, dropT: 0, chuteT: 0, defende: false };
     criaCidade();
     bolas = []; tiros = []; policias = []; parts = []; textos = [];
     camx = heroi.x; camy = -300; camk = 1;
     held = {}; just = {}; toques = {}; prevSalto = false; avisoTrepa = false;
+    luta = null; avisoLuta = false; avisoDorme = false;
     botoes = [];
     layout();
     ligaToques();
     banner('🕷️💚 O ARANHÃO VERDE 💚🕷️', 2600);
-    diz('Eu sou o Aranhão Verde! Vamos salvar a cidade!', true);
+    diz('Eu sou o Aranhão Verde! Anda à vontade pela cidade. Quando quiseres, luta com os vilões!', true);
   };
   S.exit = function () { desligaToques(); };
 
@@ -291,7 +293,14 @@
     ];
     if (deitado) { botoes[3].x = fx - d * 2; botoes[3].y = fy + R * 0.2; botoes[1].y = fy - d * 0.55; botoes[1].x = fx - d * 1.05; }
     // 🧗 trepar: só aparece em frente a um prédio (ou na parede, para largar)
-    if (h.st === 'parede' || trepavel()) {
+    if (luta) {
+      // na luta: 🦶 pontapé no sítio do 🧗 e 🛡️ defender no sítio da ⚔️
+      botoes.push({ nome: 'pontape', x: deitado ? fx - d * 2 : fx - d, y: deitado ? fy - d * 0.95 : fy - d * 2, r: R * 0.92, ic: '🦶', cor: '#9d0208', carga2: h.socoCd > 0 && h.chuteT > 0 ? 0 : null });
+      botoes.push({ nome: 'defesa', x: deitado ? fx - d * 1.05 : fx, y: deitado ? fy - d * 1.55 : fy - d * 2, r: R * 0.92, ic: '🛡️', cor: '#0077b6', ativo: h.defende });
+    } else if (rivalPerto()) {
+      botoes.push({ nome: 'lutar', x: deitado ? fx - d * 1.05 : fx, y: deitado ? fy - d * 1.55 : fy - d * 2, r: R * 0.92, ic: '⚔️', cor: '#d00000', pisca: true });
+    }
+    if (!luta && (h.st === 'parede' || trepavel())) {
       botoes.push({ nome: 'trepa', x: deitado ? fx - d * 2 : fx - d, y: deitado ? fy - d * 0.95 : fy - d * 2, r: R * 0.92, ic: '🧗', cor: '#f77f00', ativo: h.st === 'parede', pisca: h.st !== 'parede' });
     }
     // as setas (pedido do Isaac): ⬆ anda para a frente, ⬅ ➡ viram, ⬇ desce
@@ -306,13 +315,13 @@
 
   function carregou(n) {
     const I = G.input;
-    const teclas = { soco: 'fire', teia: 'horn', bola: 'chama', salto: 'campo', trepa: 'desliza' };
+    const teclas = { soco: 'fire', teia: 'horn', bola: 'chama', salto: 'campo', trepa: 'desliza', pontape: 'desliza', lutar: 'desliza' };
     return !!just[n] || !!(teclas[n] && I && I.just && I.just[teclas[n]]);
   }
   function segura(n) {
     const I = G.input;
     if (held[n]) return true;
-    const teclas = { soco: 'fire', teia: 'horn', bola: 'chama', salto: 'campo', trepa: 'desliza' };
+    const teclas = { soco: 'fire', teia: 'horn', bola: 'chama', salto: 'campo', trepa: 'desliza', pontape: 'desliza', lutar: 'desliza' };
     return !!(teclas[n] && I && I.held && I.held[teclas[n]]);
   }
   // as setas: as do ecrã e as do teclado
@@ -331,6 +340,7 @@
     layout();
     atualizaHeroi(dt);
     atualizaViloes(dt);
+    atualizaLuta(dt);
     atualizaBolas(dt);
     atualizaTiros(dt);
     atualizaCarros(dt);
@@ -341,11 +351,13 @@
     // a câmara
     camk = clamp(Math.min(G.W / 640, G.H / 600), 0.5, 1.15);
     const vw = G.W / camk;
-    const tx = heroi.x + heroi.dir * vw * 0.08 + heroi.vx * 0.25;
+    // na luta a câmara fica a meio, para se verem os dois
+    const tx = luta ? (heroi.x + luta.e.x) / 2 : heroi.x + heroi.dir * vw * 0.08 + heroi.vx * 0.25;
     camx += (tx - camx) * Math.min(1, dt * 4);
     camx = clamp(camx, vw / 2, MW - vw / 2);
     const fundoCam = (heroi.st === 'agua' || heroi.x > MAR_X0 - 100) ? FUNDO + 60 : 0;
-    const chaoMax = fundoCam - 0.30 * G.H / camk;
+    // ao alto (telemóvel em pé) a rua sobe, para não ficar atrás dos botões
+    const chaoMax = fundoCam - (G.H > G.W * 1.2 ? 0.13 : 0.30) * G.H / camk;
     const ty = Math.min(heroi.y - 60, chaoMax);
     camy += (ty - camy) * Math.min(1, dt * 5);
     just = {};
@@ -378,13 +390,18 @@
     if (h.lama > 0) h.lama -= dt;
     if (h.pintado > 0) h.pintado -= dt;
     if (h.socoT > 0) h.socoT -= dt;
+    if (h.chuteT > 0) h.chuteT -= dt;
     if (h.socoCd > 0) h.socoCd -= dt;
     if (h.bolaCd > 0) h.bolaCd -= dt;
     if (h.dropT > 0) h.dropT -= dt;
     const lento = (h.lama > 0 ? 0.55 : 1) * (h.pintado > 0 ? 0.75 : 1);
     // ⬅ ➡ viram o Aranhão; ⬆ anda para a frente, para onde ele está virado (pedido do Isaac)
     if (s.esq && !s.dir) h.dir = -1; else if (s.dir && !s.esq) h.dir = 1;
-    const v = { x: s.fwd ? h.dir : 0 };
+    // 🛡️ defender (ou ⬇ na luta): fica parado e nada lhe acontece
+    h.defende = !!luta && h.st === 'chao' && h.tonto <= 0 && !h.carro && (segura('defesa') || s.down);
+    const v = { x: s.fwd && !h.defende ? h.dir : 0 };
+    // ⚔️ começar a luta com o vilão que está perto
+    if (carregou('lutar') && !luta) { const r = rivalPerto(); if (r) comecaLuta(r); }
 
     if (h.st === 'agua') { atualizaAgua(dt, s, lento); posicoesColo(); return; }
 
@@ -415,12 +432,14 @@
     }
 
     // 👊 soco / levantar / atirar carro
-    if (carregou('soco') && h.tonto <= 0) socoOuCarro();
+    if (carregou('soco') && h.tonto <= 0 && !h.defende) socoOuCarro();
+    // 🦶 pontapé (só na luta)
+    if (luta && carregou('pontape') && h.tonto <= 0 && !h.defende) pontape();
     // 🎯 bola de teia
     if (carregou('bola') && h.bolaCd <= 0 && h.tonto <= 0) atiraBola();
 
     // 🧗 trepar o prédio que está atrás (e na parede, 🧗 outra vez = largar)
-    if (carregou('trepa') && h.tonto <= 0) {
+    if (!luta && carregou('trepa') && h.tonto <= 0) {
       if (h.st === 'parede') { h.st = 'ar'; h.vy = 0; h.vx = 0; }
       else {
         const b = trepavel();
@@ -479,7 +498,7 @@
       h.passo += Math.abs(h.vx) * dt * 0.05;
       if (h.roof) {
         if (h.x < h.roof.x - 10 || h.x > h.roof.x + h.roof.w + 10) { h.st = 'ar'; h.roof = null; h.vy = 0; }
-        else if (s.down) { h.st = 'ar'; h.roof = null; h.dropT = 0.3; h.vy = 80; }
+        else if (s.down && !luta) { h.st = 'ar'; h.roof = null; h.dropT = 0.3; h.vy = 80; }
       } else if (h.x >= MAR_X0) { h.st = 'ar'; h.vy = 0; }   // caiu do cais
     }
     h.x = clamp(h.x, 40, MW - 40);
@@ -652,6 +671,7 @@
     if (h.socoCd > 0) return;
     h.socoT = 0.25; h.socoCd = 0.3; stats.socos++;
     sfx('smash');
+    vilaoDefende(150);
     let acertou = false;
     viloes.forEach(function (e) {
       if (e.st === 'amigo' || e.st === 'embrulhado' || e.st === 'preso' || e.st === 'dorme') return;
@@ -698,25 +718,28 @@
   /* um vilão leva uma pancada (soco, tremor do chão ou carro atirado): fica tonto, nunca se magoa */
   function golpeia(e, como, dir) {
     e.trepa = null;
+    if (!luta && lutavel(e)) comecaLuta(e);
+    if (luta && luta.e === e && e.tipo !== 'gigante') { golpeLuta(e, como, dir); return; }
     if (e.tipo === 'gigante') {
       if (e.st === 'caido') return;
-      if (como === 'soco') {
+      if (e.st === 'livre' && (!luta || luta.e !== e)) return;
+      if (como === 'soco' || como === 'pontape') {
         // aos socos seguidos não dói: é preciso esperar um bocadinho (e ao terceiro ele empurra)
         if (e.hitCd > 0) { texto('NÃO DOEU!', e.x, e.y - 330, '#ffffff', 26); return; }
         e.hitCd = 0.75; e.combo = (e.combo || 0) + 1;
       }
-      const dano = como === 'carro' ? 3 : como === 'tremor' ? 2 : 1;
+      const dano = como === 'carro' ? 3 : como === 'tremor' || como === 'pontape' ? 2 : 1;
       e.forca = Math.max(0, e.forca - dano);
-      if (como !== 'soco') { e.vx = dir * 160; e.golpe = 0; e.atordoa = 0.4; }
+      if (como !== 'soco' && como !== 'pontape') { e.vx = dir * 160; e.golpe = 0; e.atordoa = 0.4; }
       else if (e.combo >= 3) { e.combo = 0; e.golpe = 0.35; }
-      texto(como === 'carro' ? 'BOING!' : 'UF!', e.x, e.y - 320, '#ffd60a', 40);
+      texto(como === 'carro' ? 'BOING!' : como === 'pontape' ? 'PUM!' : 'UF!', e.x, e.y - 320, '#ffd60a', 40);
       sfx('boing');
       if (e.forca <= 0) {
         e.st = 'caido'; e.t = DIF.GIG_CAIDO; e.embrulhos = 0;
         banner('🕸️ ESTÁ SENTADO! EMBRULHA-O COM 🎯 TEIAS!', 2600);
         diz('O gigante está tonto! Embrulha-o com teias, depressa!', true);
         sfx('tampa'); G.shake = Math.max(G.shake, 0.5);
-      } else if (e.forca === 6) { diz('Ele está a ficar zangado! Cuidado com a lama!'); sfx('roar'); }
+      } else if (e.forca <= 6 && !e.zangou) { e.zangou = true; diz('Ele está a ficar zangado! Cuidado com a lama!'); sfx('roar'); }
       return;
     }
     if (e.tipo === 'robo') { e.st = 'tonto'; e.t = 1.6; e.vy = 60; e.vx = dir * 120; fiapos(e.x, e.y, 4); texto('BZZ!', e.x, e.y - 40, '#ffd60a', 26); return; }
@@ -727,7 +750,17 @@
   /* uma bola de teia acerta num vilão */
   function teiaAcerta(e) {
     e.trepa = null;
+    if (!luta && lutavel(e)) comecaLuta(e);
+    if (luta && luta.e === e && e.tipo !== 'gigante') {
+      // na luta a teia só cola um bocadinho; quando ele está CANSADO, embrulha
+      if (e.st === 'tonto' && e.cansado) { e.cansado = false; embrulha(e); return; }
+      if (e.st === 'colado' || e.colImune > 0) { texto('ESCAPOU-SE!', e.x, e.y - 110, '#ffffff', 22); return; }
+      e.st = 'colado'; e.t = 1.3; e.vx = 0; e.ataque = null;
+      fiapos(e.x, e.y - 10, 6); texto('COLADO!', e.x, e.y - 110, '#ffffff', 26);
+      return;
+    }
     if (e.tipo === 'gigante') {
+      if (e.st === 'livre' && (!luta || luta.e !== e)) return;
       if (e.st === 'caido') {
         e.embrulhos++;
         fiapos(e.x, e.y - 120, 10);
@@ -780,7 +813,22 @@
   function levaCom(tipo, dir) {
     const h = heroi;
     if (h.inv > 0) return;
-    h.inv = 1.4; stats.tontoHeroi++;
+    if (h.defende) {
+      h.inv = 0.25; stats.defesas++;
+      texto('DEFENDEU! 🛡️', h.x, h.y - 160, '#8ecae6', 28); sfx('tampa');
+      h.vx = (dir || 0) * 120;
+      return;
+    }
+    h.inv = (tipo === 'murro' || tipo === 'pontape') ? 0.8 : 1.4; stats.tontoHeroi++;
+    if (tipo === 'murro' || tipo === 'pontape') {
+      const forte = tipo === 'pontape';
+      h.tonto = forte ? 0.6 : 0.45; h.vx = dir * (forte ? 520 : 380); h.vy = forte ? -380 : -240;
+      if (h.st === 'chao') { h.st = 'ar'; h.roof = null; }
+      h.carga = 0;
+      texto(forte ? 'PUM! 🦶' : 'PAF! 👊', h.x, h.y - 160, '#ff4d6d', 30); sfx('boing');
+      G.shake = Math.max(G.shake, 0.2);
+      return;
+    }
     if (tipo === 'tomate') { h.tonto = 0.6; texto('SPLAT! 🍅', h.x, h.y - 150, '#e63946', 28); sfx('splash'); }
     else if (tipo === 'laser') { h.tonto = 0.5; texto('BZZT!', h.x, h.y - 150, '#ff4d6d', 28); sfx('zap'); }
     else if (tipo === 'tinta') { h.pintado = 1.6; texto('SPLASH! 🎨', h.x, h.y - 150, '#ff7eb6', 28); sfx('splash'); }
@@ -827,8 +875,20 @@
       return;
     }
     if (e.st === 'colado') { e.t -= dt; e.vx = 0; moveCorpo(e, dt, false); if (e.t <= 0) { e.st = 'livre'; e.dashCd = 0; } return; }
+    if (luta && luta.e === e) { atualizaLutador(e, dt, h); return; }
     if (e.st === 'tonto') { e.t -= dt; e.vx *= 0.9; moveCorpo(e, dt, false); if (e.t <= 0) e.st = 'livre'; return; }
-    // livre: foge do Aranhão, dentro do mercado
+    // livre e calmo: passeia pelo mercado e espera que o Aranhão o chame para a luta
+    if (e.y < -2 || !e.chao) { e.vx *= 0.95; moveCorpo(e, dt, false); return; }
+    { const dx = h.x - e.x, perto = Math.abs(dx) < 340 && Math.abs(h.y - e.y) < 500;
+      let vAlvo = Math.sin(tempo * 0.6 + e.fase * 0.01) * 80;
+      if (perto) { vAlvo = 0; e.dir = dx > 0 ? 1 : -1; desafia(e); }
+      else if (Math.abs(vAlvo) > 10) e.dir = Math.sign(vAlvo);
+      e.vx += clamp(vAlvo - e.vx, -1800 * dt, 1800 * dt);
+      moveCorpo(e, dt, false);
+      if (e.x < e.z0) { e.x = e.z0; e.vx = Math.abs(e.vx); }
+      if (e.x > e.z1) { e.x = e.z1; e.vx = -Math.abs(e.vx); }
+      return; }
+    // (antigo: fugia do Aranhão)
     if (e.dashT > 0) e.dashT -= dt;
     if (e.dashCd > 0) e.dashCd -= dt;
     if (e.esq > 0) e.esq -= dt;
@@ -887,9 +947,10 @@
       e.x += (ox - e.x) * Math.min(1, dt * 3); e.y += (oy - e.y) * Math.min(1, dt * 3);
       e.cd -= dt;
       if (e.cd <= 0) {
-        e.cd = rnd(2.2, 3.2);
-        let alvo = null, md = 480;
-        viloes.forEach(function (o) { if ((o.st === 'livre' || o.st === 'tonto' || o.st === 'colado') && o.tipo !== 'robo' && o.tipo !== 'gigante') { const dd = dist(e.x, e.y, o.x, o.y - 40); if (dd < md) { md = dd; alvo = o; } } });
+        e.cd = rnd(4, 5.5);
+        let alvo = null;
+        const o = luta && luta.e;
+        if (o && o.tipo !== 'gigante' && o.st === 'livre' && dist(e.x, e.y, o.x, o.y - 40) < 480) alvo = o;
         if (alvo) {
           const dx = alvo.x - e.x, dy = (alvo.y - 40) - e.y, m = Math.hypot(dx, dy) || 1;
           bolas.push({ x: e.x, y: e.y, vx: dx / m * 800, vy: dy / m * 800, age: 0, amigo: true });
@@ -914,12 +975,7 @@
     }
     e.x = clamp(e.x, 2980, 4120); e.y = clamp(e.y, -1250, -250);
     e.dir = h.x > e.x ? 1 : -1;
-    e.cd -= dt;
-    if (e.cd <= 0 && d < 620) {
-      e.cd = rnd(2.2, 3.4);
-      const dx = h.x - e.x, dy = (h.y - 70) - e.y, m = Math.hypot(dx, dy) || 1;
-      tiros.push({ tipo: 'laser', x: e.x, y: e.y, vx: dx / m * 380, vy: dy / m * 380, g: 0, age: 0 });
-    }
+    // calmos: já não disparam raios (o Isaac quer andar à vontade)
   }
 
   function atualizaPintor(e, dt, h) {
@@ -929,7 +985,7 @@
       e.t -= dt;
       if (e.t <= 0) {
         if (e.fugas < 2) {
-          e.fugas++; e.st = 'livre'; e.v += 45;
+          e.fugas++; e.st = 'livre'; e.v += 45; e.fz = 7; e.ataque = null; e.cansado = false;
           e.vy = -900; e.vx = (Math.sign(e.x - h.x) || 1) * 420; e.dir = Math.sign(e.vx);
           fiapos(e.x, e.y - 40, 10);
           texto('ESCAPOU! Mais ' + (3 - e.fugas) + '!', e.x, e.y - 150, '#ff4d6d', 28);
@@ -940,17 +996,13 @@
       return;
     }
     if (e.st === 'colado') { e.t -= dt; e.vx = 0; moveCorpo(e, dt, true); if (e.t <= 0) e.st = 'livre'; return; }
+    if (luta && luta.e === e) { atualizaLutador(e, dt, h); return; }
     if (e.st === 'tonto') { e.t -= dt; e.vx *= 0.9; moveCorpo(e, dt, true); if (e.t <= 0) e.st = 'livre'; return; }
-    if (e.dashT > 0) e.dashT -= dt;
-    if (e.dashCd > 0) e.dashCd -= dt;
-    const dx = e.x - h.x, d = Math.abs(dx) + Math.abs(e.y - h.y) * 0.4;
-    if (d < 600) {
-      let fuga = Math.sign(dx) || 1;
-      if ((fuga > 0 && e.x > e.z1 - 150) || (fuga < 0 && e.x < e.z0 + 150)) fuga = -fuga;
-      e.dir = fuga;
-      if (d < 260 && e.dashCd <= 0) { e.dashT = 1; e.dashCd = 2.4; }
-    } else if (Math.random() < dt * 0.4) e.dir = -e.dir;
-    const v = e.v * (e.dashT > 0 ? 1.35 : 1) * (d < 600 ? 1 : 0.4);
+    // livre e calmo: passeia pelos telhados devagarinho
+    const perto = Math.abs(h.x - e.x) < 340 && Math.abs(h.y - e.y) < 760;
+    if (perto) desafia(e);
+    if (Math.random() < dt * 0.4) e.dir = -e.dir;
+    const v = e.v * (perto ? 0.25 : 0.4);
     if (e.chao) e.vx += clamp(e.dir * v - e.vx, -2000 * dt, 2000 * dt);
     // salta de telhado em telhado
     if (e.chao && e.roof) {
@@ -969,19 +1021,17 @@
     moveCorpo(e, dt, true);
     if (e.x < e.z0) { e.x = e.z0; e.dir = 1; e.vx = Math.abs(e.vx); }
     if (e.x > e.z1) { e.x = e.z1; e.dir = -1; e.vx = -Math.abs(e.vx); }
-    // atira balões de tinta
-    e.cd -= dt;
-    if (e.cd <= 0 && d < 500) {
-      e.cd = rnd(2.4, 3.6);
-      const T = 0.85, tx = h.x - e.x, ty = (h.y - 70) - (e.y - 70);
-      tiros.push({ tipo: 'tinta', x: e.x, y: e.y - 70, vx: tx / T, vy: (ty - 0.5 * 1300 * T * T) / T, g: 1300, age: 0, cor: ['#ff006e', '#8338ec', '#ffbe0b', '#3a86ff'][Math.floor(Math.random() * 4)] });
-      sfx('pop');
-    }
   }
 
   function atualizaGigante(e, dt, h) {
     if (e.st === 'dorme') return;
     if (e.st === 'amigo') { e.vx = 0; e.dir = h.x > e.x ? 1 : -1; return; }
+    if (e.st === 'livre' && (!luta || luta.e !== e)) {
+      // acordado mas calmo: espera que o Aranhão venha lutar
+      e.dir = h.x > e.x ? 1 : -1; e.golpe = 0; e.varreT = 0;
+      if (Math.abs(h.x - e.x) < 420 && Math.abs(h.y - e.y) < 500) desafia(e);
+      return;
+    }
     if (e.st === 'caido') {
       e.t -= dt;
       if (e.t <= 0) {
@@ -1024,6 +1074,193 @@
     }
     if (e.varreT > 0) e.varreT -= dt;
     e.x = clamp(e.x, e.z0, e.z1);
+  }
+
+  /* ---------------- A LUTA ---------------- */
+  // pedido do Isaac: "andamos à vontade e depois lutamos". Os vilões estão calmos até começar a luta.
+  function lutavel(e) {
+    if (e.tipo === 'gigante') return gigAcordou && e.st === 'livre';
+    return (e.tipo === 'ladrao' || e.tipo === 'pintor') && e.st === 'livre';
+  }
+  function rivalPerto() {
+    const h = heroi;
+    if (h.st === 'agua') return null;
+    let melhor = null, md = 1e9;
+    viloes.forEach(function (e) {
+      if (!lutavel(e)) return;
+      const alc = e.tipo === 'gigante' ? 480 : 340;
+      const dx = Math.abs(e.x - h.x), dy = Math.abs(e.y - h.y);
+      if (dx < alc && dy < 760 && dx < md) { md = dx; melhor = e; }
+    });
+    return melhor;
+  }
+  const DESAFIOS = {
+    ladrao: ['Ei, Aranhão! Anda lutar comigo!', 'Aposto que não me ganhas!', 'Vem cá, Aranhão! Eu sou muito forte!', 'Ah ah! Luta comigo se fores capaz!'],
+    pintor: ['Sou o Pintamuros! Anda lutar comigo lá em cima!'],
+    gigante: ['Sou o Gigante Betoneira! Anda cá lutar comigo, Aranhão!']
+  };
+  function desafia(e) {
+    if (e.desafiou || luta || falaT > 0) return;
+    e.desafiou = true;
+    const l = DESAFIOS[e.tipo];
+    let frase = l[Math.floor(Math.random() * l.length)];
+    if (!avisoLuta) { avisoLuta = true; frase += ' Carrega nas espadas para lutar!'; }
+    diz(frase, true);
+    texto('⚔️', e.x, e.y - (e.tipo === 'gigante' ? 400 : 140), '#ffffff', 40);
+  }
+  function comecaLuta(e) {
+    if (luta) return;
+    luta = { e: e, t: 0 };
+    stats.lutas++;
+    if (e.tipo !== 'gigante') {
+      e.fzMax = e.tipo === 'pintor' ? 12 : 10;
+      if (e.fz == null || e.fz <= 0) e.fz = e.fzMax;
+      e.ataque = null; e.guarda = 0; e.acd = 0.8; e.atordoa = 0; e.combo = 0; e.comboT = 0; e.colImune = 0; e.cansado = false; e.trepa = null;
+    } else { e.cd = 1.2; e.lamaCd = 2.5; e.golpe = 0; }
+    banner('⚔️ LUTA! ⚔️', 1800);
+    sfx('roar');
+    if (e.tipo === 'gigante') diz('A luta com o gigante! Cuidado com o braço! Defende com o escudo!', true);
+    else diz(stats.lutas === 1 ? 'Luta! Dá socos e pontapés. Quando ele levantar o braço, defende com o escudo!' : 'Luta!', true);
+  }
+  function acabaLuta(ganhei) {
+    const e = luta.e;
+    luta = null;
+    if (ganhei) {
+      banner('🏆 GANHASTE A LUTA! 🏆', 2600);
+      estrelas(2); sfx('tada');
+      if (e.tipo === 'ladrao') diz('Ganhaste! O ladrão vai para a prisão simpática comer gelados.', true);
+    } else {
+      if (e.tipo !== 'gigante') { e.fz = e.fzMax; if (e.st === 'tonto' || e.st === 'colado') e.st = 'livre'; e.ataque = null; e.cansado = false; }
+      e.desafiou = false;
+      diz('A luta acabou. Volta quando quiseres!', true);
+    }
+  }
+  function atualizaLuta(dt) {
+    if (!luta) return;
+    const e = luta.e, h = heroi;
+    luta.t += dt;
+    if ((e.tipo === 'ladrao' && (e.st === 'embrulhado' || e.st === 'preso')) || e.st === 'amigo') { acabaLuta(true); return; }
+    if (h.st === 'agua' || Math.abs(h.x - e.x) > 900) acabaLuta(false);
+  }
+  // quando o Aranhão dá um soco, o vilão da luta às vezes defende
+  function vilaoDefende(alc) {
+    if (!luta) return;
+    const e = luta.e, h = heroi;
+    if (e.tipo === 'gigante' || e.st !== 'livre' || e.ataque || e.atordoa > 0) return;
+    const dx = (e.x - h.x) * h.dir;
+    if (dx < -30 || dx > alc || Math.abs(e.y - h.y) > 140) return;
+    if (Math.random() < (e.tipo === 'pintor' ? 0.45 : 0.4)) e.guarda = 0.6;
+  }
+  function pontape() {
+    const h = heroi;
+    if (h.socoCd > 0 || h.carro) return;
+    h.chuteT = 0.3; h.socoCd = 0.5; stats.pontapes++;
+    sfx('whoosh');
+    let acertou = false;
+    viloes.forEach(function (e) {
+      if (e.st === 'amigo' || e.st === 'embrulhado' || e.st === 'preso' || e.st === 'dorme') return;
+      if (e.tipo === 'robo') return;
+      const alc = e.tipo === 'gigante' ? 250 : 180, alt = e.tipo === 'gigante' ? 320 : 130;
+      const dx = (e.x - h.x) * h.dir;
+      if (dx > -30 && dx < alc && Math.abs(e.y - h.y) < alt) { golpeia(e, 'pontape', h.dir); acertou = true; }
+    });
+    if (acertou) { texto('PUM!', h.x + h.dir * 100, h.y - 60, '#ffd60a', 42); G.shake = Math.max(G.shake, 0.2); sfx('smash'); }
+  }
+  /* um golpe no vilão da luta: perde força; com a força a zero fica CANSADO e a teia embrulha-o */
+  function golpeLuta(e, como, dir) {
+    if (e.st === 'tonto' && e.cansado) { texto('😵 TEIA! 🎯', e.x, e.y - 130, '#ffffff', 24); return; }
+    // aos socos seguidos ele aprende a defender (e responde): é preciso misturar com pontapés
+    if (como === 'soco') {
+      e.combo = (e.comboT > 0 ? e.combo : 0) + 1; e.comboT = 1.2;
+      if (e.combo >= 3 && e.st === 'livre') { e.combo = 0; e.guarda = 0.5; e.ataque = { tipo: 'soco', t: 0.3 }; }
+    }
+    if (e.guarda > 0 && e.st === 'livre') {
+      if (como === 'soco') {
+        texto('DEFENDEU!', e.x, e.y - 120, '#ffffff', 24); sfx('tampa');
+        e.vx = dir * 120;
+        return;
+      }
+      e.guarda = 0;
+      texto('PARTIU A DEFESA!', e.x, e.y - 150, '#ffd60a', 24);
+    }
+    const dano = como === 'carro' ? 3 : como === 'tremor' ? 2 : como === 'pontape' ? 1.5 : 1;
+    e.fz = Math.max(0, e.fz - dano);
+    sfx('boing');
+    if (e.st === 'colado') texto(como === 'pontape' ? 'PUM!' : 'POW!', e.x, e.y - 120, '#ffd60a', 30);
+    else {
+      e.ataque = null; e.atordoa = como === 'pontape' ? 0.5 : 0.3;
+      e.vx = dir * (como === 'pontape' ? 460 : como === 'soco' ? 240 : 320); e.vy = como === 'soco' ? -120 : -320;
+      texto(como === 'pontape' ? 'PUM!' : 'UF!', e.x, e.y - 120, '#ffd60a', 30);
+    }
+    if (e.fz <= 0) {
+      e.st = 'tonto'; e.t = 5; e.cansado = true; e.ataque = null; e.guarda = 0;
+      texto('CANSADO! 😵', e.x, e.y - 150, '#7CFC00', 30);
+      banner('🎯 ESTÁ CANSADO! EMBRULHA-O COM TEIA!', 2400);
+      diz('Está cansado! Atira-lhe uma teia, depressa!', true);
+    }
+  }
+  /* o ladrão ou o Pintamuros a lutar: aproxima-se, dá socos e pontapés (avisa antes), defende, atira coisas de longe */
+  function atualizaLutador(e, dt, h) {
+    if (e.fase != null) e.fase += dt * 10;
+    if (e.colImune > 0) e.colImune -= dt;
+    if (e.comboT > 0) e.comboT -= dt;
+    if (e.vis > 0) e.vis -= dt;
+    if (e.st === 'colado') { e.t -= dt; e.vx = 0; moveCorpo(e, dt, true); if (e.t <= 0) { e.st = 'livre'; e.colImune = 1.6; e.acd = 0.3; } return; }
+    if (e.st === 'tonto') {
+      e.t -= dt; e.vx *= 0.9; moveCorpo(e, dt, true);
+      if (e.t <= 0) { e.st = 'livre'; e.cansado = false; e.fz = 2; texto('JÁ DESCANSOU!', e.x, e.y - 130, '#ff4d6d', 24); }
+      return;
+    }
+    if (e.guarda > 0) e.guarda -= dt;
+    if (e.acd > 0) e.acd -= dt;
+    const dx = h.x - e.x, adx = Math.abs(dx), dy = h.y - e.y;
+    if (e.atordoa > 0) { e.atordoa -= dt; e.vx *= Math.pow(0.02, dt); moveCorpo(e, dt, true); limitaLuta(e); return; }
+    if (e.ataque) {
+      e.ataque.t -= dt; e.vx *= Math.pow(0.01, dt);
+      if (e.ataque.t <= 0) {
+        const pe = e.ataque.tipo === 'pontape', alc = pe ? 175 : 140;
+        e.vis = 0.22; e.visTipo = e.ataque.tipo;
+        sfx('whoosh');
+        if (adx < alc && Math.abs(dy) < 130 && dx * e.dir > -25) {
+          const defendeu = h.defende;
+          levaCom(pe ? 'pontape' : 'murro', e.dir);
+          if (!defendeu && h.tonto > 0) e.fz = Math.min(e.fzMax, e.fz + 1);
+        }
+        e.ataque = null; e.acd = e.tipo === 'pintor' ? rnd(0.45, 0.9) : rnd(0.55, 1.1);
+      }
+      moveCorpo(e, dt, true); limitaLuta(e);
+      return;
+    }
+    e.dir = dx > 0 ? 1 : -1;
+    const vel = e.tipo === 'pintor' ? 300 : 260;
+    let vAlvo = 0;
+    if (dy > 120 && e.roof && e.chao) {
+      // o Aranhão está lá em baixo: vai até à beira do telhado e salta
+      const b = e.roof, esq = e.x - b.x, dir = b.x + b.w - e.x;
+      vAlvo = (adx > 60 ? e.dir : (esq < dir ? -1 : 1)) * vel;
+    } else if (adx > 120) vAlvo = e.dir * vel;
+    else if (adx < 70) vAlvo = -e.dir * 140;
+    // o Aranhão está mais acima: salta para lá
+    if (e.chao && dy < -120 && adx < 420) { e.vy = -Math.sqrt(2 * DIF.GRAV * (-dy + 90)); e.vx = clamp(dx * 1.3, -440, 440); }
+    if (e.chao) e.vx += clamp(vAlvo - e.vx, -1800 * dt, 1800 * dt);
+    if (e.acd <= 0 && e.chao && e.guarda <= 0) {
+      if (adx < 190 && Math.abs(dy) < 120) {
+        const pe = Math.random() < 0.4;
+        e.ataque = { tipo: pe ? 'pontape' : 'soco', t: pe ? 0.6 : 0.45 };
+      } else if (adx > 260 && adx < 600) {
+        e.acd = rnd(2.0, 2.8);
+        const T = 0.8, tx = h.x - e.x, ty = (h.y - 70) - (e.y - 60);
+        if (e.tipo === 'pintor') tiros.push({ tipo: 'tinta', x: e.x, y: e.y - 70, vx: tx / T, vy: (ty - 0.5 * 1300 * T * T) / T, g: 1300, age: 0, cor: ['#ff006e', '#8338ec', '#ffbe0b', '#3a86ff'][Math.floor(Math.random() * 4)] });
+        else tiros.push({ tipo: 'tomate', x: e.x, y: e.y - 60, vx: tx / T, vy: (ty - 0.5 * 1300 * T * T) / T, g: 1300, age: 0 });
+        sfx('pop');
+      }
+    }
+    moveCorpo(e, dt, true);
+    limitaLuta(e);
+  }
+  function limitaLuta(e) {
+    if (e.x < e.z0 - 400) { e.x = e.z0 - 400; e.vx = Math.abs(e.vx) * 0.3; }
+    if (e.x > e.z1 + 400) { e.x = e.z1 + 400; e.vx = -Math.abs(e.vx) * 0.3; }
   }
 
   /* ---------------- bolas de teia, tiros dos vilões, carros ---------------- */
@@ -1176,10 +1413,10 @@
     if (quatro && !gigAcordou) {
       gigAcordou = true; gig.st = 'livre';
       banner('🏗️ O GIGANTE BETONEIRA ACORDOU! 🏗️', 3000);
-      diz('O Gigante Betoneira acordou! Está no estaleiro. É o vilão grande!', true);
+      diz('O Gigante Betoneira acordou! Está no estaleiro. Vai lá lutar com ele quando quiseres!', true);
       sfx('roar');
     }
-    if (!quatro && gig.st === 'dorme' && Math.abs(h.x - gig.x) < 400 && falaT <= 0) diz('Chiu! O gigante está a dormir. Primeiro ajuda a cidade!');
+    if (!quatro && !avisoDorme && gig.st === 'dorme' && Math.abs(h.x - gig.x) < 400 && falaT <= 0) { avisoDorme = true; diz('Chiu! O gigante está a dormir. Primeiro ajuda a cidade!'); }
     if (!missao('gigante').feito && gig.st === 'amigo') {
       feita(missao('gigante'), 'O GIGANTE É NOSSO AMIGO!');
       ganhou = true; festa = 7; estrelas(10);
@@ -1660,6 +1897,8 @@
     }
     if (h.carro) { bA = -1.57; bB = -1.57; }
     if (h.socoT > 0) bA = -0.05;
+    if (h.defende) { bA = -0.9; bB = -0.7; pa = 0.15; pb = -0.15; incl = -0.08; }
+    if (h.chuteT > 0) { pa = -1.45; da = 0; pb = 0.25; incl = -0.15; }
     c.rotate(incl);
     // perna de trás e braço de trás
     perna(c, -12, pb, db);
@@ -1696,6 +1935,12 @@
     braco(c, 26, -100, bA, h.socoT > 0 ? 66 : 48, verde);
     if (h.socoT > 0) { c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 4; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(60, -112 + i * 12); c.lineTo(92, -112 + i * 12); c.stroke(); } }
     c.restore();
+    if (h.chuteT > 0) { c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 4; for (let i = 0; i < 3; i++) { const xx = h.x + h.dir * 85; c.beginPath(); c.moveTo(xx, h.y - 58 + i * 10); c.lineTo(xx + h.dir * 30, h.y - 58 + i * 10); c.stroke(); } }
+    if (h.defende) {
+      c.fillStyle = 'rgba(100,180,255,0.25)'; c.strokeStyle = 'rgba(160,215,255,0.9)'; c.lineWidth = 4;
+      c.beginPath(); c.ellipse(h.x + h.dir * 10, h.y - 70, 70, 88, 0, 0, TAU); c.fill(); c.stroke();
+      c.font = '30px sans-serif'; c.textAlign = 'center'; c.fillText('🛡️', h.x + h.dir * 52, h.y - 80);
+    }
     if (h.tonto > 0) estrelasTonto(c, h.x, h.y - 145, t);
   }
 
@@ -1705,6 +1950,42 @@
     else if (e.tipo === 'robo') desenhaRobo(c, e, t);
     else if (e.tipo === 'pintor') desenhaPintor(c, e, t);
     else desenhaGigante(c, e, t);
+    if (e.tipo === 'ladrao' || e.tipo === 'pintor') desenhaLutador(c, e, t);
+    // ⚔️ por cima de quem quer lutar
+    if (!luta && lutavel(e) && rivalPerto() === e) {
+      const yy = e.y - (e.tipo === 'gigante' ? 450 : 135) - Math.abs(Math.sin(t * 4)) * 10;
+      c.font = '34px sans-serif'; c.textAlign = 'center'; c.fillText('⚔️', e.x, yy);
+    }
+  }
+  // os golpes, a defesa e a barra da força do vilão que está a lutar
+  function desenhaLutador(c, e, t) {
+    if (!luta || luta.e !== e || e.st === 'embrulhado' || e.st === 'amigo') return;
+    const d = e.dir;
+    c.lineCap = 'round';
+    if (e.ataque) {
+      // o aviso: "!" e o braço (ou a perna) para trás
+      c.font = 'bold 44px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ff4d6d';
+      c.fillText('!', e.x, e.y - 118 - Math.sin(t * 30) * 3);
+      c.strokeStyle = '#ffd60a'; c.lineWidth = 8;
+      if (e.ataque.tipo === 'pontape') { c.beginPath(); c.moveTo(e.x, e.y - 34); c.lineTo(e.x - d * 30, e.y - 20); c.stroke(); }
+      else { c.beginPath(); c.moveTo(e.x + d * 10, e.y - 64); c.lineTo(e.x - d * 26, e.y - 74); c.stroke(); }
+    } else if (e.vis > 0) {
+      c.strokeStyle = e.tipo === 'pintor' ? '#e0ac69' : '#212529'; c.lineWidth = 9;
+      if (e.visTipo === 'pontape') { c.beginPath(); c.moveTo(e.x + d * 4, e.y - 36); c.lineTo(e.x + d * 52, e.y - 44); c.stroke(); circ(c, e.x + d * 56, e.y - 44, 8, '#2b2d42'); }
+      else { c.beginPath(); c.moveTo(e.x + d * 12, e.y - 64); c.lineTo(e.x + d * 52, e.y - 66); c.stroke(); circ(c, e.x + d * 55, e.y - 66, 9, '#ffd7ba'); }
+      c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 3;
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(e.x + d * 66, e.y - 76 + i * 12); c.lineTo(e.x + d * 90, e.y - 76 + i * 12); c.stroke(); }
+    }
+    if (e.guarda > 0 && e.st === 'livre') {
+      c.strokeStyle = e.tipo === 'pintor' ? '#e0ac69' : '#212529'; c.lineWidth = 7;
+      c.beginPath(); c.moveTo(e.x, e.y - 66); c.lineTo(e.x + d * 18, e.y - 86); c.moveTo(e.x - d * 4, e.y - 62); c.lineTo(e.x + d * 20, e.y - 76); c.stroke();
+    }
+    c.lineCap = 'butt';
+    // a barra da força
+    const bw = 90, bx = e.x - bw / 2, by = e.y - 150;
+    c.fillStyle = 'rgba(0,0,0,0.5)'; rr(c, bx - 3, by - 3, bw + 6, 16, 6); c.fill();
+    c.fillStyle = e.cansado ? '#7CFC00' : '#ff9f1c'; rr(c, bx, by, bw * (e.cansado ? 1 : e.fz / e.fzMax), 10, 4); c.fill();
+    c.font = 'bold 16px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(e.cansado ? '😵' : '💪', bx - 14, by + 10);
   }
   function desenhaLadrao(c, e, t) {
     if (e.st === 'embrulhado') {
@@ -1810,7 +2091,7 @@
     }
     if (e.colT > 0) { c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.ellipse(e.x, e.y - 8, 90, 18, 0, 0, TAU); c.fill(); }
     // a barra da força
-    if (e.st === 'livre') {
+    if (e.st === 'livre' && luta && luta.e === e) {
       const bw = 180, bx = e.x - bw / 2, by = e.y - 420;
       c.fillStyle = 'rgba(0,0,0,0.5)'; rr(c, bx - 4, by - 4, bw + 8, 22, 8); c.fill();
       c.fillStyle = '#ff9f1c'; rr(c, bx, by, bw * e.forca / DIF.GIG_FORCA, 14, 6); c.fill();
@@ -1820,6 +2101,7 @@
 
   /* ---------------- o HUD ---------------- */
   function desenhaSeta(c, t) {
+    if (luta) return;
     const a = alvoMissao();
     if (!a) return;
     const k = camk, sx = (a.x - camx) * k + G.W / 2, sy = (a.y - camy) * k + G.H / 2;
@@ -1866,6 +2148,8 @@
     else if (a) { const m = missao(a.m); txt = m.ic + ' ' + m.nome + '  ' + progresso(m.id); }
     else txt = '🕷️ Anda pela cidade!';
     if (heroi.st === 'agua' && !ganhou) txt = '🌊 O MAR  🐚 ' + mar.achadas + '/' + mar.perolas.length + (mar.bau.aberto ? '  💰' : '');
+    else if (luta) { const e = luta.e; txt = '⚔️ LUTA!  ' + (e.tipo === 'gigante' ? (e.st === 'caido' ? '🕸️ ' + e.embrulhos + '/' + DIF.GIG_EMBRULHOS : '💪 ' + e.forca) : e.cansado ? '😵 TEIA! 🎯' : '💪 ' + Math.ceil(e.fz)); }
+    else if (rivalPerto()) txt = '⚔️ Carrega nas espadas para lutar!';
     c.fillText(txt, x0 + 10, y0 + 60);
     // a cidade em ponto pequenino
     const mx0 = x0 + 10, mw = w - 20, my = y0 + 74;
@@ -1931,7 +2215,10 @@
     arrumaCarros: function () { carros.forEach(function (c) { if (c.bloqueia) { c.estado = 'desliza'; c.vx = 0; } }); },
     gigante: function () { return viloes.filter(function (e) { return e.tipo === 'gigante'; })[0]; },
     predios: function () { return predios.map(function (b) { return b.tipo + '@' + Math.round(b.x) + ' w' + Math.round(b.w) + ' h' + Math.round(b.h); }); },
-    alto: function () { return { x: gato.b.x, w: gato.b.w, h: gato.b.h }; }
+    alto: function () { return { x: gato.b.x, w: gato.b.w, h: gato.b.h }; },
+    luta: function () { return luta ? { tipo: luta.e.tipo, st: luta.e.st, fz: luta.e.tipo === 'gigante' ? luta.e.forca : luta.e.fz, cansado: !!luta.e.cansado, ataque: luta.e.ataque ? luta.e.ataque.tipo : null } : null; },
+    rival: function () { const r = rivalPerto(); return r ? r.tipo : null; },
+    acordaGigante: function () { missoes.forEach(function (m) { if (m.id !== 'gigante') m.feito = true; }); }
   };
 
   G.scenes.aranhaverde = S;
