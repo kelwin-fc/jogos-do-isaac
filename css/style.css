@@ -758,6 +758,7 @@ body.splash-on #splash { display: flex; }
 #btnPlayMarvel { background: linear-gradient(#ff5a5f, #b0101c); animation-delay: 4.25s; }
 /* os lobinhos: noite de lua cheia no bosque */
 /* luta de dragões: céu ao fim da tarde com fogo */
+#btnPlayViagem { background: radial-gradient(circle at 80% 25%, #fff3b0 0 9%, transparent 10%), linear-gradient(#ff9ec7, #48cae4); }
 #btnPlayLutaDragoes { background: radial-gradient(circle at 80% 30%, #ffd166 0 8%, transparent 9%), linear-gradient(#ff7b54, #2e7d4f); }
 #btnPlayLobinhos { background: radial-gradient(circle at 78% 26%, #fff3b0 0 9%, transparent 10%), linear-gradient(#5c677d, #2b2d42); }
 /* a chita: dourada com pintas pretas */
