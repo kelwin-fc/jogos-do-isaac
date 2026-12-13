@@ -205,7 +205,7 @@
   function paisDe(x) { return clamp(Math.floor(x / SEG), 0, PAISES.length - 1); }
   function musica() {
     if (!G.audio) return;
-    G.audio.tema = modo === 'estrada' ? 'viagem ' + PAISES[paisAtual].id : 'viagem ' + modo;
+    G.audio.tema = modo === 'estrada' ? 'viagem ' + PAISES[paisAtual].id : modo === 'cidade' ? 'viagem ' + cid.fase : 'viagem ' + modo;
   }
 
   /* hora do dia (0 manhã, 0.5 meio-dia, 0.8 fim da tarde, 1 noite) */
@@ -335,6 +335,7 @@
     if (modo === 'ilha') { toqueIlha(p); return; }
     if (modo === 'hotel') { if (hotel.fase === 'contar') { just.toqueOvelha = true; return; } toqueNasPessoas(p); return; }
     if (modo === 'casa') { toqueCasa(p, id); return; }
+    if (modo === 'cidade') { toqueCidade(p); return; }
   }
 
   /* ---------- os botões de cada sítio ---------- */
@@ -400,6 +401,19 @@
       });
       out.push({ nome: 'campainha', x: lx + R * 2.3, y: fy, r: R * 0.9, ic: casa.amigos ? '👋' : '🔔', cor: '#ffb703' });
       if (casa.fim) out.push({ nome: 'denovo', x: lx + R * 4.6, y: fy, r: R * 0.9, ic: '🔁', cor: '#2a9d8f', pisca: true });
+      out.push({ nome: 'sair', x: lx, y: fy - R * 2.3, r: R * 0.9, ic: '🚗', cor: '#4361ee' });
+    } else if (modo === 'cidade') {
+      if (cid.fase === 'mapa') out.push({ nome: 'paraCasa', x: fx, y: fy, r: R, ic: '🏡', cor: '#e76f51' });
+      else {
+        out.push({ nome: 'mapa', x: fx, y: fy, r: R, ic: '🗺️', cor: '#4361ee' });
+        if (cid.fase === 'mercado') out.push({ nome: 'pagar', x: fx - R * 2.4, y: fy, r: R * 0.95, ic: '💰', cor: '#ffb703', pisca: cid.cesto.length > 0 && !cid.paga });
+        if (cid.fase === 'shopping') out.push({ nome: 'carrossel', x: fx - R * 2.4, y: fy, r: R * 0.95, ic: '🎠', cor: '#ff8fab', pisca: !!cid.prendaI && cid.roda <= 0 });
+        if (cid.fase === 'piscina') {
+          out.push({ nome: 'escorrega', x: fx, y: fy - R * 2.4, r: R * 0.9, ic: '🛝', cor: '#ffb703' });
+          out.push({ nome: 'saltar', x: fx - R * 2.4, y: fy, r: R * 0.9, ic: '🤸', cor: '#2a9d8f' });
+          out.push({ nome: 'boia', x: fx - R * 2.4, y: fy - R * 2.4, r: R * 0.9, ic: '🛟', cor: cid.boia ? '#e63946' : '#6c757d', marca: cid.boia });
+        }
+      }
     }
     botoes = out;
     // a barra da viagem, em cima, entre o álbum e os botões 🏠 🔊 do jogo
@@ -416,6 +430,7 @@
 
   function vaiPara(alvo) {
     if (fade) return;
+    if (modo === 'cidade' && alvo === 'casa') { voltaCasa(); return; }
     sfx('pop');
     comer = null;
     let x = 160, m = 'estrada';
@@ -477,6 +492,7 @@
       else if (modo === 'ilha') updIlha(dt, t);
       else if (modo === 'hotel') updHotel(dt, t);
       else if (modo === 'casa') updCasa(dt, t);
+      else if (modo === 'cidade') updCidade(dt, t);
     }
     if (modo !== 'estrada' && G.audio && G.audio.engineSet) G.audio.engineSet(0);
 
@@ -491,6 +507,7 @@
     if (modo === 'ilha') return ilha.fase === 'la' ? 'A ilha' : 'O barco';
     if (modo === 'hotel') return hotel.fase === 'noite' ? 'Boa noite' : 'O hotel';
     if (modo === 'casa') return 'Em casa';
+    if (modo === 'cidade') return { mapa: 'A cidade', mercado: 'O mercado', shopping: 'O shopping', piscina: 'A piscina' }[cid.fase];
     return '';
   }
   function pedeFoto(lugar, calado) {
@@ -887,7 +904,8 @@
   /* ---------- a casa ---------- */
   function entraCasa() {
     casa = { ativ: 'comer', ref: 0, comidas: [], comeT: 0, proxT: 0, fim: false, luz: REFEICOES[0].luz,
-      torres: [[]], cai: null, bola: { de: 0, para: 1, p: 1, passes: 0 }, amigos: 0, chegam: 0, tracos: [], cor: 0, papel: null, pontos: 0, elogio: false, isaacAnda: 0 };
+      torres: [[]], cai: null, bola: { de: 0, para: 1, p: 1, passes: 0 }, amigos: 0, chegam: 0, compras: [], tracos: [], cor: 0, papel: null, pontos: 0, elogio: false, isaacAnda: 0 };
+    cid = null;
     preparaRefeicao();
     banner('🏡 EM CASA', 2400);
     setTimeout(function () { if (modo === 'casa') { dizDois('Chegámos à nossa casa!', REFEICOES[0].mae, true); } }, 400);
@@ -897,6 +915,8 @@
     const r = REFEICOES[casa.ref];
     const quem = casa.amigos ? ['isaac', 'amigo0', 'mae', 'amigo1'] : ['isaac', 'mae'];
     casa.comidas = r.comidas.map(function (ic, i) { return { ic: ic, comido: false, voa: 0, quem: quem[i % quem.length] }; });
+    // o que comprámos no mercado também vai para a mesa
+    casa.compras.splice(0, 2).forEach(function (ic) { casa.comidas.push({ ic: ic, comido: false, voa: 0, quem: quem[casa.comidas.length % quem.length] }); });
     casa.luz = r.luz;
   }
   function geoCasa() {
@@ -918,6 +938,7 @@
         if (a === 'comer') casa.luz = REFEICOES[casa.ref].luz;
       }
     });
+    if (just.sair) { saiDeCasa(); return; }
     if (just.denovo) { fazFade(function () { novaViagem(); camx = car.x - G.W * 0.35 / escala(); }); dizDois('Vamos fazer outra viagem, mãe!', 'Vamos!', true); }
     // comer
     casa.comidas.forEach(function (f) { if (f.voa > 0 && f.voa < 1) { f.voa += dt * 2.2; if (f.voa >= 1) { f.voa = 1; f.comido = true; sfx('nham'); } } });
@@ -2023,6 +2044,538 @@
     for (let i = 0; i < 3; i++) { c.fillStyle = cor; rr(c, x - w / 2 + 5 + i * (w - 10) / 3, y - h * 0.25, (w - 10) / 3 - 4, h * 0.3, 2); c.fill(); }
   }
 
+  /* =====================================================================
+     A CIDADE: mercado, shopping e piscina com a mãe
+     (pedido do Isaac, 2026-12-12: "podemos ir fora para um mercado, comprar queijo,
+      e podemos ir ao shopping, à piscina, a tudo")
+     ===================================================================== */
+  let cid = null;
+  const LUGARES = [
+    { id: 'casa', ic: '🏡', nome: 'Casa', fx: 0.2, fy: 0.76 },
+    { id: 'mercado', ic: '🧺', nome: 'Mercado', fx: 0.2, fy: 0.26 },
+    { id: 'shopping', ic: '🛍️', nome: 'Shopping', fx: 0.78, fy: 0.26 },
+    { id: 'piscina', ic: '🏊', nome: 'Piscina', fx: 0.78, fy: 0.76 }
+  ];
+  const BANCAS = [
+    { nome: 'Queijo', cor: '#ffd166', itens: ['🧀', '🧀', '🥛'], diz: 'Queijo! Eu adoro queijo, mãe!' },
+    { nome: 'Fruta', cor: '#ff8fab', itens: ['🍎', '🍌', '🍇', '🍓'], diz: 'Fruta fresquinha!' },
+    { nome: 'Pão', cor: '#e9c46a', itens: ['🥖', '🥐', '🍞'], diz: 'Pão quentinho!' },
+    { nome: 'Peixe', cor: '#90e0ef', itens: ['🐟', '🦐', '🐟'], diz: 'Peixe para o jantar!' },
+    { nome: 'Legumes', cor: '#95d5b2', itens: ['🥕', '🥦', '🍅', '🥔'], diz: 'Legumes para a sopa!' }
+  ];
+  const CESTO_MAX = 8;
+  function falaVendedor(txt) { if (G.audio && G.audio.fala) G.audio.fala(txt, true, 0.85); }
+
+  function novaCidade() {
+    return { fase: 'mapa', onde: 'casa', vai: null, cesto: [], voa: [], moedas: 30, paga: null, banca: 0, disse: {}, compradas: 0,
+      andar: 0, sobe: null, prendaI: null, prendaM: null, gelado: 0, roda: 0, carrA: 0,
+      ix: 0, mx: 0, alvoI: 0, boia: false, esc: -1, salto: -1, salp: [] };
+  }
+  function saiDeCasa() {
+    if (!cid) cid = novaCidade();
+    fazFade(function () {
+      modo = 'cidade'; cid.fase = 'mapa'; cid.onde = 'casa'; cid.vai = null;
+      musica();
+      banner('🗺️ A CIDADE', 2000);
+      dizDois('Mãe, vamos passear!', 'Onde queres ir? Ao mercado, ao shopping ou à piscina?', true);
+    });
+  }
+  function voltaCasa() {
+    fazFade(function () {
+      modo = 'casa'; cid.fase = 'mapa'; cid.onde = 'casa'; cid.vai = null;
+      // as compras do mercado vão para a refeição que está na mesa
+      if (casa.compras.length && casa.comidas.length && casa.comidas.some(function (f) { return !f.comido; })) {
+        const quem = casa.amigos ? ['isaac', 'amigo0', 'mae', 'amigo1'] : ['isaac', 'mae'];
+        casa.compras.splice(0, 2).forEach(function (ic) { casa.comidas.push({ ic: ic, comido: false, voa: 0, quem: quem[casa.comidas.length % quem.length] }); });
+        if (casa.ativ !== 'comer') { casa.ativ = 'comer'; casa.luz = REFEICOES[casa.ref].luz; }
+      }
+      musica();
+      if (cid.compradas) dizDois('Chegámos! Trouxemos tantas compras!', 'Vamos arrumar. As compras ficam para as nossas refeições!', true);
+      else dizDois('Chegámos a casa!', 'Que passeio tão bom, Isaac!', true);
+      cid.compradas = 0;
+    });
+  }
+  function abreLugar(id) {
+    cid.fase = id; cid.onde = id; cid.vai = null;
+    const z = geoZona();
+    if (id === 'mercado') {
+      cid.cesto = []; cid.voa = []; cid.moedas = 30; cid.paga = null;
+      banner('🧺 O MERCADO', 2000);
+      dizDois('Olha, mãe, tanta coisa!', 'Toca nas coisas para irem para o cesto. Depois eu pago com as moedas.', true);
+    } else if (id === 'shopping') {
+      cid.andar = 0; cid.sobe = null; cid.roda = 0; cid.gelado = 0;
+      banner('🛍️ O SHOPPING', 2000);
+      dizDois('Uau, o shopping é enorme!', 'Vamos escolher uma prenda. Também há gelados e um carrossel!', true);
+    } else if (id === 'piscina') {
+      const g = geoPisc();
+      cid.ix = cid.alvoI = g.px0 + (g.px1 - g.px0) * 0.45; cid.mx = cid.ix + 70 * z.sc; cid.esc = -1; cid.salto = -1; cid.salp = [];
+      banner('🏊 A PISCINA', 2000);
+      sfx('splash');
+      dizDois('Vamos nadar, mãe!', 'Eu nado contigo! Queres ir ao escorrega?', true);
+    }
+    musica();
+    setTimeout(function () { if (modo === 'cidade' && cid.fase === id) pedeFoto(LUGARES.filter(function (l) { return l.id === id; })[0].nome, true); }, 1400);
+  }
+  function irPara(id) {
+    if (cid.vai) return;
+    if (id === cid.onde) { if (id === 'casa') voltaCasa(); else fazFade(function () { abreLugar(id); }); return; }
+    const g = geoMapa(), a = g.lug[cid.onde], b = g.lug[id];
+    const pts = [[a.x, a.cy], [a.x, g.ym], [b.x, g.ym], [b.x, b.cy]];
+    let len = 0; for (let i = 1; i < pts.length; i++) len += dist(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+    cid.vai = { id: id, p: 0, pts: pts, len: len, dur: clamp(len / (260 * g.z.sc), 1.2, 2.6) };
+    sfx('horn');
+    const F = { casa: 'Vamos para casa, mãe!', mercado: 'Vamos ao mercado comprar queijo!', shopping: 'Vamos ao shopping!', piscina: 'Vamos à piscina!' };
+    diz(F[id], 'isaac', true);
+  }
+  function noCaminho(v) {
+    let d = v.p * v.len;
+    for (let i = 1; i < v.pts.length; i++) {
+      const a = v.pts[i - 1], b = v.pts[i], l = dist(a[0], a[1], b[0], b[1]);
+      if (d <= l || i === v.pts.length - 1) { const q = l ? clamp(d / l, 0, 1) : 1; return { x: a[0] + (b[0] - a[0]) * q, y: a[1] + (b[1] - a[1]) * q, dir: b[0] < a[0] ? -1 : b[0] > a[0] ? 1 : 0 }; }
+      d -= l;
+    }
+    return { x: v.pts[v.pts.length - 1][0], y: v.pts[v.pts.length - 1][1], dir: 0 };
+  }
+
+  /* ---------- geometria ---------- */
+  function geoZona() {
+    const W = G.W, H = G.H;
+    const R = clamp(Math.min(W, H) * 0.085, 34, 52), fx = W - sa.r - 18 - R, fy = H - sa.b - 18 - R;
+    const sc = clamp(Math.min(W, H) / 560, 0.6, 1.3), deitado = W > H;
+    return { sc: sc, R: R, deitado: deitado, x0: sa.l + 12, x1: deitado ? fx - R * 3.6 - 6 : W - sa.r - 12, y0: sa.t + 74, y1: deitado ? H - sa.b - 10 : fy - R * 3.5 };
+  }
+  function geoMapa() {
+    const z = geoZona(), w = z.x1 - z.x0, h = z.y1 - z.y0, s = Math.min(w, h) * 0.2;
+    const lug = {};
+    LUGARES.forEach(function (l) { const x = z.x0 + l.fx * w, y = z.y0 + l.fy * h; lug[l.id] = { x: x, y: y, cy: y + s * 0.62, s: s, l: l }; });
+    return { z: z, lug: lug, ym: z.y0 + h * 0.5, s: s };
+  }
+  function geoMercado() {
+    const z = geoZona(), cols = z.deitado ? 5 : 3, rows = Math.ceil(BANCAS.length / cols);
+    const yb = z.y0 + (z.y1 - z.y0) * (z.deitado ? 0.55 : 0.6);
+    const sw = (z.x1 - z.x0) / cols, sh = (yb - z.y0) / rows;
+    const bancas = BANCAS.map(function (b, i) {
+      const col = i % cols, row = Math.floor(i / cols), nRow = Math.min(cols, BANCAS.length - row * cols);
+      const x = z.x0 + (cols - nRow) * sw / 2 + col * sw + 5, y = z.y0 + row * sh + 5, bw = sw - 10, bh = sh - 10;
+      const n = b.itens.length, r = Math.min(bw / (n * 1.1), bh * 0.24);
+      const itens = b.itens.map(function (ic, j) { return { ic: ic, x: x + (j + 0.5) * bw / n, y: y + bh * 0.62 - r * 0.45, r: r }; });
+      return { x: x, y: y, w: bw, h: bh, itens: itens };
+    });
+    const w = z.x1 - z.x0;
+    const ix = z.x0 + w * 0.36, mx = z.x0 + w * 0.62;
+    return { z: z, bancas: bancas, yb: yb, pe: z.y1 - 4, ix: ix, mx: mx, cesto: { x: ix + 52 * z.sc, y: z.y1 - 22 * z.sc } };
+  }
+  function geoShop() {
+    const z = geoZona(), w = z.x1 - z.x0, h = z.y1 - z.y0;
+    const y1f = z.y0 + h * 0.48, pe = z.y1 - 4;
+    return { z: z, w: w, y1f: y1f, pe: pe,
+      lojas: [
+        { nome: 'Brinquedos', cor: '#ff8fab', itens: ['🧸', '🚂', '🪁', '🤖'], andar: 1, x: z.x0, w: w * 0.34, y: z.y0, h: y1f - z.y0 - 6 },
+        { nome: 'Roupa', cor: '#a0c4ff', itens: ['👕', '🧢', '👟', '👗'], andar: 1, x: z.x0 + w * 0.36, w: w * 0.32, y: z.y0, h: y1f - z.y0 - 6 },
+        { nome: 'Gelados', cor: '#fdffb6', itens: ['🍦', '🍨', '🍧'], andar: 0, x: z.x0 + (z.deitado ? z.R * 2.1 : 0), w: w * 0.3 - (z.deitado ? z.R * 1.2 : 0), y: y1f + 16, h: pe - y1f - 16 }
+      ],
+      esc: { xb: z.x0 + w * 0.97, yb: pe, xt: z.x0 + w * 0.78, yt: y1f },
+      carr: { x: z.x0 + w * 0.53, y: pe - 8, r: Math.min(w * 0.17, 110 * z.sc, (pe - y1f) * 0.42) },
+      fica: [[z.x0 + w * 0.78, z.x0 + w * 0.9], [z.x0 + w * 0.73, z.x0 + w * 0.86]]
+    };
+  }
+  function geoPisc() {
+    const z = geoZona(), w = z.x1 - z.x0, h = z.y1 - z.y0, sc = z.sc;
+    const wy = z.y0 + h * 0.42;
+    const px0 = z.x0 + Math.min(w * 0.24, 130 * sc), px1 = z.x1 - Math.min(w * 0.14, 70 * sc);
+    const lx = z.x0 + 24 * sc, top = wy - 150 * sc;
+    const by = wy - 26 * sc, bx1 = z.x1 - 6, bx0 = px1 - 70 * sc;
+    return { z: z, sc: sc, wy: wy, wl: wy + 10 * sc, px0: px0, px1: px1, pb: z.y1,
+      lx: lx, top: top, fimX: px0 + 60 * sc, by: by, bx0: bx0, bx1: bx1, cai: bx0 - 60 * sc };
+  }
+  function bez(a, b, c2, q) { const u = 1 - q; return [u * u * a[0] + 2 * u * q * b[0] + q * q * c2[0], u * u * a[1] + 2 * u * q * b[1] + q * q * c2[1]]; }
+
+  /* ---------- atualizar ---------- */
+  function updCidade(dt, t) {
+    const z = geoZona();
+    if (cid.fase === 'mapa') {
+      if (just.paraCasa) irPara('casa');
+      if (cid.vai) {
+        cid.vai.p += dt / cid.vai.dur; car.roda += dt * 12;
+        if (cid.vai.p >= 1) { const id = cid.vai.id; cid.vai.p = 1; cid.onde = id; cid.vai = null; sfx('ping'); if (id === 'casa') voltaCasa(); else fazFade(function () { abreLugar(id); }); }
+      }
+      return;
+    }
+    if (just.mapa) {
+      if (cid.fase === 'mercado' && (cid.cesto.length || cid.voa.length) && !cid.paga) { diz('Primeiro vamos pagar as compras! Carrega no 💰.', 'mae', true); }
+      else if (!cid.paga) fazFade(function () { cid.fase = 'mapa'; cid.gelado = 0; cid.roda = 0; cid.sobe = null; musica(); diz('Onde vamos agora, mãe?', 'isaac', true); });
+    }
+    if (cid.fase === 'mercado') {
+      const g = geoMercado();
+      cid.voa.forEach(function (v) { v.p += dt * 2.2; if (v.p >= 1) { cid.cesto.push(v.ic); sfx('pop'); } });
+      cid.voa = cid.voa.filter(function (v) { return v.p < 1; });
+      if (just.pagar) {
+        if (!cid.cesto.length) diz('Primeiro escolhe as coisas, Isaac!', 'mae', true);
+        else if (!cid.paga) {
+          const b = g.bancas[cid.banca];
+          cid.paga = { p: 0, n: cid.cesto.length, x1: b.x + b.w / 2, y1: b.y + b.h * 0.45 };
+          sfx('ping'); falaT = 4;
+          fala('São ' + (cid.cesto.length === 1 ? 'uma moeda' : cid.cesto.length + ' moedas') + '. Aqui tem!', 'mae');
+        }
+      }
+      if (cid.paga) {
+        cid.paga.p += dt * 0.9;
+        if (cid.paga.p >= 1) {
+          cid.moedas = Math.max(0, cid.moedas - cid.paga.n);
+          casa.compras = casa.compras.concat(cid.cesto); cid.compradas += cid.cesto.length;
+          cid.cesto = []; cid.paga = null;
+          estrelas(1); festa = 1.2; coracao(g.mx, g.pe - 140 * z.sc, 2); sfx('tada');
+          falaVendedor('Obrigado! Até à próxima!');
+          fala('Obrigado! Já temos comida para casa, mãe!', 'isaac', true);
+          if (cid.moedas < CESTO_MAX) cid.moedas = 30;   // a carteira da mãe nunca fica vazia
+        }
+      }
+    } else if (cid.fase === 'shopping') {
+      cid.carrA += dt * (cid.roda > 0 ? 1.4 : 0.25);
+      if (cid.roda > 0) { cid.roda -= dt; if (cid.roda <= 0) { musica(); dizDois('Outra vez, mãe!', 'Que divertido que foi!', true); } }
+      cid.gelado = Math.max(0, cid.gelado - dt);
+      if (cid.sobe) { cid.sobe.p += dt * 0.45; if (cid.sobe.p >= 1) { cid.andar = cid.sobe.para; const f = cid.sobe.depois; cid.sobe = null; if (f) f(); } }
+      if (just.carrossel) vaiCarrossel();
+    } else if (cid.fase === 'piscina') {
+      const g = geoPisc();
+      if (just.escorrega && cid.esc < 0 && cid.salto < 0) { cid.esc = 0; dizDois('Vou escorregar, mãe!', 'Escorrega, que eu apanho-te!', true); }
+      if (just.saltar && cid.esc < 0 && cid.salto < 0) { cid.salto = 0; dizDois('Olha o meu salto, mãe!', 'Um, dois, três... salta!', true); }
+      if (just.boia) { cid.boia = !cid.boia; sfx('pop'); diz(cid.boia ? 'Quero a boia, mãe!' : 'Já sei nadar sem boia!', 'isaac', true); }
+      if (cid.esc >= 0) {
+        const a = cid.esc; cid.esc += dt * 0.42;
+        if (a < 0.3 && cid.esc >= 0.3) sfx('whee');
+        if (a < 0.75 && cid.esc >= 0.75) { molha(g.fimX, g.wl); cid.ix = cid.alvoI = g.fimX; diz('Boa! Outra vez?', 'mae', true); estrelas(1); }
+        if (cid.esc >= 1) cid.esc = -1;
+      }
+      if (cid.salto >= 0) {
+        const a = cid.salto; cid.salto += dt * 0.55;
+        if (a < 0.3 && cid.salto >= 0.3) sfx('boing');
+        if (cid.salto >= 1) { molha(g.cai, g.wl); cid.ix = cid.alvoI = g.cai; cid.salto = -1; diz('Que salto tão grande!', 'mae', true); estrelas(1); }
+      }
+      const v = 150 * g.sc;
+      if (cid.esc < 0 && cid.salto < 0) { const d = cid.alvoI - cid.ix; cid.ix += clamp(d, -v * dt, v * dt); }
+      const alvoM = cid.esc >= 0 ? g.fimX + 70 * g.sc : cid.salto >= 0 ? g.cai - 70 * g.sc : cid.ix + (cid.ix > (g.px0 + g.px1) / 2 ? -70 : 70) * g.sc;
+      cid.mx += clamp(alvoM - cid.mx, -v * 0.8 * dt, v * 0.8 * dt);
+      cid.salp.forEach(function (s) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 500 * dt; });
+      cid.salp = cid.salp.filter(function (s) { return s.t < 1; });
+    }
+  }
+  function molha(x, y) {
+    sfx('splash');
+    for (let i = 0; i < 16; i++) cid.salp.push({ x: x + rnd(-14, 14), y: y, vx: rnd(-120, 120), vy: rnd(-320, -140), t: 0 });
+  }
+  // andar de escada rolante para o outro piso (e depois fazer alguma coisa)
+  function escada(para, depois) {
+    if (cid.sobe) return;
+    if (cid.andar === para) { if (depois) depois(); return; }
+    cid.sobe = { p: 0, de: cid.andar, para: para, depois: depois };
+    sfx('whoosh');
+    diz(para ? 'Vamos subir a escada rolante!' : 'Vamos descer a escada rolante!', 'isaac', true);
+  }
+  function vaiCarrossel() {
+    if (cid.roda > 0) return;
+    escada(0, function () {
+      cid.roda = 10; sfx('whee'); estrelas(1);
+      if (G.audio) G.audio.tema = 'viagem carrossel';
+      dizDois('Uiii! Vamos no carrossel, mãe!', 'Segura-te bem, Isaac!', true);
+    });
+  }
+  function escolhe(loja, ic) {
+    if (loja.andar === 0) {
+      escada(0, function () { cid.gelado = 7; sfx('nham'); estrelas(1); dizDois('Um gelado para mim e outro para ti, mãe!', 'Hum, que gelado tão bom!', true); });
+      return;
+    }
+    escada(1, function () {
+      const g = geoShop();
+      sfx('ping'); estrelas(1); coracao(g.fica[1][0], g.y1f - 120 * g.z.sc, 2);
+      if (!cid.prendaI) { cid.prendaI = ic; dizDois('Quero este, mãe!', 'É a tua prenda, meu querido. Agora escolhe uma para mim!', true); }
+      else if (!cid.prendaM) { cid.prendaM = ic; dizDois('E esta é para ti, mãe!', 'Obrigada, Isaac! Gosto muito!', true); }
+      else { cid.prendaI = ic; diz('Afinal quero este!', 'isaac', true); }
+    });
+  }
+
+  /* ---------- tocar ---------- */
+  function toqueCidade(p) {
+    if (cid.fase === 'mapa') {
+      const g = geoMapa();
+      for (const id in g.lug) { const l = g.lug[id]; if (Math.abs(p.x - l.x) < l.s * 0.8 && p.y > l.y - l.s * 0.8 && p.y < l.y + l.s * 0.9) { irPara(id); return; } }
+      return;
+    }
+    if (cid.fase === 'mercado') {
+      const g = geoMercado();
+      for (let i = 0; i < g.bancas.length; i++) for (let j = 0; j < g.bancas[i].itens.length; j++) {
+        const it = g.bancas[i].itens[j];
+        if (dist(p.x, p.y, it.x, it.y) < it.r * 0.75 + 8) {
+          if (cid.paga) return;
+          if (cid.cesto.length + cid.voa.length >= CESTO_MAX) { diz('O cesto está cheio! Vamos pagar 💰.', 'mae', true); return; }
+          cid.voa.push({ ic: it.ic, x0: it.x, y0: it.y, p: 0 }); cid.banca = i; sfx('whoosh');
+          if (!cid.disse[i]) { cid.disse[i] = true; diz(BANCAS[i].diz, 'isaac', true); }
+          else if (Math.random() < 0.25) falaVendedor(['Muito bem!', 'É fresquinho!', 'Boa escolha!'][Math.floor(Math.random() * 3)]);
+          return;
+        }
+      }
+      toqueNasPessoas(p);
+      return;
+    }
+    if (cid.fase === 'shopping') {
+      if (cid.sobe || cid.roda > 0) return;
+      const g = geoShop();
+      for (let i = 0; i < g.lojas.length; i++) {
+        const L = g.lojas[i];
+        if (p.x > L.x && p.x < L.x + L.w && p.y > L.y && p.y < L.y + L.h) {
+          const n = L.itens.length;
+          const j = clamp(Math.floor((p.x - L.x) / (L.w / n)), 0, n - 1);
+          escolhe(L, L.itens[j]);
+          return;
+        }
+      }
+      if (dist(p.x, p.y, g.carr.x, g.carr.y - g.carr.r * 0.8) < g.carr.r * 1.1) { vaiCarrossel(); return; }
+      if (toqueNasPessoas(p)) return;
+      const e = g.esc;
+      if (p.x > Math.min(e.xb, e.xt) - 30 && p.x < Math.max(e.xb, e.xt) + 30 && p.y > e.yt - 20 && p.y < e.yb) escada(cid.andar ? 0 : 1);
+      return;
+    }
+    if (cid.fase === 'piscina') {
+      const g = geoPisc();
+      if (toqueNasPessoas(p)) return;
+      if (cid.esc >= 0 || cid.salto >= 0) return;
+      if (p.x < g.px0 + 30 && p.y < g.wy + 20 && p.y > g.top - 30) { just.escorrega = true; return; }
+      if (p.x > g.bx0 - 10 && p.y < g.wy && p.y > g.by - 60) { just.saltar = true; return; }
+      if (p.y > g.wy && p.x > g.px0 && p.x < g.px1) { cid.alvoI = clamp(p.x, g.px0 + 30 * g.sc, g.px1 - 30 * g.sc); if (Math.random() < 0.3) diz(['Vem, mãe!', 'Estou a nadar!', 'Splash!'][Math.floor(Math.random() * 3)], 'isaac'); }
+    }
+  }
+
+  /* ---------- desenhar ---------- */
+  function desenhaCidade(c, t) {
+    if (cid.fase === 'mapa') desenhaMapa(c, t);
+    else if (cid.fase === 'mercado') desenhaMercado(c, t);
+    else if (cid.fase === 'shopping') desenhaShopping(c, t);
+    else desenhaPiscina(c, t);
+  }
+  function desenhaMapa(c, t) {
+    const W = G.W, H = G.H, g = geoMapa(), z = g.z, s = g.s;
+    c.fillStyle = '#a7d98a'; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 40; i++) circ(c, semente(i, 41) * W, semente(i, 42) * H, 10 + semente(i, 43) * 20, 'rgba(255,255,255,0.12)');
+    // as estradas
+    const rua = Math.max(18, s * 0.22);
+    const L = g.lug;
+    c.strokeStyle = '#8d99ae'; c.lineWidth = rua; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(L.casa.x, g.ym); c.lineTo(L.piscina.x, g.ym);
+    ['casa', 'mercado', 'shopping', 'piscina'].forEach(function (id) { c.moveTo(L[id].x, L[id].cy); c.lineTo(L[id].x, g.ym); });
+    c.stroke();
+    c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.setLineDash([10, 10]);
+    c.beginPath(); c.moveTo(L.casa.x, g.ym); c.lineTo(L.piscina.x, g.ym); c.stroke(); c.setLineDash([]); c.lineCap = 'butt';
+    // árvores
+    for (let i = 0; i < 12; i++) {
+      const x = z.x0 + (0.04 + 0.92 * semente(i, 51)) * (z.x1 - z.x0), y = z.y0 + (0.04 + 0.92 * semente(i, 52)) * (z.y1 - z.y0);
+      let longe = true; for (const id in L) if (dist(x, y, L[id].x, L[id].y) < s * 1.2) longe = false;
+      if (longe && Math.abs(y - g.ym) > rua * 1.5) emo(c, '🌳', x, y, s * 0.4);
+    }
+    // os sítios
+    for (const id in L) {
+      const l = L[id], x = l.x, y = l.y;
+      if (id !== cid.onde && !cid.vai) { c.globalAlpha = 0.25 + 0.2 * Math.sin(t * 4); circ(c, x, y, s * 0.85, '#ffffff'); c.globalAlpha = 1; }
+      if (id === 'casa') {
+        c.fillStyle = '#fde2c8'; c.fillRect(x - s * 0.45, y - s * 0.2, s * 0.9, s * 0.6);
+        c.fillStyle = '#e76f51'; c.beginPath(); c.moveTo(x - s * 0.58, y - s * 0.18); c.lineTo(x, y - s * 0.62); c.lineTo(x + s * 0.58, y - s * 0.18); c.closePath(); c.fill();
+        c.fillStyle = '#8d5524'; c.fillRect(x - s * 0.1, y + s * 0.1, s * 0.2, s * 0.3);
+        emo(c, '💕', x + s * 0.25, y, s * 0.22);
+      } else if (id === 'mercado') {
+        c.fillStyle = '#f4a261'; c.fillRect(x - s * 0.5, y - s * 0.05, s, s * 0.45);
+        for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#e63946'; c.fillRect(x - s * 0.55 + i * s * 0.1833, y - s * 0.4, s * 0.1833, s * 0.32); }
+        emo(c, '🧀', x - s * 0.22, y + s * 0.12, s * 0.26); emo(c, '🍎', x + s * 0.2, y + s * 0.12, s * 0.26);
+      } else if (id === 'shopping') {
+        c.fillStyle = '#4361ee'; rr(c, x - s * 0.55, y - s * 0.6, s * 1.1, s, 8); c.fill();
+        c.fillStyle = '#cdeffd'; for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) c.fillRect(x - s * 0.47 + k * s * 0.25, y - s * 0.5 + r * s * 0.22, s * 0.17, s * 0.14);
+        c.fillStyle = '#ffd60a'; c.fillRect(x - s * 0.15, y + s * 0.15, s * 0.3, s * 0.25);
+        emo(c, '🛍️', x + s * 0.45, y - s * 0.6, s * 0.3);
+      } else {
+        c.fillStyle = '#ffffff'; rr(c, x - s * 0.6, y - s * 0.35, s * 1.2, s * 0.75, 10); c.fill();
+        c.fillStyle = '#48cae4'; rr(c, x - s * 0.5, y - s * 0.27, s, s * 0.58, 8); c.fill();
+        c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+        for (let k = 0; k < 3; k++) { c.beginPath(); for (let i = 0; i <= 10; i++) c.lineTo(x - s * 0.4 + i * s * 0.08, y - s * 0.12 + k * s * 0.15 + Math.sin(t * 3 + i + k) * 3); c.stroke(); }
+        emo(c, '🛟', x + s * 0.4, y - s * 0.32, s * 0.26);
+      }
+      c.font = 'bold ' + Math.round(Math.max(13, s * 0.17)) + 'px sans-serif';
+      const tw = c.measureText(l.l.nome).width + 16;
+      c.fillStyle = 'rgba(255,255,255,0.9)'; rr(c, x - tw / 2, y + s * 0.45, tw, s * 0.24, 10); c.fill();
+      c.fillStyle = '#2b2d42'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(l.l.nome, x, y + s * 0.57);
+    }
+    // o carro com os dois
+    let cx = L[cid.onde].x + s * 0.8, cy = L[cid.onde].cy, dir = 1;
+    if (cid.onde === 'shopping' || cid.onde === 'piscina') { cx = L[cid.onde].x - s * 0.8; dir = -1; }
+    if (cid.vai) { const q = noCaminho(cid.vai); cx = q.x; cy = q.y; dir = q.dir || 1; }
+    c.save(); c.translate(cx, cy + 10); c.scale(dir, 1); carro(c, 0, 0, clamp(s / 300, 0.22, 0.45), t, cid.vai ? 200 : 0); c.restore();
+    if (!cid.vai) {
+      c.font = 'bold ' + Math.round(17 * z.sc) + 'px sans-serif';
+      const txt = 'Onde vamos? 👆', tw = c.measureText(txt).width + 24;
+      c.fillStyle = 'rgba(255,255,255,0.85)'; rr(c, (z.x0 + z.x1) / 2 - tw / 2, g.ym - 20 * z.sc, tw, 40 * z.sc, 20); c.fill();
+      c.fillStyle = '#2b2d42'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, (z.x0 + z.x1) / 2, g.ym);
+    }
+  }
+  function desenhaMercado(c, t) {
+    const W = G.W, H = G.H, g = geoMercado(), z = g.z, sc = z.sc;
+    const ceu = c.createLinearGradient(0, 0, 0, H); ceu.addColorStop(0, '#bde0fe'); ceu.addColorStop(1, '#fefae0');
+    c.fillStyle = ceu; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#e9d8a6'; c.fillRect(0, g.yb, W, H - g.yb);
+    for (let i = 0; i < 60; i++) circ(c, semente(i, 61) * W, g.yb + semente(i, 62) * (H - g.yb), 5, 'rgba(0,0,0,0.05)');
+    g.bancas.forEach(function (b, i) {
+      const B = BANCAS[i];
+      // o vendedor atrás do balcão
+      const vr = Math.min(b.h * 0.12, b.w * 0.13);
+      c.fillStyle = '#ffffff'; c.fillRect(b.x + b.w / 2 - vr * 1.2, b.y + b.h * 0.45, vr * 2.4, b.h * 0.2);
+      cabeca(c, b.x + b.w / 2, b.y + b.h * 0.42, vr, 'amigo', { v: i + 1 });
+      // os postes e o toldo às riscas
+      c.fillStyle = '#8d5524'; c.fillRect(b.x + 3, b.y + b.h * 0.2, 6, b.h * 0.6); c.fillRect(b.x + b.w - 9, b.y + b.h * 0.2, 6, b.h * 0.6);
+      const nr = 6, rw = b.w / nr;
+      for (let k = 0; k < nr; k++) {
+        c.fillStyle = k % 2 ? '#ffffff' : B.cor;
+        c.beginPath(); c.moveTo(b.x + k * rw, b.y); c.lineTo(b.x + (k + 1) * rw, b.y); c.lineTo(b.x + (k + 1) * rw, b.y + b.h * 0.24); c.arc(b.x + (k + 0.5) * rw, b.y + b.h * 0.24, rw / 2, 0, Math.PI); c.closePath(); c.fill();
+      }
+      c.font = 'bold ' + Math.round(clamp(b.h * 0.11, 11, 20)) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineWidth = 4; c.strokeStyle = '#ffffff'; c.strokeText(B.nome, b.x + b.w / 2, b.y + b.h * 0.12); c.fillStyle = '#2b2d42'; c.fillText(B.nome, b.x + b.w / 2, b.y + b.h * 0.12);
+      // o balcão
+      c.fillStyle = mix(B.cor, '#6d4c41', 0.45); rr(c, b.x, b.y + b.h * 0.62, b.w, b.h * 0.38, 6); c.fill();
+      c.fillStyle = mix(B.cor, '#ffffff', 0.3); c.fillRect(b.x, b.y + b.h * 0.6, b.w, 6);
+      b.itens.forEach(function (it) { emo(c, it.ic, it.x, it.y + Math.sin(t * 2 + it.x) * 1.5, it.r * 1.25); });
+    });
+    // a mãe com a carteira e o Isaac com o cesto
+    const pago = cid.paga;
+    pessoa(c, g.ix, g.pe, sc * 1.05, 'isaac', { cor: '#f77f00', acena: festa > 0 || cid.voa.length > 0 });
+    pessoa(c, g.mx, g.pe, sc * 0.98, 'mae', { cor: '#2a9d8f', dir: -1, segura: '👛', acena: !!pago });
+    const k = g.cesto;
+    cid.cesto.forEach(function (ic, i) { emo(c, ic, k.x - 24 * sc + (i % 4) * 16 * sc, k.y - 14 * sc - Math.floor(i / 4) * 12 * sc, 22 * sc); });
+    c.strokeStyle = '#8d5524'; c.lineWidth = 4 * sc; c.beginPath(); c.arc(k.x, k.y - 8 * sc, 30 * sc, Math.PI, 0); c.stroke();
+    c.fillStyle = '#c68b59'; c.beginPath(); c.moveTo(k.x - 36 * sc, k.y - 10 * sc); c.lineTo(k.x + 36 * sc, k.y - 10 * sc); c.lineTo(k.x + 28 * sc, k.y + 18 * sc); c.lineTo(k.x - 28 * sc, k.y + 18 * sc); c.closePath(); c.fill();
+    c.strokeStyle = '#a0522d'; c.lineWidth = 2;
+    for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(k.x - 34 * sc + i, k.y - 2 * sc + i * 7 * sc); c.lineTo(k.x + 34 * sc - i, k.y - 2 * sc + i * 7 * sc); c.stroke(); }
+    // a voar para o cesto
+    cid.voa.forEach(function (v) { const x = v.x0 + (k.x - v.x0) * v.p, y = v.y0 + (k.y - 20 * sc - v.y0) * v.p - Math.sin(v.p * Math.PI) * 60 * sc; emo(c, v.ic, x, y, 30 * sc); });
+    // as moedas da mãe
+    const my = g.pe - 168 * sc;
+    c.fillStyle = 'rgba(255,255,255,0.9)'; rr(c, g.mx - 38 * sc, my - 15 * sc, 76 * sc, 30 * sc, 15); c.fill();
+    emo(c, '🪙', g.mx - 16 * sc, my, 20 * sc);
+    c.fillStyle = '#2b2d42'; c.font = 'bold ' + Math.round(17 * sc) + 'px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('' + cid.moedas, g.mx, my + 1);
+    if (pago) for (let i = 0; i < Math.min(pago.n, 5); i++) {
+      const q = clamp(pago.p * 1.4 - i * 0.1, 0, 1); if (q <= 0 || q >= 1) continue;
+      emo(c, '🪙', g.mx + (pago.x1 - g.mx) * q, g.pe - 100 * sc + (pago.y1 - g.pe + 100 * sc) * q - Math.sin(q * Math.PI) * 70 * sc, 24 * sc);
+    }
+    if (!cid.cesto.length && !cid.voa.length) { c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); const it = g.bancas[0].itens[0]; emo(c, '👆', it.x + it.r * 0.6, it.y + it.r, 30 * sc); c.globalAlpha = 1; }
+  }
+  function desenhaShopping(c, t) {
+    const W = G.W, H = G.H, g = geoShop(), sc = g.z.sc;
+    c.fillStyle = '#f1faee'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#e0e7ff'; c.fillRect(0, 0, W, g.y1f);
+    c.fillStyle = 'rgba(189,224,254,0.7)'; c.fillRect(0, 0, W, sa.t + 60);
+    c.fillStyle = '#ced4da'; c.fillRect(0, g.y1f, W, 14);
+    c.fillStyle = '#e9ecef'; c.fillRect(0, g.pe, W, H - g.pe);
+    c.strokeStyle = 'rgba(0,0,0,0.06)'; c.lineWidth = 1; for (let x = 0; x < W; x += 50) { c.beginPath(); c.moveTo(x, g.pe); c.lineTo(x - 30, H); c.stroke(); }
+    // as lojas
+    g.lojas.forEach(function (L) {
+      c.fillStyle = mix(L.cor, '#ffffff', 0.55); c.fillRect(L.x, L.y, L.w, L.h);
+      c.fillStyle = L.cor; c.fillRect(L.x, L.y, L.w, L.h * 0.24);
+      c.font = 'bold ' + Math.round(clamp(L.h * 0.1, 12, 22)) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = '#2b2d42'; c.fillText(L.nome, L.x + L.w / 2, L.y + L.h * 0.12);
+      c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(L.x + 6, L.y + L.h * 0.3, L.w - 12, L.h * 0.62);
+      c.fillStyle = '#adb5bd'; c.fillRect(L.x + 6, L.y + L.h * 0.86, L.w - 12, 4);
+      const n = L.itens.length, r = Math.min(L.w / (n * 1.15), L.h * 0.3);
+      L.itens.forEach(function (ic, j) {
+        const x = L.x + (j + 0.5) * L.w / n, y = L.y + L.h * 0.86 - r * 0.6;
+        if (ic === cid.prendaI || ic === cid.prendaM) { c.globalAlpha = 0.35; circ(c, x, y, r * 0.75, '#ffd60a'); c.globalAlpha = 1; }
+        emo(c, ic, x, y + Math.sin(t * 2 + j) * 1.5, r * 1.1);
+      });
+    });
+    // a escada rolante
+    const e = g.esc, ew = 46 * sc;
+    c.fillStyle = '#495057'; c.beginPath(); c.moveTo(e.xb + ew / 2, e.yb); c.lineTo(e.xt + ew / 2, e.yt); c.lineTo(e.xt - ew / 2, e.yt); c.lineTo(e.xb - ew / 2, e.yb); c.closePath(); c.fill();
+    c.strokeStyle = '#adb5bd'; c.lineWidth = 3;
+    for (let i = 0; i < 10; i++) { const q = ((i / 10) + t * 0.25) % 1; const x = e.xb + (e.xt - e.xb) * q, y = e.yb + (e.yt - e.yb) * q; c.beginPath(); c.moveTo(x - ew / 2 + 4, y); c.lineTo(x + ew / 2 - 4, y); c.stroke(); }
+    c.strokeStyle = '#212529'; c.lineWidth = 6; c.beginPath(); c.moveTo(e.xb + ew / 2 + 3, e.yb - 30 * sc); c.lineTo(e.xt + ew / 2 + 3, e.yt - 30 * sc); c.stroke();
+    // o carrossel
+    const k = g.carr, rodar = cid.roda > 0;
+    const topo = k.y - k.r * 1.75;
+    const cavalos = [0, 1, 2, 3].map(function (i) { const a = cid.carrA + i * TAU / 4; return { i: i, a: a, x: k.x + Math.cos(a) * k.r * 0.78, fundo: Math.sin(a), y: k.y - k.r * 0.5 + Math.sin(a) * k.r * 0.1 + Math.sin(t * 3 + i) * (rodar ? 6 : 2) }; });
+    function cavalo(h) {
+      c.strokeStyle = '#ffd166'; c.lineWidth = 3; c.beginPath(); c.moveTo(h.x, topo + k.r * 0.4); c.lineTo(h.x, k.y - 8); c.stroke();
+      const sz = k.r * (0.5 + h.fundo * 0.06);
+      c.save(); c.translate(h.x, h.y); if (Math.sin(h.a) < 0) c.scale(-1, 1); emo(c, '🐎', 0, 0, sz); c.restore();
+      if (rodar && (h.i === 0 || h.i === 2)) cabeca(c, h.x, h.y - sz * 0.62, sz * 0.24, h.i === 0 ? 'isaac' : 'mae', {});
+    }
+    c.fillStyle = '#e63946'; c.beginPath(); c.ellipse(k.x, k.y - 6, k.r * 1.02, k.r * 0.2, 0, 0, TAU); c.fill();
+    cavalos.filter(function (h) { return h.fundo < 0; }).forEach(cavalo);
+    c.fillStyle = '#ffd166'; c.fillRect(k.x - 5, topo + k.r * 0.3, 10, k.y - topo - k.r * 0.3);
+    cavalos.filter(function (h) { return h.fundo >= 0; }).forEach(cavalo);
+    for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#ff8fab'; c.beginPath(); c.moveTo(k.x, topo); c.lineTo(k.x - k.r * 1.1 + i * k.r * 0.275, topo + k.r * 0.42); c.lineTo(k.x - k.r * 1.1 + (i + 1) * k.r * 0.275, topo + k.r * 0.42); c.closePath(); c.fill(); }
+    emo(c, '⭐', k.x, topo - 6, k.r * 0.2);
+    // o Isaac e a mãe
+    if (!rodar) {
+      let pI, pM, yI, yM;
+      if (cid.sobe) {
+        const qI = cid.sobe.de === 0 ? cid.sobe.p : 1 - cid.sobe.p, qM = clamp(cid.sobe.de === 0 ? qI - 0.15 : qI + 0.15, 0, 1);
+        pI = e.xb + (e.xt - e.xb) * qI; yI = e.yb + (e.yt - e.yb) * qI;
+        pM = e.xb + (e.xt - e.xb) * qM; yM = e.yb + (e.yt - e.yb) * qM;
+      } else {
+        const f = g.fica[cid.andar], y = cid.andar ? g.y1f : g.pe;
+        pI = f[0]; pM = f[1]; yI = yM = y;
+      }
+      const gel = cid.gelado > 0;
+      pessoa(c, pM, yM, sc * 0.9, 'mae', { cor: '#2a9d8f', dir: -1, segura: gel ? '🍨' : (cid.prendaM || '👛'), come: gel && Math.sin(t * 3) > 0.6 });
+      pessoa(c, pI, yI, sc * 0.95, 'isaac', { cor: '#f77f00', segura: gel ? '🍦' : cid.prendaI, come: gel && Math.sin(t * 3 + 1) > 0.6, acena: festa > 0 });
+    }
+    if (!cid.prendaI && !cid.sobe) { c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); const L = g.lojas[0]; emo(c, '👆', L.x + L.w * 0.2, L.y + L.h * 0.9, 30 * sc); c.globalAlpha = 1; }
+  }
+  function desenhaPiscina(c, t) {
+    const W = G.W, H = G.H, g = geoPisc(), sc = g.sc;
+    const ceu = c.createLinearGradient(0, 0, 0, g.wy); ceu.addColorStop(0, '#8ecae6'); ceu.addColorStop(1, '#e0fbfc');
+    c.fillStyle = ceu; c.fillRect(0, 0, W, g.wy);
+    emo(c, '☀️', W * 0.82, sa.t + 110, 50 * sc);
+    emo(c, '🌴', g.z.x0 + (g.z.x1 - g.z.x0) * 0.55, g.wy - 50 * sc, 90 * sc);
+    emo(c, '⛱️', g.z.x0 + (g.z.x1 - g.z.x0) * 0.35, g.wy - 30 * sc, 60 * sc);
+    // o chão de azulejos à volta
+    c.fillStyle = '#f8f9fa'; c.fillRect(0, g.wy, W, H - g.wy);
+    c.strokeStyle = '#dee2e6'; c.lineWidth = 1;
+    for (let x = 0; x < W; x += 30) { c.beginPath(); c.moveTo(x, g.wy); c.lineTo(x, H); c.stroke(); }
+    for (let y = g.wy; y < H; y += 30) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+    // a água (fundo)
+    c.fillStyle = '#0096c7'; c.fillRect(g.px0, g.wl, g.px1 - g.px0, g.pb - g.wl);
+    c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 1;
+    for (let x = g.px0; x < g.px1; x += 26) { c.beginPath(); c.moveTo(x, g.wl); c.lineTo(x, g.pb); c.stroke(); }
+    // o escorrega
+    c.strokeStyle = '#adb5bd'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(g.lx - 10 * sc, g.wy); c.lineTo(g.lx - 10 * sc, g.top); c.moveTo(g.lx + 10 * sc, g.wy); c.lineTo(g.lx + 10 * sc, g.top); c.stroke();
+    for (let y = g.wy - 16 * sc; y > g.top; y -= 18 * sc) { c.beginPath(); c.moveTo(g.lx - 10 * sc, y); c.lineTo(g.lx + 10 * sc, y); c.stroke(); }
+    c.strokeStyle = '#ffb703'; c.lineWidth = 14 * sc; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(g.lx + 10 * sc, g.top); c.quadraticCurveTo(g.lx + 40 * sc, g.wy - 10 * sc, g.fimX, g.wl - 2); c.stroke(); c.lineCap = 'butt';
+    c.fillStyle = '#ffb703'; c.fillRect(g.lx - 14 * sc, g.top - 6 * sc, 30 * sc, 8 * sc);
+    // a prancha dos saltos
+    c.fillStyle = '#6c757d'; c.fillRect(g.bx1 - 24 * sc, g.by, 14 * sc, g.wy - g.by);
+    c.fillStyle = '#2a9d8f'; rr(c, g.bx0, g.by - 7 * sc, g.bx1 - g.bx0, 9 * sc, 4); c.fill();
+    // as pessoas
+    const sI = sc * 1.0, sM = sc * 0.95, hI = 88 * sI, hM = 128 * sM;
+    pessoa(c, cid.mx, g.wl + hM * 0.68 + Math.sin(t * 2) * 3, sM, 'mae', { cor: '#ff6b6b', dir: cid.mx > cid.ix ? -1 : 1, acena: Math.sin(t * 1.5) > 0.4 || festa > 0 });
+    let iX = cid.ix, iY = g.wl + hI * (cid.boia ? 0.5 : 0.6) + Math.sin(t * 2.4) * 3, fora = false;
+    if (cid.esc >= 0 && cid.esc < 0.75) {
+      fora = true;
+      if (cid.esc < 0.3) { iX = g.lx; iY = g.wy - (g.wy - g.top) * (cid.esc / 0.3); }
+      else { const q = bez([g.lx + 10 * sc, g.top], [g.lx + 40 * sc, g.wy - 10 * sc], [g.fimX, g.wl], (cid.esc - 0.3) / 0.45); iX = q[0]; iY = q[1]; }
+    } else if (cid.salto >= 0) {
+      fora = true;
+      if (cid.salto < 0.3) { iX = g.bx1 - 20 * sc + (g.bx0 - g.bx1 + 20 * sc) * (cid.salto / 0.3); iY = g.by - 7 * sc; }
+      else { const q = (cid.salto - 0.3) / 0.7; iX = g.bx0 + (g.cai - g.bx0) * q; iY = g.by - 7 * sc + (g.wl + hI * 0.6 - g.by) * q * q - Math.sin(q * Math.PI) * 90 * sc; }
+    }
+    pessoa(c, iX, iY, sI, 'isaac', { cor: '#3a86ff', acena: fora || festa > 0, anda: cid.esc >= 0 && cid.esc < 0.3 ? t * 10 : 0, dir: cid.salto >= 0 ? -1 : 1 });
+    // a água por cima (os dois estão dentro de água)
+    c.fillStyle = 'rgba(72,202,228,0.72)'; c.fillRect(g.px0, g.wl, g.px1 - g.px0, g.pb - g.wl);
+    c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 2;
+    c.beginPath(); for (let x = g.px0; x <= g.px1; x += 8) c.lineTo(x, g.wl + Math.sin(t * 3 + x * 0.05) * 2); c.stroke();
+    if (cid.boia && !fora) {
+      c.lineWidth = 9 * sc; c.strokeStyle = '#e63946'; c.beginPath(); c.ellipse(iX, g.wl + 2, 26 * sc, 8 * sc, 0, 0, TAU); c.stroke();
+      c.strokeStyle = '#ffffff'; c.setLineDash([10 * sc, 10 * sc]); c.beginPath(); c.ellipse(iX, g.wl + 2, 26 * sc, 8 * sc, 0, 0, TAU); c.stroke(); c.setLineDash([]);
+    }
+    c.fillStyle = '#ffffff'; c.fillRect(g.px0 - 6, g.wy, 6, g.pb - g.wy); c.fillRect(g.px1, g.wy, 6, g.pb - g.wy);
+    cid.salp.forEach(function (s) { c.globalAlpha = 1 - s.t; circ(c, s.x, s.y, 4 * sc, '#caf0f8'); }); c.globalAlpha = 1;
+  }
+
   /* ---------- HUD: barra da viagem, botões, álbum ---------- */
   function desenhaBarra(c) {
     if (!barra) return;
@@ -2035,7 +2588,7 @@
       else emo(c, m.ic, m.sx, b.y, 18);
     });
     // o carrinho (onde estamos)
-    const x = modo === 'casa' ? b.x1 : b.x0 + clamp(car.x / FIM, 0, 1) * (b.x1 - b.x0);
+    const x = modo === 'casa' || modo === 'cidade' ? b.x1 : b.x0 + clamp(car.x / FIM, 0, 1) * (b.x1 - b.x0);
     c.save(); c.translate(x, b.y - 12); emo(c, '🚗', 0, 0, 20); c.restore();
   }
   function desenhaBotoes(c, t) {
@@ -2105,6 +2658,7 @@
     else if (modo === 'ilha') desenhaIlha(c, t);
     else if (modo === 'hotel') desenhaHotel(c, t);
     else if (modo === 'casa') desenhaCasa(c, t);
+    else if (modo === 'cidade') desenhaCidade(c, t);
     // a foto é tirada antes dos botões (só a paisagem e os dois)
     if (fotoPedida && !fade) {
       fotoPedida = false;
@@ -2142,7 +2696,8 @@
       praia: praia && modo === 'praia' ? { castelo: praia.castelo, conchas: praia.apanhadas, nadar: praia.nadar } : null,
       ilha: ilha && modo === 'ilha' ? { fase: ilha.fase, d: Math.round(ilha.d), golfinhos: ilha.golfinhos.length } : null,
       hotel: hotel && modo === 'hotel' ? hotel.fase + ':' + hotel.ov.n + ':' + hotel.sono.toFixed(1) + (hotel.cantaT > 0 ? ':canta' : '') : null,
-      casa: casa && modo === 'casa' ? { amigos: casa.amigos, bolaDe: casa.bola.de, ativ: casa.ativ, ref: casa.ref, fim: casa.fim, torre: casa.torres.map(function (x) { return x.length; }).join(','), passes: casa.bola.passes, tracos: casa.tracos.length } : null,
+      cidade: modo === 'cidade' ? { fase: cid.fase, onde: cid.onde, vai: !!cid.vai, cesto: cid.cesto.join(''), compras: casa.compras.join(''), moedas: cid.moedas, prendaI: cid.prendaI, prendaM: cid.prendaM, andar: cid.andar, roda: +cid.roda.toFixed(1), boia: cid.boia, esc: +cid.esc.toFixed(2), salto: +cid.salto.toFixed(2), ix: Math.round(cid.ix) } : null,
+      casa: casa && modo === 'casa' ? { compras: casa.compras.join(''), comidas: casa.comidas.map(function (f) { return f.ic; }).join(''), amigos: casa.amigos, bolaDe: casa.bola.de, ativ: casa.ativ, ref: casa.ref, fim: casa.fim, torre: casa.torres.map(function (x) { return x.length; }).join(','), passes: casa.bola.passes, tracos: casa.tracos.length } : null,
       botoes: botoes.map(function (b) { return b.nome + '@' + Math.round(b.x) + ',' + Math.round(b.y) + 'r' + Math.round(b.r); }),
       fade: !!fade, stats: stats
     };
@@ -2152,6 +2707,9 @@
     botao: function (nome) { held[nome] = true; just[nome] = true; },
     larga: function (nome) { held[nome] = false; },
     amigos: function () { just.campainha = true; },
+    irPara: function (id) { irPara(id); },
+    bancas: function () { return geoMercado().bancas.map(function (b) { return b.itens.map(function (i) { return [Math.round(i.x), Math.round(i.y), i.ic]; }); }); },
+    lojas: function () { return geoShop().lojas.map(function (L) { return [Math.round(L.x + L.w * 0.2), Math.round(L.y + L.h * 0.7), L.nome]; }); },
     toque: function (x, y, id) { toqueDown(id || 99, { x: x, y: y }); toqueUp(id || 99); },
     arrasta: function (pts) { toqueDown(97, { x: pts[0][0], y: pts[0][1] }); for (let i = 1; i < pts.length; i++) toqueMove(97, { x: pts[i][0], y: pts[i][1] }); toqueUp(97); },
     vai: function (alvo) { vaiPara(alvo); if (fade) { fade.fn(); fade.feito = true; fade = null; } return modo; },

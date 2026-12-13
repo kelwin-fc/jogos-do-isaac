@@ -51,8 +51,10 @@
     GIG_FORCA: 20, GIG_CAIDO: 9, GIG_EMBRULHOS: 5
   };
   const MW = 12600;                        // a largura da cidade (com o mar no fim)
+  const XMIN = -4300;                      // à esquerda da casa fica o PARQUE DE DIVERSÕES (x negativo)
   const MAR_X0 = 9500, SUP = 70, FUNDO = 950;   // o cais, a superfície da água e o fundo do mar
   const ZONAS = [
+    { id: 'parque', nome: 'O PARQUE DE DIVERSÕES', x0: XMIN, x1: 0, cor: '#ff70a6' },
     { id: 'casa', nome: 'A PRISÃO SIMPÁTICA', x0: 0, x1: 1250, cor: '#8ecae6' },
     { id: 'mercado', nome: 'O MERCADO', x0: 1250, x1: 2950, cor: '#f4a261' },
     { id: 'ceus', nome: 'OS ARRANHA-CÉUS', x0: 2950, x1: 4150, cor: '#9fb4c7' },
@@ -68,7 +70,7 @@
   let heroi, predios, ancoras, viloes, bolas, tiros, carros, policias, parts, textos, skyline, nuvens;
   let gato, menina, ambul, missoes, prisioneiros, mural, parque;
   let camx, camy, camk, botoes, held, just, toques, prevSalto, avisoTrepa, mar;
-  let luta, avisoLuta, avisoDorme;   // a luta (pedido do Isaac: "andamos à vontade e depois lutamos")
+  let luta, avisoLuta, avisoDorme, dv;   // dv = as diversões do parque   // a luta (pedido do Isaac: "andamos à vontade e depois lutamos")
   const SETAS = ['cima', 'baixo', 'esq', 'dir'];
 
   /* ---------- pequenas ajudas ---------- */
@@ -124,7 +126,8 @@
     stats = { tempo: 0, defesas: 0, pontapes: 0, lutas: 0, socos: 0, teias: 0, bolas: 0, saltosGig: 0, tremores: 0, carros: 0, atirados: 0, embrulhados: 0, presos: 0, amigos: 0, tontoHeroi: 0, estrelas: 0, missoes: 0 };
     sa = seguro();
     heroi = { x: 900, y: 0, vx: 0, vy: 0, dir: 1, st: 'chao', roof: null, b: null, corda: null, carga: 0, gig: false, tonto: 0, inv: 0,
-      lama: 0, pintado: 0, socoT: 0, socoCd: 0, bolaCd: 0, carro: null, gato: false, passo: 0, dropT: 0, chuteT: 0, defende: false };
+      lama: 0, pintado: 0, socoT: 0, socoCd: 0, bolaCd: 0, carro: null, gato: false, passo: 0, dropT: 0, chuteT: 0, defende: false,
+      passeio: null, rot: 0, doce: 0, peluches: 0, rl: null };
     criaCidade();
     bolas = []; tiros = []; policias = []; parts = []; textos = [];
     camx = heroi.x; camy = -300; camk = 1;
@@ -134,7 +137,7 @@
     layout();
     ligaToques();
     banner('🕷️💚 O ARANHÃO VERDE 💚🕷️', 2600);
-    diz('Eu sou o Aranhão Verde! Anda à vontade pela cidade. Quando quiseres, luta com os vilões!', true);
+    diz('Eu sou o Aranhão Verde! Anda à vontade pela cidade. Lá atrás, à esquerda, há um parque de diversões!', true);
   };
   S.exit = function () { desligaToques(); };
 
@@ -176,9 +179,9 @@
 
     // a cidade lá ao fundo e as nuvens
     skyline = [];
-    for (let k = 0; k < 120; k++) skyline.push({ x: k * 110 + semente(k, 20) * 40, w: 70 + semente(k, 21) * 70, h: 180 + semente(k, 22) * 420 });
+    for (let k = -45; k < 120; k++) skyline.push({ x: k * 110 + semente(k, 20) * 40, w: 70 + semente(k, 21) * 70, h: 180 + semente(k, 22) * 420 });
     nuvens = [];
-    for (let k = 0; k < 18; k++) nuvens.push({ x: semente(k, 23) * MW, y: -900 - semente(k, 24) * 700, s: 60 + semente(k, 25) * 70 });
+    for (let k = 0; k < 24; k++) nuvens.push({ x: XMIN + semente(k, 23) * (MW - XMIN), y: -900 - semente(k, 24) * 700, s: 60 + semente(k, 25) * 70 });
 
     // os vilões
     viloes = [];
@@ -188,6 +191,7 @@
     [[3150, -760], [3500, -1050], [3850, -880]].forEach(function (p, k) {
       viloes.push({ tipo: 'robo', x: p[0], y: p[1], hx: p[0], hy: p[1], vx: 0, vy: 0, dir: 1, st: 'livre', t: 0, cd: rnd(1.5, 3), fase: k * 2.1, zipT: 0, n: k });
     });
+    viloes.push({ tipo: 'parafusao', x: -3950, y: 0, vx: 0, vy: 0, dir: 1, st: 'livre', t: 0, cd: 2, dashT: 0, dashCd: 0, z0: -4200, z1: -3750, chao: true, fase: 0, esq: 0 });
     const tp = predios.filter(function (b) { return b.tipo === 'telhado'; })[2];
     viloes.push({ tipo: 'pintor', x: tp.x + tp.w / 2, y: -tp.h, vx: 0, vy: 0, dir: 1, st: 'livre', t: 0, cd: 2.5, dashT: 0, dashCd: 0, z0: 5900, z1: 7450, fugas: 0, v: DIF.PINTOR_V, chao: true, roof: tp });
     viloes.push({ tipo: 'gigante', x: 8650, y: 0, vx: 0, vy: 0, dir: -1, st: 'dorme', t: 0, cd: 2, forca: DIF.GIG_FORCA, embrulhos: 0, golpe: 0, lamaCd: 3, z0: 7650, z1: 9350 });
@@ -209,6 +213,8 @@
     for (let k = 0; k < 40; k++) mar.algas.push({ x: MAR_X0 + 80 + semente(k, 45) * (MW - MAR_X0 - 160), h: 70 + semente(k, 46) * 140, f: semente(k, 47) * TAU });
     for (let k = 0; k < 18; k++) mar.corais.push({ x: MAR_X0 + 120 + semente(k, 48) * (MW - MAR_X0 - 240), r: 18 + semente(k, 49) * 22, cor: ['#ff6b6b', '#ff9f1c', '#f15bb5', '#c77dff', '#ffd166'][k % 5] });
     [9900, 10500, 11100, 11450, 12250, 12450].forEach(function (px) { mar.perolas.push({ x: px, y: FUNDO - 14, tida: false }); });
+
+    criaParque();
 
     missoes = [
       { id: 'ladroes', nome: 'OS LADRÕES', ic: '🍎', feito: false },
@@ -297,11 +303,18 @@
       // na luta: 🦶 pontapé no sítio do 🧗 e 🛡️ defender no sítio da ⚔️
       botoes.push({ nome: 'pontape', x: deitado ? fx - d * 2 : fx - d, y: deitado ? fy - d * 0.95 : fy - d * 2, r: R * 0.92, ic: '🦶', cor: '#9d0208', carga2: h.socoCd > 0 && h.chuteT > 0 ? 0 : null });
       botoes.push({ nome: 'defesa', x: deitado ? fx - d * 1.05 : fx, y: deitado ? fy - d * 1.55 : fy - d * 2, r: R * 0.92, ic: '🛡️', cor: '#0077b6', ativo: h.defende });
+    } else if (h.st === 'agua' && mar.resgate && mar.resgate.fase === 'boia') {
+      botoes.push({ nome: 'brincar', x: deitado ? fx - d * 1.05 : fx, y: deitado ? fy - d * 1.55 : fy - d * 2, r: R * 0.92, ic: '🛟', cor: '#ef233c', pisca: true });
+    } else if (h.st === 'passeio') {
+      botoes.push({ nome: 'brincar', x: deitado ? fx - d * 1.05 : fx, y: deitado ? fy - d * 1.55 : fy - d * 2, r: R * 0.92, ic: '🚶', cor: '#6a994e' });
+    } else if (brincadeira()) {
+      const bq = brincadeira();
+      botoes.push({ nome: 'brincar', x: deitado ? fx - d * 1.05 : fx, y: deitado ? fy - d * 1.55 : fy - d * 2, r: R * 0.92, ic: bq.ic, cor: '#ff70a6', pisca: true });
     } else if (rivalPerto()) {
       botoes.push({ nome: 'lutar', x: deitado ? fx - d * 1.05 : fx, y: deitado ? fy - d * 1.55 : fy - d * 2, r: R * 0.92, ic: '⚔️', cor: '#d00000', pisca: true });
     }
-    if (!luta && (h.st === 'parede' || trepavel())) {
-      botoes.push({ nome: 'trepa', x: deitado ? fx - d * 2 : fx - d, y: deitado ? fy - d * 0.95 : fy - d * 2, r: R * 0.92, ic: '🧗', cor: '#f77f00', ativo: h.st === 'parede', pisca: h.st !== 'parede' });
+    if (!luta && (h.st === 'parede' || h.st === 'roda' || trepavel() || rodaPerto())) {
+      botoes.push({ nome: 'trepa', x: deitado ? fx - d * 2 : fx - d, y: deitado ? fy - d * 0.95 : fy - d * 2, r: R * 0.92, ic: '🧗', cor: '#f77f00', ativo: h.st === 'parede' || h.st === 'roda', pisca: h.st !== 'parede' && h.st !== 'roda' });
     }
     // as setas (pedido do Isaac): ⬆ anda para a frente, ⬅ ➡ viram, ⬇ desce
     const estreito = W < 440;   // telemóvel ao alto: as setas encolhem um bocadinho para não tocarem nos botões
@@ -315,13 +328,13 @@
 
   function carregou(n) {
     const I = G.input;
-    const teclas = { soco: 'fire', teia: 'horn', bola: 'chama', salto: 'campo', trepa: 'desliza', pontape: 'desliza', lutar: 'desliza' };
+    const teclas = { soco: 'fire', teia: 'horn', bola: 'chama', salto: 'campo', trepa: 'desliza', pontape: 'desliza', lutar: 'desliza', brincar: 'desliza' };
     return !!just[n] || !!(teclas[n] && I && I.just && I.just[teclas[n]]);
   }
   function segura(n) {
     const I = G.input;
     if (held[n]) return true;
-    const teclas = { soco: 'fire', teia: 'horn', bola: 'chama', salto: 'campo', trepa: 'desliza', pontape: 'desliza', lutar: 'desliza' };
+    const teclas = { soco: 'fire', teia: 'horn', bola: 'chama', salto: 'campo', trepa: 'desliza', pontape: 'desliza', lutar: 'desliza', brincar: 'desliza' };
     return !!(teclas[n] && I && I.held && I.held[teclas[n]]);
   }
   // as setas: as do ecrã e as do teclado
@@ -347,6 +360,8 @@
     atualizaPolicias(dt);
     atualizaMissoes(dt);
     atualizaMar(dt);
+    atualizaResgate(dt);
+    atualizaParque(dt);
     atualizaEfeitos(dt);
     // a câmara
     camk = clamp(Math.min(G.W / 640, G.H / 600), 0.5, 1.15);
@@ -354,7 +369,7 @@
     // na luta a câmara fica a meio, para se verem os dois
     const tx = luta ? (heroi.x + luta.e.x) / 2 : heroi.x + heroi.dir * vw * 0.08 + heroi.vx * 0.25;
     camx += (tx - camx) * Math.min(1, dt * 4);
-    camx = clamp(camx, vw / 2, MW - vw / 2);
+    camx = clamp(camx, XMIN + vw / 2, MW - vw / 2);
     const fundoCam = (heroi.st === 'agua' || heroi.x > MAR_X0 - 100) ? FUNDO + 60 : 0;
     // ao alto (telemóvel em pé) a rua sobe, para não ficar atrás dos botões
     const chaoMax = fundoCam - (G.H > G.W * 1.2 ? 0.13 : 0.30) * G.H / camk;
@@ -365,7 +380,7 @@
 
   function carroPerto() {
     const h = heroi;
-    if (h.carro || h.st === 'teia' || h.st === 'parede') return null;
+    if (h.carro || h.st === 'teia' || h.st === 'parede' || h.st === 'passeio' || h.st === 'roda') return null;
     let melhor = null, md = 130;
     carros.forEach(function (c) {
       if (c.estado !== 'parado') return;
@@ -402,8 +417,12 @@
     const v = { x: s.fwd && !h.defende ? h.dir : 0 };
     // ⚔️ começar a luta com o vilão que está perto
     if (carregou('lutar') && !luta) { const r = rivalPerto(); if (r) comecaLuta(r); }
+    if (h.doce > 0) h.doce -= dt;
+    // 🎡 a andar nas diversões (ou a trepar a roda gigante)
+    if (h.st === 'passeio' || h.st === 'roda') { atualizaPasseio(dt, s); posicoesColo(); return; }
+    if (carregou('brincar')) { const bq = brincadeira(); if (bq) entraDiversao(bq); }
 
-    if (h.st === 'agua') { atualizaAgua(dt, s, lento); posicoesColo(); return; }
+    if (h.st === 'agua') { if (!resgatePuxa()) atualizaAgua(dt, s, lento); posicoesColo(); return; }
 
     // 🦘 a segurar carrega o salto gigante; ao largar salta
     const saltoAgora = segura('salto');
@@ -444,6 +463,7 @@
       else {
         const b = trepavel();
         if (b) { h.st = 'parede'; h.b = b; h.vx = 0; h.vy = 0; h.roof = null; h.corda = null; sfx('hop'); }
+        else if (rodaPerto()) comecaRoda();
       }
     }
     if (!avisoTrepa && trepavel() && h.st === 'chao') { avisoTrepa = true; diz('Carrega no botão de trepar para subir o prédio!'); }
@@ -501,8 +521,8 @@
         else if (s.down && !luta) { h.st = 'ar'; h.roof = null; h.dropT = 0.3; h.vy = 80; }
       } else if (h.x >= MAR_X0) { h.st = 'ar'; h.vy = 0; }   // caiu do cais
     }
-    h.x = clamp(h.x, 40, MW - 40);
-    if (h.st === 'teia' && (h.x <= 40 || h.x >= MW - 40)) h.vx = 0;
+    h.x = clamp(h.x, XMIN + 40, MW - 40);
+    if (h.st === 'teia' && (h.x <= XMIN + 40 || h.x >= MW - 40)) h.vx = 0;
     posicoesColo();
   }
   function posicoesColo() {
@@ -532,6 +552,103 @@
     texto('SPLASH!', h.x, SUP - 60, '#bde0fe', 40);
     sfx('splash');
     if (!mar.visitou) { mar.visitou = true; diz('Splash! O Aranhão é tão pesado que vai ao fundo! Carrega no canguru para nadar para cima.', true); }
+    comecaResgate();
+  }
+  /* =====================================================================
+     OS AMIGOS AJUDAM (pedido do Isaac: "quando caímos à água, os nossos amigos que já atacamos ajudam-nos")
+     Os mauzões que já são amigos vêm a correr para o cais e atiram uma boia com corda.
+     Agarra-se a boia (nadando até ela ou com 🛟) e eles puxam o Aranhão até ao cais.
+     ===================================================================== */
+  function amigosAjuda() { return viloes.filter(function (e) { return e.st === 'amigo'; }); }
+  function comecaResgate() {
+    const am = amigosAjuda();
+    if (!am.length || (mar.resgate && mar.resgate.fase !== 'fim')) return;
+    const nomes = { robo: 'robô', pintor: 'Pintamuros', parafusao: 'Parafusão', gigante: 'Gigante Betoneira' };
+    // no cais ficam os que andam a pé; os robôs amigos voam por cima da água
+    const cais = am.filter(function (e) { return e.tipo === 'pintor' || e.tipo === 'parafusao'; });
+    const robos = am.filter(function (e) { return e.tipo === 'robo'; });
+    const ajud = cais.map(function (e, i) { return { tipo: e.tipo, x: MAR_X0 - 120 - i * 90, x0: MAR_X0 - 700 - i * 120, y: 0 }; });
+    // o gigante a sério vem até à beira do cais
+    am.forEach(function (e) { if (e.tipo === 'gigante') e.x = MAR_X0 - 300; });
+    if (!ajud.length && robos.length) ajud.push({ tipo: 'robo', x: MAR_X0 - 60, x0: MAR_X0 - 500, y: -150 });
+    mar.resgate = { fase: 'vem', t: 0, ajud: ajud, robos: robos.length, bx: MAR_X0 - 60, by: -110, vx: 0, vy: 0 };
+    const quem = am.map(function (e) { return nomes[e.tipo]; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
+    diz('Aranhão! Nós ajudamos-te! Somos ' + (quem.length > 1 ? quem.slice(0, -1).join(', ') + ' e ' + quem[quem.length - 1] : 'o ' + quem[0]) + '!', true);
+  }
+  function atualizaResgate(dt) {
+    const r = mar.resgate, h = heroi;
+    if (!r) return;
+    r.t += dt;
+    const mao = { x: MAR_X0 - 60, y: -110 };
+    if (r.fase === 'fim') { if (r.t > 2.5) mar.resgate = null; return; }
+    // saiu da água sozinho: os amigos acenam e vão-se embora
+    if (h.st !== 'agua' && r.fase !== 'puxa') { mar.resgate = null; return; }
+    if (r.fase === 'vem') {
+      if (r.t > 1.2) {
+        r.fase = 'atira'; r.t = 0;
+        const T = 0.9, tx = clamp(h.x, MAR_X0 + 120, MAR_X0 + 1400), ty = SUP + 6;
+        r.bx = mao.x; r.by = mao.y; r.vx = (tx - mao.x) / T; r.vy = (ty - mao.y - 0.5 * 1200 * T * T) / T;
+        sfx('whoosh');
+      }
+      return;
+    }
+    if (r.fase === 'atira') {
+      r.vy += 1200 * dt; r.bx += r.vx * dt; r.by += r.vy * dt;
+      if (r.by >= SUP + 6 && r.vy > 0) {
+        r.by = SUP + 6; r.fase = 'boia'; r.t = 0;
+        for (let i = 0; i < 8; i++) parts.push({ x: r.bx + rnd(-20, 20), y: SUP, vx: rnd(-120, 120), vy: rnd(-300, -100), r: rnd(3, 6), age: 0, life: 0.6, cor: 'rgba(200,240,255,0.9)', g: 1200 });
+        sfx('splash');
+        diz('Agarra a boia, Aranhão!', true);
+      }
+      return;
+    }
+    if (r.fase === 'boia' || r.fase === 'desce') {
+      // a boia anda à superfície por cima do Aranhão; com 🛟 desce até ele
+      if (carregou('brincar') && r.fase === 'boia') { r.fase = 'desce'; sfx('whoosh'); }
+      if (r.fase === 'boia') { r.bx += (clamp(h.x, MAR_X0 + 80, MW - 80) - r.bx) * Math.min(1, dt * 0.8); r.by = SUP + 6 + Math.sin(tempo * 3) * 4; }
+      else { r.bx += (h.x - r.bx) * Math.min(1, dt * 5); r.by = Math.min(h.y - 90, r.by + 700 * dt); }
+      if (dist(r.bx, r.by, h.x, h.y - 80) < 80) {
+        r.fase = 'puxa'; r.t = 0; h.boia = false; h.vx = 0; h.vy = 0;
+        sfx('hop'); texto('🛟 AGARREI!', h.x, h.y - 170, '#ffffff', 28);
+      }
+      return;
+    }
+    if (r.fase === 'puxa') {
+      // eles puxam a corda: primeiro para cima, depois até ao cais
+      if (r.by > SUP + 10) r.by = Math.max(SUP + 10, r.by - 420 * dt);
+      else r.bx = Math.max(MAR_X0 + 60, r.bx - 460 * dt);
+      h.x = r.bx; h.y = r.by + 80; h.dir = -1; h.vx = 0; h.vy = 0;
+      if (r.bx <= MAR_X0 + 61 && r.by <= SUP + 10) {
+        // lá para cima, para o cais
+        h.st = 'ar'; h.boia = false; h.y = SUP - 2; h.vy = -1080; h.vx = -Math.max(260, (h.x - MAR_X0 + 120) / 0.95); h.paraCais = true;
+        r.fase = 'fim'; r.t = 0;
+        stats.resgates = (stats.resgates || 0) + 1;
+        estrelas(1); sfx('tada');
+        texto('OBRIGADO, AMIGOS! 💚', MAR_X0 - 100, -260, '#7CFC00', 34);
+        diz('Obrigado, amigos!', true);
+      }
+    }
+  }
+  // o Aranhão agarrado à boia: são os amigos que o puxam
+  function resgatePuxa() { return mar.resgate && mar.resgate.fase === 'puxa'; }
+  function desenhaResgate(c, t) {
+    const r = mar.resgate;
+    if (!r) return;
+    const mao = { x: MAR_X0 - 60, y: -110 };
+    // os amigos no cais (chegam a correr)
+    r.ajud.forEach(function (a, i) {
+      const u = r.fase === 'vem' ? Math.min(1, r.t / 1.1) : 1;
+      const f = { tipo: a.tipo, x: a.x0 + (a.x - a.x0) * u, y: a.y, dir: 1, st: 'amigo', vx: u < 1 ? 200 : 0, vy: 0, fase: tempo * 10, forca: 0, golpe: 0, varreT: 0, embrulhos: 0, colT: 0, n: 0 };
+      desenhaVilao(c, f, t);
+      if (r.fase === 'fim') { c.font = '26px sans-serif'; c.textAlign = 'center'; c.fillText('🎉', f.x, -170 - Math.abs(Math.sin(t * 6 + i)) * 14); }
+    });
+    if (r.fase === 'vem' || r.fase === 'fim') return;
+    // a corda e a boia
+    c.strokeStyle = '#f1faee'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(mao.x, mao.y); c.quadraticCurveTo((mao.x + r.bx) / 2, Math.max(mao.y, r.by) + 40, r.bx, r.by); c.stroke();
+    c.lineWidth = 12; c.strokeStyle = '#ef233c'; c.beginPath(); c.arc(r.bx, r.by, 24, 0, TAU); c.stroke();
+    c.strokeStyle = '#ffffff'; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(r.bx, r.by, 24, k * Math.PI / 2, k * Math.PI / 2 + 0.5); c.stroke(); }
+    if (r.fase === 'boia') { c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('🛟 agarra!', r.bx, r.by - 40 - Math.abs(Math.sin(t * 4)) * 8); }
   }
   function atualizaAgua(dt, s, lento) {
     const h = heroi;
@@ -624,6 +741,15 @@
 
   function atiraTeia(v) {
     const h = heroi;
+    // o carrinho da montanha-russa a passar perto: o Aranhão vai pendurado por cima dele
+    if (!dv.mr.estragada) {
+      const cp = posMR(dv.mr.s);
+      if (dist(h.x, h.y - 95, cp.x, cp.y) < 560) {
+        h.st = 'passeio'; h.passeio = { tipo: 'montanha', pendurado: true, solto: true }; h.corda = null; h.carga = 0;
+        texto('🕸️ APANHEI O CARRINHO!', h.x, h.y - 170, '#ffffff', 24); sfx('teia'); stats.teias++;
+        return;
+      }
+    }
     const pd = Math.abs(v.x) > 0.2 ? Math.sign(v.x) : h.dir;
     const ox = h.x, oy = h.y - 95;
     let melhor = null, ms = 1e9;
@@ -687,13 +813,18 @@
     const h = heroi;
     const ox = h.x + h.dir * 50, oy = h.y - 85;
     let ang = 0, md = 760;
+    const alvos = [];
     viloes.forEach(function (e) {
       if (e.st === 'amigo' || e.st === 'embrulhado' || e.st === 'preso' || e.st === 'dorme') return;
-      const ey = e.tipo === 'robo' ? e.y : e.tipo === 'gigante' ? e.y - 160 : e.y - 45;
-      const dx = (e.x - ox) * h.dir, dy = ey - oy, d = Math.hypot(dx, dy);
-      if (dx < 20 || d > md) return;
+      alvos.push({ x: e.x, y: e.tipo === 'robo' ? e.y : e.tipo === 'gigante' ? e.y - 160 : e.y - 45, a: 0.95 });
+    });
+    dv.latas.forEach(function (l) { if (!l.cai) alvos.push({ x: l.x, y: l.y - 17, a: 0.95 }); });
+    if (dv.mr.estragada) alvos.push({ x: dv.mr.buraco.x, y: dv.mr.buraco.y, a: 1.35, prefere: 400 });
+    alvos.forEach(function (o) {
+      const dx = (o.x - ox) * h.dir, dy = o.y - oy, d = Math.hypot(dx, dy) - (o.prefere || 0);
+      if (dx < 20 || d > md || d + (o.prefere || 0) > 900) return;
       const a = Math.atan2(dy, dx);
-      if (Math.abs(a) > 0.95) return;
+      if (Math.abs(a) > o.a) return;
       md = d; ang = a;
     });
     bolas.push({ x: ox, y: oy, vx: h.dir * Math.cos(ang) * DIF.BOLA_V + h.vx * 0.3, vy: Math.sin(ang) * DIF.BOLA_V, age: 0, amigo: false });
@@ -785,6 +916,7 @@
     estrelas(1);
     if (e.tipo === 'ladrao') { texto('EMBRULHADO!', e.x, e.y - 130, '#7CFC00', 28); e.policia = false; }
     if (e.tipo === 'robo') { texto('APANHADO!', e.x, e.y - 60, '#7CFC00', 28); e.t = 1.2; }
+    if (e.tipo === 'parafusao') { texto('EMBRULHADO!', e.x, e.y - 130, '#7CFC00', 28); e.t = 1.3; }
     if (e.tipo === 'pintor') {
       if (e.fugas < 2) { e.t = 1.3; texto('ELE ESTÁ A FUGIR!', e.x, e.y - 140, '#ff4d6d', 26); }
       else { e.t = 1.0; }
@@ -803,6 +935,11 @@
       predios.forEach(function (b) { const d = Math.abs(b.x + b.w / 2 - e.x); if (b.tipo === 'telhado' && d < md) { md = d; mb = b; } });
       mural = mb;
     }
+    if (e.tipo === 'parafusao') {
+      texto('DESCULPA! 💚', e.x, e.y - 140, '#7CFC00', 30);
+      diz(dv.mr.estragada ? 'Desculpa, Aranhão! Eu só queria andar primeiro. Arranja a montanha-russa com teias, que eu aperto os parafusos!' : 'Desculpa, Aranhão! Agora sou o mecânico do parque!', true);
+      estrelas(2);
+    }
     if (e.tipo === 'gigante') {
       texto('AMIGO! 💚', e.x, e.y - 340, '#7CFC00', 44);
       diz('Desculpa, Aranhão! Eu só queria brincar. Vou construir um parque para os meninos!', true);
@@ -812,7 +949,7 @@
   /* o Aranhão leva com alguma coisa: só fica tonto um bocadinho */
   function levaCom(tipo, dir) {
     const h = heroi;
-    if (h.inv > 0) return;
+    if (h.inv > 0 || h.st === 'passeio' || h.st === 'roda') return;
     if (h.defende) {
       h.inv = 0.25; stats.defesas++;
       texto('DEFENDEU! 🛡️', h.x, h.y - 160, '#8ecae6', 28); sfx('tampa');
@@ -832,6 +969,7 @@
     if (tipo === 'tomate') { h.tonto = 0.6; texto('SPLAT! 🍅', h.x, h.y - 150, '#e63946', 28); sfx('splash'); }
     else if (tipo === 'laser') { h.tonto = 0.5; texto('BZZT!', h.x, h.y - 150, '#ff4d6d', 28); sfx('zap'); }
     else if (tipo === 'tinta') { h.pintado = 1.6; texto('SPLASH! 🎨', h.x, h.y - 150, '#ff7eb6', 28); sfx('splash'); }
+    else if (tipo === 'porca') { h.tonto = 0.45; texto('TOINC! 🔩', h.x, h.y - 150, '#adb5bd', 28); sfx('boing'); }
     else if (tipo === 'lama') { h.lama = 1.6; h.tonto = 0.3; texto('LAMA!', h.x, h.y - 150, '#8d6e4a', 30); sfx('splash'); }
     else if (tipo === 'braco') {
       h.tonto = 0.7; h.vx = dir * 650; h.vy = -450; h.st = 'ar'; h.roof = null; h.corda = null;
@@ -862,6 +1000,7 @@
       if (e.tipo === 'ladrao') atualizaLadrao(e, dt, h);
       else if (e.tipo === 'robo') atualizaRobo(e, dt, h);
       else if (e.tipo === 'pintor') atualizaPintor(e, dt, h);
+      else if (e.tipo === 'parafusao') atualizaParafusao(e, dt, h);
       else atualizaGigante(e, dt, h);
     });
   }
@@ -1076,15 +1215,561 @@
     e.x = clamp(e.x, e.z0, e.z1);
   }
 
+  /* =====================================================================
+     O PARQUE DE DIVERSÕES (pedido do Isaac: "podíamos ir a um parque")
+     Fica à esquerda da casa. Montanha-russa, roda gigante, carrinhos de choque,
+     carrossel, tiro às latas e algodão doce. O Parafusão estragou a montanha-russa.
+     ===================================================================== */
+  const MR_EST = -2960;                             // a estação da montanha-russa
+  const RODA = { cx: -2480, cy: -440, R: 330 };
+  const CARROSSEL = { x: -820, R: 175 };
+  const ARENA = { x0: -2130, x1: -1590 };
+  const BARRACA = { x: -1270 };
+  const DOCE = { x: -430 };
+  function sm(u) { return u * u * (3 - 2 * u); }
+  function criaParque() {
+    dv = { entrou: false, mr: null, rodaRot: 0, carTh: 0, choques: [], latas: [], premioT: 0, boincT: 0 };
+    // a montanha-russa: ida para a esquerda (subida, descida, looping) e volta lá atrás
+    const pts = [];
+    function add(x, y, o) { pts.push({ x: x, y: y, ida: o.ida, sobe: !!o.sobe }); }
+    for (let k = 0; k <= 10; k++) add(MR_EST - k * 20, -60, { ida: true });
+    for (let k = 1; k <= 25; k++) { const u = k / 25; add(MR_EST - 200 - 300 * u, -60 - 700 * sm(u), { ida: true, sobe: true }); }
+    for (let k = 1; k <= 25; k++) { const u = k / 25; add(MR_EST - 500 - 250 * u, -760 + 670 * sm(u), { ida: true }); }
+    const LX = MR_EST - 840, LR = 210;
+    add(LX, -90, { ida: true });
+    for (let k = 1; k <= 48; k++) { const a = Math.PI / 2 + TAU * k / 48; add(LX + LR * Math.cos(a) - 130 * k / 48, -90 - LR + LR * Math.sin(a), { ida: true }); }
+    for (let k = 1; k <= 8; k++) add(LX - 130 - k * 26, -90, { ida: true });
+    const XV = LX - 130 - 8 * 26;                    // a curva do fim (dá a volta)
+    const NV = Math.round((MR_EST - XV) / 25);
+    for (let k = 1; k <= NV; k++) { const u = k / NV; add(XV + (MR_EST - XV) * u, -70 - 140 * Math.pow(Math.sin(Math.PI * u * 3), 2) - 10 * (1 - u), { ida: false }); }
+    let L = 0; pts[0].s = 0;
+    for (let k = 1; k < pts.length; k++) { L += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y); pts[k].s = L; }
+    L += Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y);
+    let sVolta = 0; for (let k = 0; k < pts.length; k++) if (pts[k].ida) sVolta = pts[k].s;
+    // o buraco que o Parafusão fez: a meio da subida
+    let bur = pts[0]; pts.forEach(function (p) { if (p.sobe && Math.abs(p.x - (MR_EST - 360)) < Math.abs(bur.x - (MR_EST - 360))) bur = p; });
+    dv.mr = { pts: pts, L: L, sVolta: sVolta, s: 0, v: 0, estragada: true, buraco: { x: bur.x, y: bur.y, s: bur.s, teias: 0, precisa: 5 } };
+    // onde se prende a teia no parque: o topo da subida, o arco da entrada e a roda gigante
+    ancoras.push({ x: MR_EST - 500, y: -760 }); ancoras.push({ x: -120, y: -330 }); ancoras.push({ x: RODA.cx, y: RODA.cy - RODA.R - 20 });
+    ancoras.push({ x: RODA.cx - 200, y: RODA.cy - 260 }); ancoras.push({ x: RODA.cx + 200, y: RODA.cy - 260 }); ancoras.push({ x: CARROSSEL.x, y: -330 });
+    // os carrinhos de choque: 3 meninos e um livre para o Aranhão
+    ['#ff595e', '#1982c4', '#8ac926'].forEach(function (cor, k) {
+      dv.choques.push({ x: ARENA.x0 + 90 + k * 150, v: 0, vAlvo: 0, dir: k % 2 ? -1 : 1, cor: cor, menino: true, t: rnd(0.5, 2), pele: ['#ffd7ba', '#e0ac69', '#8d5524'][k], cab: ['#6f4518', '#f9c74f', '#222'][k] });
+    });
+    dv.choques.push({ x: ARENA.x1 - 70, v: 0, vAlvo: 0, dir: -1, cor: '#ffbe0b', menino: false, t: 0 });
+    poeLatas();
+  }
+  function poeLatas() {
+    dv.latas = [];
+    const x = BARRACA.x;
+    [[-34, 0, 0], [0, 0, 1], [34, 0, 2], [-17, 1, 0], [17, 1, 1], [0, 2, 0]].forEach(function (p) {
+      dv.latas.push({ x: x + p[0], y: -83 - p[1] * 34, r: p[1], j: p[2], cai: false, vx: 0, vy: 0, rot: 0, t: 0, cor: ['#e63946', '#ffb703', '#219ebc'][(p[1] + p[2]) % 3] });
+    });
+  }
+  // a posição do carrinho na montanha-russa (s = distância ao longo dos carris)
+  function posMR(s) {
+    const mr = dv.mr, P = mr.pts;
+    s = ((s % mr.L) + mr.L) % mr.L;
+    let k = 0;
+    while (k < P.length - 1 && P[k + 1].s <= s) k++;
+    const a = P[k], b = k < P.length - 1 ? P[k + 1] : P[0];
+    const sb = k < P.length - 1 ? b.s : mr.L;
+    const u = (s - a.s) / Math.max(1, sb - a.s);
+    const tx = b.x - a.x, ty = b.y - a.y, m = Math.hypot(tx, ty) || 1;
+    const ida = s <= mr.sVolta;
+    const dir = ida ? -1 : 1;
+    return { x: a.x + tx * u, y: a.y + ty * u, tx: tx / m, ty: ty / m, ida: ida, dir: dir, sobe: a.sobe, rot: Math.atan2(dir * ty / m, dir * tx / m) };
+  }
+  function velMR(p, s) {
+    const mr = dv.mr;
+    if (p.sobe) return 230;
+    let v = clamp(Math.sqrt(2 * 1300 * Math.max(0, p.y + 800)), 260, 920);
+    const dc = Math.min(Math.abs(s - mr.sVolta), s, mr.L - s);
+    if (dc < 160) v = Math.min(v, 230);
+    return v;
+  }
+  function rodaPerto() {
+    const h = heroi;
+    if (h.carro || h.st === 'roda' || (h.st !== 'chao' && h.st !== 'ar')) return false;
+    return Math.abs(h.x - RODA.cx) < RODA.R * 0.85 && h.y > RODA.cy - RODA.R - 40;
+  }
+  function brincadeira() {
+    const h = heroi;
+    if (h.st !== 'chao' || h.carro || luta || h.x > 0) return null;
+    if (Math.abs(h.x - (MR_EST - 40)) < 140) return { tipo: 'montanha', ic: '🎢' };
+    if (Math.abs(h.x - CARROSSEL.x) < 170) return { tipo: 'carrossel', ic: '🎠' };
+    if (Math.abs(h.x - RODA.cx) < 110) return { tipo: 'roda', ic: '🎡' };
+    const livre = dv.choques.filter(function (k) { return !k.menino; })[0];
+    if (livre && Math.abs(h.x - livre.x) < 120) return { tipo: 'choque', ic: '🚙' };
+    if (Math.abs(h.x - DOCE.x) < 110) return { tipo: 'doce', ic: '🍭' };
+    return null;
+  }
+  function gondola(k) {
+    const a = dv.rodaRot + k * TAU / 8;
+    return { x: RODA.cx + RODA.R * Math.cos(a), y: RODA.cy + RODA.R * Math.sin(a) };
+  }
+  function cavalo(k) {
+    const a = dv.carTh + k * TAU / 6;
+    return { x: CARROSSEL.x + CARROSSEL.R * Math.sin(a), z: Math.cos(a), y: -100 + 16 * Math.sin(tempo * 2.4 + k * 1.7) };
+  }
+  function entraDiversao(bq) {
+    const h = heroi;
+    if (bq.tipo === 'doce') {
+      h.doce = 25; sfx('giggle');
+      texto('NHAM! 🍭', h.x, h.y - 170, '#ff70a6', 32);
+      diz('Algodão doce! Que bom! Obrigado!', true);
+      return;
+    }
+    if (bq.tipo === 'montanha' && dv.mr.estragada) {
+      diz('A montanha-russa está estragada! O Parafusão tirou um bocado. Arranja-a com teias 🎯!', true);
+      texto('🔧 ESTRAGADA!', h.x, h.y - 170, '#ff4d6d', 26);
+      return;
+    }
+    h.st = 'passeio'; h.passeio = { tipo: bq.tipo }; h.vx = 0; h.vy = 0; h.roof = null; h.corda = null; h.carga = 0;
+    if (bq.tipo === 'montanha') { dv.mr.s = 0; dv.mr.v = 230; sfx('whee'); diz('Segura-te bem! Lá vamos nós!', true); }
+    if (bq.tipo === 'roda') {
+      let mk = 0, my = -1e9;
+      for (let k = 0; k < 8; k++) { const g = gondola(k); if (g.y > my) { my = g.y; mk = k; } }
+      h.passeio.k = mk; sfx('hop'); diz('Lá em cima vê-se a cidade toda!', true);
+    }
+    if (bq.tipo === 'carrossel') {
+      let mk = 0, mz = -2;
+      for (let k = 0; k < 6; k++) { const cv = cavalo(k); if (cv.z > mz) { mz = cv.z; mk = k; } }
+      h.passeio.k = mk; sfx('giggle'); diz('Upa, upa, cavalinho!', true);
+    }
+    if (bq.tipo === 'choque') { h.passeio.c = dv.choques.filter(function (k) { return !k.menino; })[0]; sfx('hop'); diz('Carrinhos de choque! Choques fofinhos, ninguém se magoa!', true); }
+  }
+  function saiPasseio(vx, vy) {
+    const h = heroi;
+    h.st = 'ar'; h.passeio = null; h.rot = 0; h.vx = vx || 0; h.vy = vy || 0; h.roof = null; h.corda = null; h.rl = null;
+    sfx('hop');
+  }
+  function comecaRoda() {
+    const h = heroi;
+    const dx = h.x - RODA.cx, dy = (h.y - 40) - RODA.cy;
+    const r = Math.min(Math.hypot(dx, dy), RODA.R + 10);
+    h.st = 'roda'; h.rl = { a: Math.atan2(dy, dx) - dv.rodaRot, r: r }; h.vx = 0; h.vy = 0; h.roof = null; h.corda = null;
+    sfx('hop');
+  }
+  function atualizaPasseio(dt, s) {
+    const h = heroi, p = h.passeio;
+    prevSalto = segura('salto');
+    if (h.st === 'roda') {
+      // a trepar a roda gigante: as setas mexem-no e a roda leva-o à volta
+      const a = h.rl.a + dv.rodaRot;
+      let wx = RODA.cx + h.rl.r * Math.cos(a), wy = RODA.cy + h.rl.r * Math.sin(a);
+      const mx = (s.dir ? 1 : 0) - (s.esq ? 1 : 0), my = (s.down ? 1 : 0) - (s.fwd ? 1 : 0);
+      wx += mx * DIF.TREPA * dt; wy += my * DIF.TREPA * dt;
+      h.passo += (Math.abs(mx) + Math.abs(my)) * dt * 9;
+      const dx = wx - RODA.cx, dy = wy - RODA.cy;
+      h.rl.r = Math.min(Math.hypot(dx, dy), RODA.R + 10); h.rl.a = Math.atan2(dy, dx) - dv.rodaRot;
+      const a2 = h.rl.a + dv.rodaRot;
+      h.x = RODA.cx + h.rl.r * Math.cos(a2); h.y = RODA.cy + h.rl.r * Math.sin(a2) + 40;
+      if (carregou('trepa')) saiPasseio(0, 0);
+      else if (carregou('salto')) saiPasseio(h.dir * 260, -DIF.SALTO * 0.9);
+      else if (h.y - 40 < RODA.cy - RODA.R + 20 && !p) { if (!dv.topoRoda) { dv.topoRoda = true; texto('NO TOPO! 🎡', h.x, h.y - 170, '#ffd60a', 30); sfx('star'); } }
+      return;
+    }
+    if (carregou('brincar')) {
+      if (p.tipo === 'montanha') { const cp = posMR(dv.mr.s); saiPasseio(cp.tx * dv.mr.v * 0.5, Math.min(0, cp.ty * dv.mr.v * 0.5) - 300); }
+      else saiPasseio(0, -300);
+      return;
+    }
+    if (p.tipo === 'montanha') {
+      const cp = posMR(dv.mr.s);
+      // 🕸️ a segurar: vai pendurado numa teia por cima do carrinho
+      if (!p.solto) p.pendurado = segura('teia');
+      else if (!segura('teia') && !held.teia) { saiPasseio(cp.tx * dv.mr.v * 0.6, -400); texto('LARGUEI!', h.x, h.y - 160, '#ffffff', 24); return; }
+      const up = { x: Math.sin(cp.rot), y: -Math.cos(cp.rot) };
+      if (p.pendurado) {
+        const tx = cp.x - cp.dir * 120 + Math.sin(tempo * 3) * 30, ty = cp.y - 230 + Math.sin(tempo * 4) * 20 + 95;
+        h.x += (tx - h.x) * Math.min(1, dt * 9); h.y += (ty - h.y) * Math.min(1, dt * 9);
+        h.rot = 0; h.dir = cp.dir;
+      } else {
+        h.x = cp.x + up.x * 22; h.y = cp.y + up.y * 22; h.rot = cp.rot; h.dir = cp.dir;
+      }
+      if (cp.y < -600 && !p.gritou) { p.gritou = true; diz('Iupiiii!'); }
+      if (cp.y > -200) p.gritou = false;
+      return;
+    }
+    if (p.tipo === 'roda') { const g = gondola(p.k); h.x = g.x; h.y = g.y + 44; h.rot = 0; return; }
+    if (p.tipo === 'carrossel') { const cv = cavalo(p.k); h.x = cv.x; h.y = cv.y - 4; h.dir = cv.z >= 0 ? 1 : -1; h.rot = 0; return; }
+    if (p.tipo === 'choque') {
+      const c = p.c;
+      c.dir = h.dir;
+      c.vAlvo = s.fwd ? h.dir * 330 : 0;
+      h.x = c.x; h.y = -14; h.rot = 0;
+    }
+  }
+  function atualizaParque(dt) {
+    const h = heroi, mr = dv.mr;
+    if (!dv.entrou && h.x < -80) {
+      dv.entrou = true;
+      banner('🎡 O PARQUE DE DIVERSÕES 🎢', 2600);
+      diz('Bem-vindo ao parque de diversões! Mas o Parafusão estragou a montanha-russa!', true);
+    }
+    // a montanha-russa anda sozinha (quando está arranjada)
+    if (!mr.estragada) {
+      const cp = posMR(mr.s);
+      const alvo = velMR(cp, ((mr.s % mr.L) + mr.L) % mr.L);
+      mr.v += clamp(alvo - mr.v, -900 * dt, 1400 * dt);
+      mr.s = (mr.s + mr.v * dt) % mr.L;
+    }
+    dv.rodaRot += 0.22 * dt;
+    dv.carTh += 0.8 * dt;
+    // os carrinhos de choque
+    const cs = dv.choques;
+    cs.forEach(function (k) {
+      if (k.menino) {
+        k.t -= dt;
+        if (k.t <= 0) { k.t = rnd(0.8, 2.2); k.vAlvo = rnd(-260, 260); if (Math.abs(k.vAlvo) > 40) k.dir = Math.sign(k.vAlvo); }
+      } else if (!(h.passeio && h.passeio.c === k)) k.vAlvo = 0;
+      k.v += clamp(k.vAlvo - k.v, -600 * dt, 600 * dt);
+      k.x += k.v * dt;
+      if (k.x < ARENA.x0 + 60) { k.x = ARENA.x0 + 60; k.v = Math.abs(k.v) * 0.8; k.vAlvo = Math.abs(k.vAlvo); if (k.menino) k.dir = 1; }
+      if (k.x > ARENA.x1 - 60) { k.x = ARENA.x1 - 60; k.v = -Math.abs(k.v) * 0.8; k.vAlvo = -Math.abs(k.vAlvo); if (k.menino) k.dir = -1; }
+    });
+    if (dv.boincT > 0) dv.boincT -= dt;
+    const ord = cs.slice().sort(function (a, b) { return a.x - b.x; });
+    for (let i = 0; i < ord.length - 1; i++) {
+      const a = ord[i], b = ord[i + 1];
+      if (b.x - a.x < 104) {
+        const m = (a.x + b.x) / 2; a.x = m - 52; b.x = m + 52;
+        const va = a.v, vb = b.v;
+        if (va - vb > 20) {
+          a.v = Math.min(vb * 0.9, -90); b.v = Math.max(va * 0.9, 90);
+          if (a.menino) a.vAlvo = a.v; if (b.menino) b.vAlvo = b.v;
+          if (dv.boincT <= 0) {
+            dv.boincT = 0.3; sfx('boing');
+            texto(Math.random() < 0.5 ? 'BOINC!' : 'PLOF! 😄', m, -150, '#ffd60a', 28);
+            for (let q = 0; q < 6; q++) parts.push({ x: m, y: -60, vx: rnd(-160, 160), vy: rnd(-260, -80), r: rnd(3, 6), age: 0, life: 0.6, cor: '#fff3b0', g: 500 });
+            if ((h.passeio && (h.passeio.c === a || h.passeio.c === b))) G.shake = Math.max(G.shake, 0.12);
+          }
+        }
+      }
+    }
+    // as latas
+    dv.latas.forEach(function (l) {
+      if (!l.cai) {
+        if (l.r > 0) {
+          const baixo = dv.latas.filter(function (o) { return o.r === l.r - 1 && (o.j === l.j || o.j === l.j + 1); });
+          if (baixo.some(function (o) { return o.cai; })) { l.cai = true; l.vx = rnd(-120, 120); l.vy = -80; }
+        }
+        return;
+      }
+      l.t += dt; l.vy += 1500 * dt; l.x += l.vx * dt; l.y += l.vy * dt; l.rot += l.vx * 0.02 * dt;
+      if (l.y > 0) { l.y = 0; l.vy = -l.vy * 0.3; l.vx *= 0.6; }
+    });
+    if (dv.premioT > 0) { dv.premioT -= dt; if (dv.premioT <= 0) poeLatas(); }
+    else if (dv.latas.every(function (l) { return l.cai; })) {
+      dv.premioT = 3; h.peluches++; estrelas(1); sfx('tada');
+      texto('🧸 PRÉMIO!', BARRACA.x, -280, '#ff70a6', 36);
+      diz(h.peluches === 1 ? 'Deitaste as latas todas! Ganhaste um peluche!' : 'Mais um peluche!', true);
+    }
+  }
+  /* uma bola de teia no parque: deita latas ou tapa o buraco da montanha-russa */
+  function bolaNoParque(b) {
+    if (b.x > 0) return false;
+    const mr = dv.mr;
+    if (mr.estragada && dist(b.x, b.y, mr.buraco.x, mr.buraco.y) < 70) {
+      mr.buraco.teias++;
+      fiapos(b.x, b.y, 8); sfx('rede');
+      texto('🕸️ ' + mr.buraco.teias + '/' + mr.buraco.precisa, mr.buraco.x, mr.buraco.y - 60, '#ffffff', 30);
+      if (mr.buraco.teias >= mr.buraco.precisa) {
+        mr.estragada = false; mr.s = 0; mr.v = 0;
+        estrelas(2); sfx('tada');
+        banner('🎢 A MONTANHA-RUSSA ESTÁ ARRANJADA! 🎢', 2800);
+        diz('Arranjaste a montanha-russa com teias! Vai à estação e carrega no botão para andar!', true);
+      }
+      return true;
+    }
+    for (let i = 0; i < dv.latas.length; i++) {
+      const l = dv.latas[i];
+      if (!l.cai && Math.abs(b.x - l.x) < 20 && b.y > l.y - 38 && b.y < l.y + 4) {
+        l.cai = true; l.vx = Math.sign(b.vx) * rnd(160, 300) * -1 * -1; l.vy = -320;
+        sfx('pop'); texto('PLIM!', l.x, l.y - 50, '#ffffff', 22);
+        return true;
+      }
+    }
+    return false;
+  }
+  function dicaParque() {
+    const h = heroi, p = h.passeio;
+    const par = viloes.filter(function (e) { return e.tipo === 'parafusao'; })[0];
+    if (p) return { montanha: p.pendurado ? '🕸️ Pendurado! Larga a teia para sair' : '🎢 Iupi! Segura 🕸️ para ir pendurado', roda: '🎡 Lá em cima! 🚶 para sair', carrossel: '🎠 Upa, upa! 🚶 para sair', choque: '🚙 ⬆ anda, ⬅ ➡ viram. Choques fofos!' }[p.tipo];
+    if (h.st === 'roda') return '🧗 A trepar a roda! 🧗 para largar';
+    if (dv.mr.estragada) return '🔧 Arranja a montanha-russa: 🎯 ' + dv.mr.buraco.teias + '/' + dv.mr.buraco.precisa;
+    if (par.st !== 'amigo') return '⚔️ O Parafusão está a fazer asneiras';
+    return '🎡 O PARQUE!' + (h.peluches ? '  🧸 ' + h.peluches : '');
+  }
+
+  function atualizaParafusao(e, dt, h) {
+    e.fase += dt * 10;
+    if (e.st === 'amigo') {
+      // agora é o mecânico do parque: fica ao pé da estação
+      const alvo = MR_EST - 160;
+      e.vx = clamp((alvo - e.x) * 2, -200, 200); if (Math.abs(alvo - e.x) < 10) e.vx = 0;
+      e.dir = Math.abs(e.vx) > 20 ? Math.sign(e.vx) : (h.x > e.x ? 1 : -1);
+      moveCorpo(e, dt, false);
+      return;
+    }
+    if (e.st === 'embrulhado') { e.vx = 0; moveCorpo(e, dt, false); e.t -= dt; if (e.t <= 0) ficaAmigo(e); return; }
+    if (luta && luta.e === e) { atualizaLutador(e, dt, h); return; }
+    if (e.st === 'colado') { e.t -= dt; e.vx = 0; moveCorpo(e, dt, false); if (e.t <= 0) e.st = 'livre'; return; }
+    if (e.st === 'tonto') { e.t -= dt; e.vx *= 0.9; moveCorpo(e, dt, false); if (e.t <= 0) e.st = 'livre'; return; }
+    // calmo: passeia por baixo da montanha-russa com a chave inglesa
+    const dx = h.x - e.x, perto = Math.abs(dx) < 340 && Math.abs(h.y - e.y) < 760;
+    let vAlvo = Math.sin(tempo * 0.5) * 90;
+    if (perto) { vAlvo = 0; e.dir = dx > 0 ? 1 : -1; desafia(e); }
+    else if (Math.abs(vAlvo) > 10) e.dir = Math.sign(vAlvo);
+    e.vx += clamp(vAlvo - e.vx, -1800 * dt, 1800 * dt);
+    moveCorpo(e, dt, false);
+    if (e.x < e.z0) { e.x = e.z0; e.vx = Math.abs(e.vx); }
+    if (e.x > e.z1) { e.x = e.z1; e.vx = -Math.abs(e.vx); }
+  }
+  function desenhaParafusao(c, e, t) {
+    if (e.st === 'embrulhado') { desenhaCasulo(c, e.x, e.y, 64, 100, '#f1c27d'); return; }
+    c.save(); c.translate(e.x, e.y); c.scale(e.dir, 1);
+    const corre = Math.abs(e.vx) > 40, s = corre ? Math.sin(e.fase) : 0;
+    c.lineCap = 'round';
+    c.strokeStyle = '#3d405b'; c.lineWidth = 12;
+    c.beginPath(); c.moveTo(-7, -40); c.lineTo(-7 + s * 14, -3); c.moveTo(7, -40); c.lineTo(7 - s * 14, -3); c.stroke();
+    // o fato-macaco cor de laranja
+    c.fillStyle = '#f3722c'; rr(c, -20, -88, 40, 52, 10); c.fill();
+    c.fillStyle = '#f8961e'; c.fillRect(-12, -84, 24, 16);
+    c.fillStyle = '#3d405b'; circ(c, -8, -78, 3, '#3d405b'); circ(c, 8, -78, 3, '#3d405b');
+    // o braço com a chave inglesa enorme
+    c.strokeStyle = '#f1c27d'; c.lineWidth = 9;
+    c.beginPath(); c.moveTo(-14, -80); c.lineTo(-24 - s * 8, -54); c.moveTo(14, -80); c.lineTo(30, -70); c.stroke();
+    c.save(); c.translate(32, -70); c.rotate(e.st === 'amigo' ? -0.4 : -0.9 + Math.sin(tempo * 3) * 0.2);
+    c.fillStyle = '#adb5bd'; c.fillRect(-4, -46, 8, 46); c.beginPath(); c.arc(0, -50, 12, Math.PI * 0.15, Math.PI * 1.85); c.lineTo(0, -50); c.closePath(); c.fill();
+    c.restore();
+    c.lineCap = 'butt';
+    // a cabeça com boné e bigode
+    circ(c, 2, -102, 15, '#f1c27d');
+    c.fillStyle = '#000'; c.fillRect(6, -107, 3, 4); c.fillRect(12, -107, 3, 4);
+    c.fillStyle = '#5e3023'; c.beginPath(); c.ellipse(10, -96, 9, 3.5, 0, 0, TAU); c.fill();
+    if (e.st === 'amigo') { c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(10, -93, 4, 0.2, Math.PI - 0.2); c.stroke(); }
+    c.fillStyle = '#277da1'; c.beginPath(); c.arc(2, -108, 15, Math.PI, TAU); c.fill(); c.fillRect(2, -110, 24, 5);
+    c.restore();
+    if (e.st === 'colado') { c.fillStyle = 'rgba(255,255,255,0.95)'; c.beginPath(); c.ellipse(e.x, e.y - 8, 30, 12, 0, 0, TAU); c.fill(); desenhaBolaTeia(c, e.x, e.y - 8, 14, 0); }
+    if (e.st === 'tonto') estrelasTonto(c, e.x, e.y - 124, t);
+    if (e.st === 'amigo') { c.font = '22px sans-serif'; c.textAlign = 'center'; c.fillText('🔧💚', e.x, e.y - 132 - Math.abs(Math.sin(t * 3)) * 8); }
+  }
+
+  /* ---------------- desenhar o parque ---------------- */
+  function desenhaParqueDiv(c, t, x0, x1) {
+    const h = heroi;
+    // relva
+    const gx1 = Math.min(x1, 0);
+    if (gx1 > x0) { c.fillStyle = '#80b918'; c.fillRect(x0, -4, gx1 - x0, 38); c.fillStyle = '#55a630'; for (let x = Math.floor(x0 / 40) * 40; x < gx1; x += 40) c.fillRect(x, -8, 6, 8); }
+    // árvores
+    [-4250, -3330, -1480, -560, -230].forEach(function (x, k) {
+      if (x < x0 - 100 || x > x1 + 100) return;
+      c.fillStyle = '#7f5539'; c.fillRect(x - 10, -120, 20, 120);
+      circ(c, x, -150, 60, '#55a630'); circ(c, x - 40, -120, 40, '#2b9348'); circ(c, x + 40, -125, 42, '#2b9348');
+    });
+    // o arco da entrada
+    if (x0 < 120 && x1 > -360) {
+      c.fillStyle = '#ff70a6'; c.fillRect(-330, -300, 26, 300); c.fillRect(-40, -300, 26, 300);
+      c.fillStyle = '#ffd670'; rr(c, -350, -350, 356, 66, 20); c.fill();
+      c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#d00000'; c.fillText('🎡 PARQUE DE DIVERSÕES 🎢', -172, -306);
+      for (let i = 0; i < 12; i++) circ(c, -340 + i * 30, -350, 6, Math.floor(t * 4 + i) % 2 ? '#ffffff' : '#ff595e');
+    }
+    if (x0 < 160 && x1 > -40) { c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('⬅ 🎡', 120, -200); }
+    // ---- a montanha-russa ----
+    if (x0 < MR_EST + 200 && x1 > XMIN) desenhaMontanha(c, t);
+    // ---- a roda gigante ----
+    if (x0 < RODA.cx + 420 && x1 > RODA.cx - 420) desenhaRoda(c, t);
+    // ---- os carrinhos de choque ----
+    if (x0 < ARENA.x1 + 50 && x1 > ARENA.x0 - 50) desenhaArena(c, t);
+    // ---- a barraca do tiro às latas ----
+    if (x0 < BARRACA.x + 250 && x1 > BARRACA.x - 250) desenhaBarraca(c, t);
+    // ---- o carrossel ----
+    if (x0 < CARROSSEL.x + 300 && x1 > CARROSSEL.x - 300) desenhaCarrossel(c, t);
+    // ---- o algodão doce ----
+    if (x0 < DOCE.x + 150 && x1 > DOCE.x - 150) {
+      const x = DOCE.x;
+      c.fillStyle = '#90e0ef'; rr(c, x - 70, -110, 140, 100, 10); c.fill();
+      c.fillStyle = '#fff'; c.fillRect(x - 70, -60, 140, 10);
+      circ(c, x - 45, -8, 14, '#495057'); circ(c, x + 45, -8, 14, '#495057');
+      c.fillStyle = '#ff70a6'; c.beginPath(); c.moveTo(x - 85, -110); c.lineTo(x + 85, -110); c.lineTo(x + 60, -170); c.lineTo(x - 60, -170); c.closePath(); c.fill();
+      circ(c, x - 20, -135, 22, '#ffc8dd'); circ(c, x + 8, -142, 18, '#ffafcc'); circ(c, x + 30, -130, 16, '#ffc8dd');
+      // o senhor do algodão doce
+      circ(c, x + 100, -95, 14, '#e0ac69'); c.fillStyle = '#fff'; rr(c, x + 86, -82, 28, 48, 8); c.fill();
+      c.fillStyle = '#fff'; c.fillRect(x + 90, -114, 20, 8); c.fillRect(x + 94, -124, 12, 12);
+      c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#d00000'; c.fillText('🍭', x, -180);
+    }
+  }
+  function desenhaMontanha(c, t) {
+    const mr = dv.mr, P = mr.pts;
+    const bur = mr.buraco;
+    const partido = function (p) { return mr.estragada && Math.abs(p.s - bur.s) < 55; };
+    // os postes
+    c.strokeStyle = '#8d99ae'; c.lineWidth = 7;
+    for (let k = 0; k < P.length; k += 3) { const p = P[k]; if (p.y < -30) { c.beginPath(); c.moveTo(p.x, p.y + 8); c.lineTo(p.x, 0); c.stroke(); } }
+    // a volta, lá atrás
+    c.strokeStyle = '#6c757d'; c.lineWidth = 9; c.beginPath();
+    P.forEach(function (p, k) { if (!p.ida) { if (P[k - 1] && P[k - 1].ida) c.moveTo(P[k - 1].x, P[k - 1].y); c.lineTo(p.x, p.y); } });
+    c.lineTo(P[0].x, P[0].y); c.stroke();
+    // a ida, com os carris vermelhos
+    [['#9d0208', 12], ['#ff595e', 6]].forEach(function (st) {
+      c.strokeStyle = st[0]; c.lineWidth = st[1]; c.beginPath();
+      let liga = false;
+      P.forEach(function (p) {
+        if (!p.ida || partido(p)) { liga = false; return; }
+        if (!liga) { c.moveTo(p.x, p.y); liga = true; } else c.lineTo(p.x, p.y);
+      });
+      c.stroke();
+    });
+    if (mr.estragada) {
+      // o buraco: faíscas e as teias que já lá estão
+      for (let i = 0; i < bur.teias; i++) { c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 3; c.beginPath(); c.moveTo(bur.x + 45, bur.y + 30 - i * 14); c.lineTo(bur.x - 45, bur.y - 30 - i * 12); c.stroke(); }
+      if (Math.sin(t * 9) > 0) { circ(c, bur.x + rnd(-30, 30), bur.y + rnd(-30, 30), 4, '#ffd60a'); circ(c, bur.x + rnd(-30, 30), bur.y + rnd(-30, 30), 3, '#fff'); }
+      c.font = '40px sans-serif'; c.textAlign = 'center'; c.fillText('🔧', bur.x - 70, bur.y + 10 + Math.sin(t * 4) * 5);
+      c.font = 'bold 24px sans-serif'; c.fillStyle = '#ff4d6d'; c.fillText('⚠️ ' + bur.teias + '/' + bur.precisa, bur.x + 90, bur.y);
+    }
+    // a estação
+    c.fillStyle = '#ffbe0b'; c.fillRect(MR_EST - 180, -60, 230, 14);
+    c.fillStyle = '#fb5607'; c.beginPath(); c.moveTo(MR_EST - 200, -200); c.lineTo(MR_EST + 70, -200); c.lineTo(MR_EST + 40, -240); c.lineTo(MR_EST - 170, -240); c.closePath(); c.fill();
+    c.fillStyle = '#8d99ae'; c.fillRect(MR_EST - 190, -200, 10, 140); c.fillRect(MR_EST + 52, -200, 10, 140);
+    c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('🎢', MR_EST - 65, -210);
+    // o carrinho (se o Aranhão vai sentado, desenha-se por cima dele)
+    if (!(heroi.passeio && heroi.passeio.tipo === 'montanha' && !heroi.passeio.pendurado)) desenhaCarrinhoMR(c, t);
+  }
+  function desenhaCarrinhoMR(c, t) {
+    const cp = posMR(dv.mr.s);
+    c.save(); c.translate(cp.x, cp.y); c.rotate(cp.rot); c.scale(cp.dir, 1);
+    if (!cp.ida) c.scale(0.85, 0.85);
+    c.fillStyle = '#d00000'; rr(c, -55, -48, 110, 44, 14); c.fill();
+    c.fillStyle = '#ffd60a'; c.fillRect(-55, -30, 110, 8);
+    c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(55, -48); c.quadraticCurveTo(80, -40, 62, -8); c.lineTo(55, -8); c.closePath(); c.fill();
+    circ(c, -30, -4, 9, '#343a40'); circ(c, 30, -4, 9, '#343a40');
+    c.restore();
+  }
+  function desenhaRoda(c, t) {
+    const R = RODA.R, cx = RODA.cx, cy = RODA.cy;
+    c.strokeStyle = '#6c757d'; c.lineWidth = 16;
+    c.beginPath(); c.moveTo(cx - 200, 0); c.lineTo(cx, cy); c.lineTo(cx + 200, 0); c.stroke();
+    c.strokeStyle = '#ff70a6'; c.lineWidth = 10; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke();
+    c.strokeStyle = '#ffafcc'; c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, R * 0.6, 0, TAU); c.stroke();
+    c.strokeStyle = '#ced4da'; c.lineWidth = 4;
+    for (let k = 0; k < 16; k++) { const a = dv.rodaRot + k * TAU / 16; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + R * Math.cos(a), cy + R * Math.sin(a)); c.stroke(); }
+    circ(c, cx, cy, 26, '#ffd60a');
+    for (let k = 0; k < 16; k++) { const a = dv.rodaRot + k * TAU / 16; circ(c, cx + R * Math.cos(a), cy + R * Math.sin(a), 6, Math.floor(t * 3 + k) % 2 ? '#fff' : '#ffd60a'); }
+    for (let k = 0; k < 8; k++) desenhaGondola(c, k, false);
+  }
+  function desenhaGondola(c, k, frente) {
+    const g = gondola(k), cores = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93', '#ff924c', '#52a675', '#4267ac'];
+    c.strokeStyle = '#495057'; c.lineWidth = 4; c.beginPath(); c.moveTo(g.x, g.y); c.lineTo(g.x, g.y + 18); c.stroke();
+    c.fillStyle = cores[k];
+    if (!frente) { rr(c, g.x - 40, g.y + 14, 80, 10, 5); c.fill(); }
+    rr(c, g.x - 42, g.y + 22, 84, 34, 10); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(g.x - 34, g.y + 28, 68, 6);
+  }
+  function desenhaArena(c, t) {
+    const a = ARENA;
+    c.fillStyle = '#5a189a'; c.fillRect(a.x0, -16, a.x1 - a.x0, 16);
+    c.fillStyle = '#7b2cbf'; c.fillRect(a.x0, -260, 14, 244); c.fillRect(a.x1 - 14, -260, 14, 244);
+    c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 2;
+    for (let x = a.x0; x <= a.x1; x += 30) { c.beginPath(); c.moveTo(x, -260); c.lineTo(x + 15, -250); c.stroke(); }
+    c.fillStyle = '#ff006e'; rr(c, a.x0 - 10, -290, a.x1 - a.x0 + 20, 34, 10); c.fill();
+    c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('🚙 CARRINHOS DE CHOQUE 🚙', (a.x0 + a.x1) / 2, -265);
+    dv.choques.forEach(function (k) { if (!(heroi.passeio && heroi.passeio.c === k)) desenhaChoque(c, k, t, false); });
+  }
+  function desenhaChoque(c, k, t, soFrente) {
+    const x = k.x, y = -16;
+    if (!soFrente) {
+      c.strokeStyle = '#adb5bd'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - k.dir * 30, y - 40); c.lineTo(x - k.dir * 30, -258); c.stroke();
+      if (Math.sin(t * 20 + x) > 0.6) circ(c, x - k.dir * 30, -258, 6, '#ffd60a');
+      if (k.menino) {
+        circ(c, x + k.dir * 4, y - 66, 15, k.pele);
+        c.fillStyle = k.cab; c.beginPath(); c.arc(x + k.dir * 4, y - 70, 15, Math.PI, TAU); c.fill();
+        c.fillStyle = '#000'; c.fillRect(x + k.dir * 10, y - 70, 3, 3);
+        c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(x + k.dir * 8, y - 62, 4, 0.2, Math.PI - 0.2); c.stroke();
+      }
+    }
+    c.fillStyle = '#212529'; rr(c, x - 56, y - 26, 112, 26, 13); c.fill();
+    c.fillStyle = k.cor; rr(c, x - 48, y - 52, 96, 36, 12); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(x - 38, y - 46, 76, 6);
+  }
+  function desenhaBarraca(c, t) {
+    const x = BARRACA.x;
+    c.fillStyle = '#ffe5ec'; c.fillRect(x - 150, -260, 300, 200);
+    for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#ef233c'; c.fillRect(x - 160 + i * 32, -290, 32, 40); }
+    c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ef233c'; c.fillText('🎯 TIRO ÀS LATAS 🧸', x, -298);
+    c.fillStyle = '#8d6e63'; c.fillRect(x - 70, -83, 140, 8);
+    // os peluches pendurados (o prémio)
+    ['🧸', '🐶', '🐻', '🦄'].forEach(function (p, i) { c.font = '28px sans-serif'; c.fillText(p, x - 105 + i * 70, -215); });
+    dv.latas.forEach(function (l) {
+      if (l.cai && l.t > 1.4) return;
+      c.save(); c.translate(l.x, l.y); c.rotate(l.rot);
+      c.fillStyle = l.cor; rr(c, -13, -34, 26, 34, 4); c.fill();
+      c.fillStyle = '#e9ecef'; c.fillRect(-13, -30, 26, 4); c.fillRect(-13, -8, 26, 4);
+      c.restore();
+    });
+    c.fillStyle = '#9c6644'; c.fillRect(x - 160, -60, 320, 60);
+    c.fillStyle = '#7f5539'; c.fillRect(x - 160, -60, 320, 8);
+  }
+  function desenhaCarrossel(c, t) {
+    const X = CARROSSEL.x, h = heroi;
+    c.fillStyle = '#fcbf49'; c.beginPath(); c.ellipse(X, -24, CARROSSEL.R + 40, 26, 0, 0, TAU); c.fill();
+    c.fillStyle = '#f77f00'; c.fillRect(X - CARROSSEL.R - 40, -24, (CARROSSEL.R + 40) * 2, 20);
+    const lista = [];
+    for (let k = 0; k < 6; k++) lista.push(Object.assign({ k: k }, cavalo(k)));
+    lista.sort(function (a, b) { return a.z - b.z; });
+    let poste = false;
+    lista.forEach(function (cv) {
+      if (!poste && cv.z >= 0) { poste = true; c.fillStyle = '#e9c46a'; c.fillRect(X - 14, -300, 28, 280); }
+      desenhaCavalo(c, cv, t);
+      if (h.passeio && h.passeio.tipo === 'carrossel' && h.passeio.k === cv.k) desenhaHeroi(c, h, t);
+    });
+    if (!poste) { c.fillStyle = '#e9c46a'; c.fillRect(X - 14, -300, 28, 280); }
+    // o telhado às riscas
+    for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#e63946'; c.beginPath(); c.moveTo(X, -380); c.lineTo(X - CARROSSEL.R - 40 + i * (CARROSSEL.R + 40) / 4, -300); c.lineTo(X - CARROSSEL.R - 40 + (i + 1) * (CARROSSEL.R + 40) / 4, -300); c.closePath(); c.fill(); }
+    circ(c, X, -384, 10, '#ffd60a');
+  }
+  function desenhaCavalo(c, cv, t) {
+    const s = 0.8 + 0.2 * (cv.z + 1) / 2, d = cv.z >= 0 ? 1 : -1;
+    const cores = ['#ffffff', '#ffafcc', '#bde0fe', '#caffbf', '#ffd6a5', '#cdb4db'];
+    c.strokeStyle = '#ced4da'; c.lineWidth = 4; c.beginPath(); c.moveTo(cv.x, -300); c.lineTo(cv.x, -24); c.stroke();
+    c.save(); c.translate(cv.x, cv.y); c.scale(d * s, s);
+    if (cv.z < 0) c.globalAlpha = 0.8;
+    c.fillStyle = cores[cv.k];
+    c.beginPath(); c.ellipse(0, 0, 44, 20, 0, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(30, -6); c.lineTo(52, -40); c.lineTo(68, -34); c.lineTo(46, 4); c.closePath(); c.fill();
+    c.beginPath(); c.ellipse(62, -38, 16, 10, 0.3, 0, TAU); c.fill();
+    c.strokeStyle = cores[cv.k]; c.lineWidth = 7; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-28, 12); c.lineTo(-38, 40); c.moveTo(28, 12); c.lineTo(40, 38); c.stroke(); c.lineCap = 'butt';
+    c.fillStyle = '#e63946'; c.beginPath(); c.ellipse(-4, -18, 16, 6, 0, 0, TAU); c.fill();
+    c.fillStyle = '#9d4edd'; c.beginPath(); c.moveTo(44, -46); c.lineTo(34, -20); c.lineTo(40, -18); c.closePath(); c.fill();
+    c.fillStyle = '#000'; circ(c, 66, -42, 3, '#000');
+    c.globalAlpha = 1;
+    c.restore();
+  }
+  /* o que fica por cima do Aranhão quando ele vai sentado: o carrinho, a cabine ou o carrinho de choque */
+  function desenhaFrente(c, t) {
+    const h = heroi, p = h.passeio;
+    if (!p) return;
+    if (p.tipo === 'montanha') {
+      if (p.pendurado) {
+        const cp = posMR(dv.mr.s);
+        c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.beginPath(); c.moveTo(h.x + h.dir * 20, h.y - 120); c.lineTo(cp.x, cp.y - 40); c.stroke();
+      } else desenhaCarrinhoMR(c, t);
+    }
+    if (p.tipo === 'roda') desenhaGondola(c, p.k, true);
+    if (p.tipo === 'choque') desenhaChoque(c, p.c, t, true);
+  }
+
   /* ---------------- A LUTA ---------------- */
   // pedido do Isaac: "andamos à vontade e depois lutamos". Os vilões estão calmos até começar a luta.
   function lutavel(e) {
     if (e.tipo === 'gigante') return gigAcordou && e.st === 'livre';
-    return (e.tipo === 'ladrao' || e.tipo === 'pintor') && e.st === 'livre';
+    return (e.tipo === 'ladrao' || e.tipo === 'pintor' || e.tipo === 'parafusao') && e.st === 'livre';
   }
   function rivalPerto() {
     const h = heroi;
-    if (h.st === 'agua') return null;
+    if (h.st === 'agua' || h.st === 'passeio' || h.st === 'roda') return null;
     let melhor = null, md = 1e9;
     viloes.forEach(function (e) {
       if (!lutavel(e)) return;
@@ -1097,7 +1782,8 @@
   const DESAFIOS = {
     ladrao: ['Ei, Aranhão! Anda lutar comigo!', 'Aposto que não me ganhas!', 'Vem cá, Aranhão! Eu sou muito forte!', 'Ah ah! Luta comigo se fores capaz!'],
     pintor: ['Sou o Pintamuros! Anda lutar comigo lá em cima!'],
-    gigante: ['Sou o Gigante Betoneira! Anda cá lutar comigo, Aranhão!']
+    gigante: ['Sou o Gigante Betoneira! Anda cá lutar comigo, Aranhão!'],
+    parafusao: ['Ah ah! Eu sou o Parafusão e desparafusei a montanha-russa! Luta comigo!']
   };
   function desafia(e) {
     if (e.desafiou || luta || falaT > 0) return;
@@ -1113,7 +1799,7 @@
     luta = { e: e, t: 0 };
     stats.lutas++;
     if (e.tipo !== 'gigante') {
-      e.fzMax = e.tipo === 'pintor' ? 12 : 10;
+      e.fzMax = e.tipo === 'pintor' ? 12 : e.tipo === 'parafusao' ? 11 : 10;
       if (e.fz == null || e.fz <= 0) e.fz = e.fzMax;
       e.ataque = null; e.guarda = 0; e.acd = 0.8; e.atordoa = 0; e.combo = 0; e.comboT = 0; e.colImune = 0; e.cansado = false; e.trepa = null;
     } else { e.cd = 1.2; e.lamaCd = 2.5; e.golpe = 0; }
@@ -1251,7 +1937,7 @@
         e.acd = rnd(2.0, 2.8);
         const T = 0.8, tx = h.x - e.x, ty = (h.y - 70) - (e.y - 60);
         if (e.tipo === 'pintor') tiros.push({ tipo: 'tinta', x: e.x, y: e.y - 70, vx: tx / T, vy: (ty - 0.5 * 1300 * T * T) / T, g: 1300, age: 0, cor: ['#ff006e', '#8338ec', '#ffbe0b', '#3a86ff'][Math.floor(Math.random() * 4)] });
-        else tiros.push({ tipo: 'tomate', x: e.x, y: e.y - 60, vx: tx / T, vy: (ty - 0.5 * 1300 * T * T) / T, g: 1300, age: 0 });
+        else tiros.push({ tipo: e.tipo === 'parafusao' ? 'porca' : 'tomate', x: e.x, y: e.y - 60, vx: tx / T, vy: (ty - 0.5 * 1300 * T * T) / T, g: 1300, age: 0 });
         sfx('pop');
       }
     }
@@ -1259,7 +1945,7 @@
     limitaLuta(e);
   }
   function limitaLuta(e) {
-    if (e.x < e.z0 - 400) { e.x = e.z0 - 400; e.vx = Math.abs(e.vx) * 0.3; }
+    if (e.x < Math.max(XMIN + 60, e.z0 - 400)) { e.x = Math.max(XMIN + 60, e.z0 - 400); e.vx = Math.abs(e.vx) * 0.3; }
     if (e.x > e.z1 + 400) { e.x = e.z1 + 400; e.vx = -Math.abs(e.vx) * 0.3; }
   }
 
@@ -1269,6 +1955,7 @@
       const b = bolas[i];
       b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 200 * dt;
       let fim = b.age > DIF.BOLA_T || b.y > 0;
+      if (!fim && !b.amigo) fim = bolaNoParque(b);
       if (!fim) {
         for (let j = 0; j < viloes.length; j++) {
           const e = viloes[j];
@@ -1308,7 +1995,7 @@
       if (c.pulo > 0) c.pulo -= dt;
       if (c.estado === 'voa') {
         c.vy += DIF.GRAV * 0.8 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vx * 0.004 * dt;
-        c.x = clamp(c.x, 60, MW - 60);
+        c.x = clamp(c.x, XMIN + 60, MW - 60);
         if (c.y > 0 && c.x < MAR_X0 + 60 && c.x > MAR_X0 - 80) c.x = MAR_X0 + 60;
         viloes.forEach(function (e) {
           if (e.st === 'amigo' || e.st === 'embrulhado' || e.st === 'preso' || e.st === 'dorme' || e.st === 'caido') return;
@@ -1510,6 +2197,7 @@
       c.fillStyle = '#6c757d'; c.fillRect(x0, 30, rx1 - x0, 6);
     }
     if (x1 > MAR_X0 - 50) desenhaMar(c, t, x0, x1, ybot);
+    if (x0 < 300) desenhaParqueDiv(c, t, x0, x1);
     // candeeiros e bancas
     for (let xx = Math.floor(x0 / 520) * 520 + 260; xx < Math.min(x1, MAR_X0 - 60); xx += 520) desenhaCandeeiro(c, xx);
     if (x0 < 2950 && x1 > 1250) desenhaBancas(c, x0, x1);
@@ -1523,12 +2211,14 @@
     // vilões
     viloes.forEach(function (e) { if (e.st !== 'preso' && e.x > x0 - 300 && e.x < x1 + 300) desenhaVilao(c, e, t); });
     // o Aranhão e a teia
-    desenhaHeroi(c, heroi, t);
+    if (!(heroi.passeio && heroi.passeio.tipo === 'carrossel')) desenhaHeroi(c, heroi, t);
+    desenhaFrente(c, t);
     if (x1 > MAR_X0) {   // a água por cima de quem está lá dentro
       c.fillStyle = 'rgba(30,110,200,0.22)'; c.fillRect(Math.max(x0, MAR_X0), SUP, x1 - Math.max(x0, MAR_X0), FUNDO - SUP);
       c.fillStyle = 'rgba(255,255,255,0.7)';
       mar.bolhas.forEach(function (b) { c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.fill(); });
     }
+    if (x1 > MAR_X0 - 900) desenhaResgate(c, t);
     if (heroi.carro) { const cr = heroi.carro; desenhaCarro(c, cr.x, cr.y, cr.cor, 'normal', Math.sin(t * 3) * 0.05, cr.bloqueia, t); }
     if (heroi.gato) desenhaGato(c, gato.x, gato.y, t, true);
     // bolas de teia e tiros
@@ -1844,6 +2534,7 @@
     if (tr.tipo === 'tomate') { circ(c, tr.x, tr.y, 11, '#e63946'); c.fillStyle = '#2b9348'; c.fillRect(tr.x - 3, tr.y - 14, 6, 5); }
     else if (tr.tipo === 'laser') { circ(c, tr.x, tr.y, 9, 'rgba(255,77,109,0.9)'); circ(c, tr.x, tr.y, 4, '#fff'); }
     else if (tr.tipo === 'tinta') { circ(c, tr.x, tr.y, 13, tr.cor); c.strokeStyle = '#333'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(tr.x, tr.y + 13); c.lineTo(tr.x, tr.y + 22); c.stroke(); }
+    else if (tr.tipo === 'porca') { c.save(); c.translate(tr.x, tr.y); c.rotate(tr.age * 12); c.fillStyle = '#adb5bd'; c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.lineTo(Math.cos(a) * 11, Math.sin(a) * 11); } c.closePath(); c.fill(); circ(c, 0, 0, 4, '#495057'); c.restore(); }
     else if (tr.tipo === 'lama') { circ(c, tr.x, tr.y, 20, '#7f5539'); circ(c, tr.x - 6, tr.y - 6, 7, '#9c6644'); }
   }
 
@@ -1872,6 +2563,7 @@
       desenhaBolaTeia(c, h.corda.x, h.corda.y, 10, 0);
     }
     c.save(); c.translate(h.x, h.y);
+    if (h.rot) c.rotate(h.rot);
     if (h.inv > 0 && h.inv < 1.2 && Math.floor(t * 12) % 2) c.globalAlpha = 0.7;
     c.scale(h.dir, 1);
     const verde = h.pintado > 0 ? '#ff7eb6' : h.lama > 0 ? '#8d6e4a' : '#36c752';
@@ -1894,6 +2586,11 @@
       const s = Math.sin(t * 6), fundo = h.y >= FUNDO - 1;
       if (fundo && Math.abs(h.vx) > 30) { const w = Math.sin(h.passo * 6); pa = w * 0.5; pb = -w * 0.5; da = 0.3; db = 0.3; bA = 1.2 - w * 0.5; bB = 1.2 + w * 0.5; }
       else if (!fundo) { pa = s * 0.4; pb = -s * 0.4; da = 0.5; db = 0.5; bA = -0.5 + s * 0.6; bB = -0.5 - s * 0.6; incl = Math.abs(h.vx) > 60 ? 0.6 : 0.1; }
+    }
+    else if (h.st === 'roda') { const s = Math.sin(h.passo); pa = -0.6 + s * 0.4; pb = -0.2 - s * 0.4; da = 1.0; db = 1.0; bA = -1.6 + s * 0.5; bB = -1.6 - s * 0.5; }
+    else if (h.st === 'passeio') {
+      if (h.passeio.pendurado) { bA = -1.75; bB = -1.3; pa = 0.5; pb = -0.4; da = 0.5; db = 0.8; incl = -0.2; }
+      else { c.translate(0, 24); pa = -1.35; pb = -1.2; da = 1.35; db = 1.35; bA = 0.55; bB = 0.8; if (h.passeio.tipo === 'montanha' && Math.sin(t * 7) > 0.3) { bA = -1.9; bB = -2.1; } }
     }
     if (h.carro) { bA = -1.57; bB = -1.57; }
     if (h.socoT > 0) bA = -0.05;
@@ -1935,6 +2632,11 @@
     braco(c, 26, -100, bA, h.socoT > 0 ? 66 : 48, verde);
     if (h.socoT > 0) { c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 4; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(60, -112 + i * 12); c.lineTo(92, -112 + i * 12); c.stroke(); } }
     c.restore();
+    if (h.doce > 0) {   // o algodão doce na mão
+      const bx = h.x - h.dir * 34, by = h.y - (h.st === 'passeio' && !h.passeio.pendurado ? 70 : 96);
+      c.strokeStyle = '#f1faee'; c.lineWidth = 3; c.beginPath(); c.moveTo(bx, by + 10); c.lineTo(bx, by + 36); c.stroke();
+      circ(c, bx, by, 17, '#ffafcc'); circ(c, bx - 10, by - 6, 11, '#ffc8dd'); circ(c, bx + 9, by - 8, 10, '#ffc8dd');
+    }
     if (h.chuteT > 0) { c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 4; for (let i = 0; i < 3; i++) { const xx = h.x + h.dir * 85; c.beginPath(); c.moveTo(xx, h.y - 58 + i * 10); c.lineTo(xx + h.dir * 30, h.y - 58 + i * 10); c.stroke(); } }
     if (h.defende) {
       c.fillStyle = 'rgba(100,180,255,0.25)'; c.strokeStyle = 'rgba(160,215,255,0.9)'; c.lineWidth = 4;
@@ -1949,8 +2651,9 @@
     if (e.tipo === 'ladrao') desenhaLadrao(c, e, t);
     else if (e.tipo === 'robo') desenhaRobo(c, e, t);
     else if (e.tipo === 'pintor') desenhaPintor(c, e, t);
+    else if (e.tipo === 'parafusao') desenhaParafusao(c, e, t);
     else desenhaGigante(c, e, t);
-    if (e.tipo === 'ladrao' || e.tipo === 'pintor') desenhaLutador(c, e, t);
+    if (e.tipo === 'ladrao' || e.tipo === 'pintor' || e.tipo === 'parafusao') desenhaLutador(c, e, t);
     // ⚔️ por cima de quem quer lutar
     if (!luta && lutavel(e) && rivalPerto() === e) {
       const yy = e.y - (e.tipo === 'gigante' ? 450 : 135) - Math.abs(Math.sin(t * 4)) * 10;
@@ -2101,7 +2804,7 @@
 
   /* ---------------- o HUD ---------------- */
   function desenhaSeta(c, t) {
-    if (luta) return;
+    if (luta || heroi.x < 0) return;
     const a = alvoMissao();
     if (!a) return;
     const k = camk, sx = (a.x - camx) * k + G.W / 2, sy = (a.y - camy) * k + G.H / 2;
@@ -2147,15 +2850,17 @@
     if (ganhou) txt = '🏆 A CIDADE ESTÁ SALVA!';
     else if (a) { const m = missao(a.m); txt = m.ic + ' ' + m.nome + '  ' + progresso(m.id); }
     else txt = '🕷️ Anda pela cidade!';
-    if (heroi.st === 'agua' && !ganhou) txt = '🌊 O MAR  🐚 ' + mar.achadas + '/' + mar.perolas.length + (mar.bau.aberto ? '  💰' : '');
+    if (heroi.st === 'agua' && !ganhou) txt = (mar.resgate && mar.resgate.fase === 'boia' ? '🛟 Agarra a boia dos amigos!  ' : '🌊 O MAR  ') + '🐚 ' + mar.achadas + '/' + mar.perolas.length + (mar.bau.aberto ? '  💰' : '');
+    else if (heroi.x < 0 && !luta) txt = dicaParque();
     else if (luta) { const e = luta.e; txt = '⚔️ LUTA!  ' + (e.tipo === 'gigante' ? (e.st === 'caido' ? '🕸️ ' + e.embrulhos + '/' + DIF.GIG_EMBRULHOS : '💪 ' + e.forca) : e.cansado ? '😵 TEIA! 🎯' : '💪 ' + Math.ceil(e.fz)); }
     else if (rivalPerto()) txt = '⚔️ Carrega nas espadas para lutar!';
     c.fillText(txt, x0 + 10, y0 + 60);
     // a cidade em ponto pequenino
     const mx0 = x0 + 10, mw = w - 20, my = y0 + 74;
-    ZONAS.forEach(function (z) { c.fillStyle = z.cor; c.fillRect(mx0 + z.x0 / MW * mw, my, (z.x1 - z.x0) / MW * mw, 8); });
-    if (a) { c.fillStyle = '#ff4d6d'; c.fillRect(mx0 + a.x / MW * mw - 2, my - 3, 4, 14); }
-    circ(c, mx0 + heroi.x / MW * mw, my + 4, 6, '#36c752'); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(mx0 + heroi.x / MW * mw, my + 4, 6, 0, TAU); c.stroke();
+    const LW = MW - XMIN, mxx = function (x) { return mx0 + (x - XMIN) / LW * mw; };
+    ZONAS.forEach(function (z) { c.fillStyle = z.cor; c.fillRect(mxx(z.x0), my, (z.x1 - z.x0) / LW * mw, 8); });
+    if (a && !luta) { c.fillStyle = '#ff4d6d'; c.fillRect(mxx(a.x) - 2, my - 3, 4, 14); }
+    circ(c, mxx(heroi.x), my + 4, 6, '#36c752'); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(mxx(heroi.x), my + 4, 6, 0, TAU); c.stroke();
   }
 
   function desenhaBotoes(c, t) {
@@ -2218,6 +2923,10 @@
     alto: function () { return { x: gato.b.x, w: gato.b.w, h: gato.b.h }; },
     luta: function () { return luta ? { tipo: luta.e.tipo, st: luta.e.st, fz: luta.e.tipo === 'gigante' ? luta.e.forca : luta.e.fz, cansado: !!luta.e.cansado, ataque: luta.e.ataque ? luta.e.ataque.tipo : null } : null; },
     rival: function () { const r = rivalPerto(); return r ? r.tipo : null; },
+    parque: function () { return { estragada: dv.mr.estragada, teias: dv.mr.buraco.teias, s: Math.round(dv.mr.s), passeio: heroi.passeio ? heroi.passeio.tipo + (heroi.passeio.pendurado ? '+teia' : '') : null, st: heroi.st, latas: dv.latas.filter(function (l) { return !l.cai; }).length, peluches: heroi.peluches, doce: heroi.doce > 0, brinca: brincadeira() ? brincadeira().tipo : null, roda: rodaPerto() }; },
+    posMR: function (s) { return posMR(s); },
+    resgate: function () { const r = mar.resgate; return r ? { fase: r.fase, ajud: r.ajud.map(function (a) { return a.tipo; }), robos: r.robos, bx: Math.round(r.bx), by: Math.round(r.by) } : null; },
+    amigos: function (tipos) { viloes.forEach(function (e) { if (tipos.indexOf(e.tipo) >= 0) e.st = 'amigo'; }); },
     acordaGigante: function () { missoes.forEach(function (m) { if (m.id !== 'gigante') m.feito = true; }); }
   };
 

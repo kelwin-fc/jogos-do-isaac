@@ -48,7 +48,8 @@
   };
   const ARENAS = [
     { nome: 'A GARAGEM', fundo: 'garagem', ondas: [['basico'], ['basico', 'basico']], maxAtk: 1, cd: [1.6, 2.5], wind: 0.58, dano: 8, bloq: 0, lados: 'd' },
-    { nome: 'A CIDADE', fundo: 'cidade', ondas: [['basico', 'rapido'], ['rapido', 'basico', 'basico']], maxAtk: 2, cd: [1.35, 2.2], wind: 0.5, dano: 9, bloq: 0.1, lados: 'de' },
+    // a CIDADE é uma rua comprida: os mauzões aparecem pelo caminho e a luta começa ali mesmo
+    { nome: 'A CIDADE', fundo: 'cidade', comp: 7200, ondas: [[]], grupos: [['basico', 'rapido'], ['rapido', 'basico'], ['escudo', 'basico', 'rapido'], ['rapido', 'rapido', 'basico'], ['escudo', 'rapido', 'basico'], ['basico', 'escudo', 'rapido', 'rapido']], maxAtk: 2, cd: [1.15, 1.95], wind: 0.46, dano: 10, bloq: 0.15, lados: 'de' },
     { nome: 'O DESERTO', fundo: 'deserto', ondas: [['voador', 'basico'], ['rapido', 'voador', 'escudo']], maxAtk: 2, cd: [1.15, 1.95], wind: 0.46, dano: 10, bloq: 0.15, lados: 'de' },
     { nome: 'A FÁBRICA', fundo: 'fabrica', ondas: [['escudo', 'escudo', 'rapido'], ['voador', 'rapido', 'basico', 'escudo']], maxAtk: 3, cd: [1.0, 1.75], wind: 0.42, dano: 11, bloq: 0.22, lados: 'de' },
     { nome: 'A LUA', fundo: 'lua', ondas: [['rapido', 'escudo', 'voador'], ['chefe']], maxAtk: 2, cd: [0.95, 1.6], wind: 0.4, dano: 12, bloq: 0.25, lados: 'de' }
@@ -59,7 +60,7 @@
   const VISTAS = ['lado', 'tras', 'cima'];
   const NOMEVISTA = { lado: 'de lado', tras: 'de trás', cima: 'de cima' };
   function veiculo() { return P.forma === 'carro' || P.forma === 'moto'; }
-  const L = 1700;                     // o comprimento de cada arena
+  let L = 1700;                       // o comprimento da arena (a cidade é muito mais comprida)
   const AMARELO = '#ffd60a', AMARELO2 = '#f4a700', PRETO = '#1b1b1e', CINZA = '#6c757d';
 
   let tempo, falaT, stats, sa, arena, onda, ondaT, P, maus, amigos, tiros, parts, textos, raio;
@@ -156,9 +157,31 @@
     P = novoP();
     if (velho) { P.super = velho.super; }
     maus = []; amigos = []; tiros = []; parts = []; textos = [];
+    L = A().comp || 1700;
     camx = P.x;
     guardaArena(n);
     banner('ARENA ' + (n + 1) + ': ' + A().nome, 2400);
+    if (A().grupos) {
+      ondaT = 0;
+      A().grupos.forEach(function (g, gi) {
+        const x0 = 900 + gi * ((L - 1300) / (A().grupos.length - 1));
+        g.forEach(function (tipo, i) { maus.push(novoMau(tipo, x0 + i * 120, 'parado', (gi + i) % 2 ? 1 : -1)); });
+      });
+      diz('A cidade! Anda pela rua e procura os mauzões!', true);
+    }
+  }
+
+  // um robô mau novo; na cidade está 'parado' no passeio (lado = -1 ou 1) até nos aproximarmos
+  function novoMau(tipo, x, estado, lado) {
+    const T = TIPOS[tipo];
+    return {
+      tipo: tipo, T: T, x: x, h: tipo === 'voador' ? 170 : 0, face: -1,
+      hp: T.hp, estado: estado, espera: 0, alvoX: x,
+      acao: null, cd: rnd(0.6, 1.4), tonto: 0, flash: 0, kb: 0, ramCd: 0, semGuarda: 0, bloqT: 0, passo: rnd(0, TAU),
+      pecas: null, t: 0, fase: rnd(0, TAU), furia: false,
+      // a faixa só serve para o desenho (de trás e de cima): ao lado da estrada, para não ficar escondido atrás de nós
+      lane: lado ? lado * 1.5 : (Math.random() < 0.5 ? -1 : 1) * rnd(0.45, 0.85), laneAlvo: lado ? lado * rnd(0.45, 0.8) : null
+    };
   }
 
   function lancaOnda() {
@@ -166,12 +189,8 @@
     lista.forEach(function (tipo, i) {
       const T = TIPOS[tipo];
       const ladoE = A().lados.indexOf('e') >= 0 && i % 2 === 1;
-      const e = {
-        tipo: tipo, T: T, x: ladoE ? -90 : L + 90, h: tipo === 'voador' ? 170 : 0, face: ladoE ? 1 : -1,
-        hp: T.hp, estado: 'espera', espera: i * 0.9, alvoX: ladoE ? rnd(120, 360) : rnd(L - 360, L - 120),
-        acao: null, cd: rnd(0.6, 1.4), tonto: 0, flash: 0, kb: 0, ramCd: 0, semGuarda: 0, bloqT: 0, passo: rnd(0, TAU),
-        pecas: null, t: 0, fase: rnd(0, TAU), furia: false, lane: rnd(-0.5, 0.5)
-      };
+      const e = novoMau(tipo, ladoE ? -90 : L + 90, 'espera', 0);
+      e.face = ladoE ? 1 : -1; e.espera = i * 0.9; e.alvoX = ladoE ? rnd(120, 360) : rnd(L - 360, L - 120);
       maus.push(e);
     });
     if (lista.indexOf('chefe') >= 0) {
@@ -752,6 +771,21 @@
       e.flash = Math.max(0, e.flash - dt); e.ramCd = Math.max(0, e.ramCd - dt);
       e.semGuarda = Math.max(0, e.semGuarda - dt); e.bloqT = Math.max(0, e.bloqT - dt);
       if (e.estado === 'espera') { e.espera -= dt; if (e.espera <= 0) e.estado = 'entra'; return; }
+      if (e.estado === 'parado') {
+        // à espera no passeio a abanar os punhos; quando chegamos perto, salta para a rua e a luta começa
+        e.face = P.x > e.x ? 1 : -1;
+        if (Math.abs(P.x - e.x) < 560 && oficinaT <= 0) {
+          e.estado = 'mau'; e.cd = rnd(0.5, 1.1);
+          if (!dicas['grupo' + Math.round(e.x / 500)]) {
+            dicas['grupo' + Math.round(e.x / 500)] = 1;
+            banner('😠 Mauzões na rua!', 1500);
+            diz('Olha! Mauzões na cidade! Vamos lutar!', true);
+            sfx('horn');
+          }
+        }
+        return;
+      }
+      if (e.laneAlvo != null) e.lane += (e.laneAlvo - e.lane) * Math.min(1, dt * 3);
       if (e.estado === 'desmonta' || e.estado === 'monta') { atualizaPecas(e, dt); return; }
       if (e.estado === 'amigo') return;
       if (e.estado === 'entra') {
@@ -910,7 +944,8 @@
     else diz(['Desculpa! Agora sou teu amigo!', 'Obrigado, Robô Amarelo! Já sou bom!', 'Fiquei amigo!'][Math.floor(rnd(0, 3))]);
     // vai para a bancada torcer por nós
     const n = amigos.length;
-    amigos.push({ tipo: e.tipo, T: e.T, x: e.x, h: e.tipo === 'voador' ? 120 : 0, alvoX: 120 + ((n * 290) % (L - 240)), salto: 0, vh: 0, fase: rnd(0, TAU), face: 1 });
+    const alvoX = A().grupos ? clamp(e.x + rnd(-140, 140), 80, L - 80) : 120 + ((n * 290) % (L - 240));   // na cidade ficam ali na rua
+    amigos.push({ tipo: e.tipo, T: e.T, x: e.x, h: e.tipo === 'voador' ? 120 : 0, alvoX: alvoX, salto: 0, vh: 0, fase: rnd(0, TAU), face: 1 });
   }
 
   function atualizaAmigos(dt) {
@@ -928,7 +963,10 @@
     // quando a energia está fraca, um amigo atira-nos uma pilha
     if (!festa && oficinaT <= 0 && amigos.length && P.energia < 35 && pilhaCd <= 0) {
       pilhaCd = DIF.PILHA_CD;
-      const a = amigos[Math.floor(rnd(0, amigos.length))];
+      // atira-a o amigo mais perto (na cidade comprida pode estar longe de mais)
+      let a = null;
+      amigos.forEach(function (b) { if (Math.abs(b.x - P.x) < 900 && (!a || Math.abs(b.x - P.x) < Math.abs(a.x - P.x))) a = b; });
+      if (!a) return;
       const dx = P.x - a.x;
       tiros.push({ dono: 'amigo', tipo: 'pilha', x: a.x, h: 120, vx: dx / 1.1, vh: 600, vida: 3, t: 0, grav: true });
       sfx('hop');
@@ -1200,10 +1238,17 @@
     caixa(c, x - 18, y - 20, 38, 38, 12, AMARELO);           // o capacete
     caixa(c, x - 6, y - 26, 16, 9, 3, CINZA);                // a crista cinzenta
     caixa(c, x - 2, y - 9, 24, 22, 6, PRETO, false);         // a cara
-    const pis = Math.sin(t * 3) > 0.97 ? 0.2 : 1;
-    c.fillStyle = '#4cc9f0';
-    c.fillRect(x + 2, y - 5, 7, 6 * pis); c.fillRect(x + 12, y - 5, 7, 6 * pis);
+    olhos(c, x + 5.5, x + 15.5, y - 2, 4.2);
     caixa(c, x + 4, y + 5, 14, 5, 2, '#adb5bd', false);      // a boca de grelha
+  }
+  // os olhos do Robô Amarelo: azuis, a brilhar, SEMPRE à vista (o Isaac disse que ele "andava sem olhos")
+  function olhos(c, x1, x2, y, r) {
+    c.save();
+    c.fillStyle = 'rgba(76,201,240,0.35)';
+    c.beginPath(); c.arc(x1, y, r * 2, 0, TAU); c.arc(x2, y, r * 2, 0, TAU); c.fill();
+    circ(c, x1, y, r, '#4cc9f0'); circ(c, x2, y, r, '#4cc9f0');
+    circ(c, x1 + r * 0.3, y - r * 0.3, r * 0.45, '#ffffff'); circ(c, x2 + r * 0.3, y - r * 0.3, r * 0.45, '#ffffff');
+    c.restore();
   }
 
   function desenhaRobo(c, p, t) {
@@ -1265,7 +1310,7 @@
     // o vidro escuro
     c.beginPath(); c.moveTo(-20, -50); c.quadraticCurveTo(-4, -66, 22, -62); c.lineTo(40, -48); c.closePath();
     c.fillStyle = '#212529'; c.fill(); c.strokeStyle = PRETO; c.lineWidth = 2; c.stroke();
-    c.fillStyle = '#4cc9f0'; c.fillRect(6, -58, 5, 5); c.fillRect(15, -58, 5, 5);   // os olhos do robô lá dentro
+    olhos(c, 8, 19, -56, 3.6);   // os olhos do robô lá dentro
     // a asa de trás preta
     caixa(c, -86, -58, 24, 7, 2, PRETO, false);
     c.fillStyle = PRETO; c.fillRect(-77, -52, 4, 10);
@@ -1350,7 +1395,7 @@
     c.fillStyle = AMARELO; c.fill(); c.strokeStyle = PRETO; c.lineWidth = 3; c.stroke();
     caixa(c, -60, -38, 60, 7, 3, PRETO, false);
     c.beginPath(); c.ellipse(28, -46, 22, 11, 0, Math.PI, TAU); c.fillStyle = '#1d3557'; c.fill(); c.strokeStyle = PRETO; c.lineWidth = 2; c.stroke();
-    c.fillStyle = '#4cc9f0'; c.fillRect(26, -52, 5, 5); c.fillRect(35, -52, 5, 5);
+    olhos(c, 28, 38, -50, 3.6);
     c.beginPath(); c.moveTo(-40, -50); c.lineTo(-4, -50); c.lineTo(-30, -70); c.lineTo(-46, -70); c.closePath();
     c.fillStyle = CINZA; c.fill(); c.strokeStyle = PRETO; c.lineWidth = 2; c.stroke();
     caixa(c, 50, -30, 30, 6, 3, '#495057', false);
@@ -1502,7 +1547,7 @@
     c.beginPath(); c.moveTo(-50, -58); c.lineTo(-34, -86); c.lineTo(34, -86); c.lineTo(50, -58); c.closePath();
     c.fillStyle = AMARELO; c.fill(); c.strokeStyle = PRETO; c.lineWidth = 3; c.stroke();
     c.beginPath(); c.moveTo(-40, -60); c.lineTo(-28, -80); c.lineTo(28, -80); c.lineTo(40, -60); c.closePath(); c.fillStyle = '#212529'; c.fill();
-    c.fillStyle = '#4cc9f0'; c.fillRect(-12, -74, 6, 5); c.fillRect(6, -74, 6, 5);
+    olhos(c, -10, 10, -71, 5);
     caixa(c, -84, -66, 168, 9, 3, PRETO, false);           // a asa de trás
     caixa(c, -70, -46, 26, 12, 4, '#e63946'); caixa(c, 44, -46, 26, 12, 4, '#e63946');
     caixa(c, -30, -30, 60, 12, 4, CINZA, false);            // a matrícula
@@ -1527,8 +1572,10 @@
     caixa(c, -16, -44, 32, 24, 6, CINZA, false);
     circ(c, -36, -40, 10, AMARELO); circ(c, 36, -40, 10, AMARELO);   // as mãos no guiador
     caixa(c, -44, -46, 88, 6, 3, PRETO, false);
-    caixa(c, -20, -88, 40, 38, 12, AMARELO);                // o capacete de trás
+    caixa(c, -20, -88, 40, 38, 12, AMARELO);                // o capacete (vira a cabeça para nós)
     caixa(c, -6, -94, 12, 10, 3, CINZA, false);
+    caixa(c, -14, -80, 28, 22, 7, PRETO, false);            // a cara
+    olhos(c, -6, 6, -71, 4.4);
     c.restore();
     if (p.turboT > 0) fogoTurbo(c, -46, -44);
   }
@@ -1644,6 +1691,7 @@
   function carroCima(c, p, t) {
     caixa(c, -78, -34, 156, 68, 20, AMARELO);
     caixa(c, -12, -26, 40, 52, 10, '#212529', false);       // o vidro
+    olhos(c, 18, 18, -10, 5); olhos(c, 18, 18, 10, 5);
     caixa(c, -86, -38, 10, 76, 3, PRETO, false);            // a asa
     caixa(c, -70, -40, 30, 8, 3, PRETO, false); caixa(c, 40, -40, 30, 8, 3, PRETO, false);
     caixa(c, -70, 32, 30, 8, 3, PRETO, false); caixa(c, 40, 32, 30, 8, 3, PRETO, false);
@@ -1660,6 +1708,7 @@
     caixa(c, 16, -30, 6, 60, 3, CINZA, false);               // o guiador
     circ(c, -6, 0, 17, AMARELO); aro(c, -6, 0, 17, PRETO, 3); // o capacete do robô
     caixa(c, -2, -6, 10, 12, 3, CINZA, false);
+    olhos(c, 6, 6, -6, 3.4); olhos(c, 6, 6, 6, 3.4);
     if (p.turboT > 0) fogoTurbo(c, -66, 0);
   }
   function mauCima(c, e, t, amigo) {
@@ -1957,7 +2006,7 @@
     energia: function (n) { P.energia = n; if (n <= 0) vaiOficina(); return P.energia; },
     superCheio: function () { P.super = 100; },
     // acaba a onda de agora (desmonta todos os robôs maus)
-    desmontaTodos: function () { maus.forEach(function (e) { if (e.estado === 'espera' || e.estado === 'entra') { e.estado = 'mau'; e.x = clamp(e.alvoX, 40, L - 40); } if (e.estado === 'mau') { e.hp = 0; desmonta(e); } }); },
+    desmontaTodos: function () { maus.forEach(function (e) { if (e.estado === 'espera' || e.estado === 'entra' || e.estado === 'parado') { e.estado = 'mau'; e.x = clamp(e.alvoX, 40, L - 40); } if (e.estado === 'mau') { e.hp = 0; desmonta(e); } }); },
     ganhaArena: function () { maus = []; onda = A().ondas.length - 1; ondaT = 0; ganhaArena(); return arena; },
     invencivel: function () { P.inv = 9999; }
   };
