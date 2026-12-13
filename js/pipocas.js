@@ -148,7 +148,7 @@
   const TIPOS = {
     saltitao: { hp: 3, r: 22, vel: 90, nome: 'saltitão' },
     corredor: { hp: 3, r: 20, vel: 190, nome: 'corredor' },
-    voador: { hp: 4, r: 21, vel: 110, nome: 'voador' },
+    voador: { hp: 4, r: 21, vel: 110, nome: 'voador' },   // voa a bater os braços (sem hélice: pedido do Isaac)
     palhaco: { hp: 4, r: 24, vel: 80, nome: 'palhaço' },
     chefe: { hp: 14, r: 58, vel: 120, nome: 'Roxão' }
   };
@@ -673,14 +673,9 @@
     c.fillStyle = escuro; c.fillRect(x - rx * 0.42, cy + ry * 0.8, r * 0.16, base - 4 - (cy + ry * 0.8)); c.fillRect(x + rx * 0.3, cy + ry * 0.8, r * 0.16, base - 4 - (cy + ry * 0.8));
     elipse(c, x - rx * 0.38, base - 4, r * 0.28, r * 0.15, sap);
     elipse(c, x + rx * 0.38, base - 4, r * 0.28, r * 0.15, sap);
-    if (opc && opc.voa) {   // os voadores têm uma hélice de brincar
-      c.strokeStyle = '#555'; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(x, cy - ry); c.lineTo(x, cy - ry - r * 0.55); c.stroke();
-      elipse(c, x, cy - ry - r * 0.55, Math.abs(r * 1.1 * Math.cos(t * 30)), 4, '#e74c3c');
-    }
     // braços
     c.strokeStyle = escuro; c.lineWidth = Math.max(3, r * 0.13); c.lineCap = 'round';
-    const ab = roxo ? Math.sin(t * 9 + seed) * 0.8 : (opc && opc.festa ? Math.sin(t * 12) * 0.6 : 0.3);
+    const ab = opc && opc.voa ? Math.sin(t * 28 + seed) * 1.4 : roxo ? Math.sin(t * 9 + seed) * 0.8 : (opc && opc.festa ? Math.sin(t * 12) * 0.6 : 0.3);
     c.beginPath(); c.moveTo(x - rx * 0.9, cy + ry * 0.1); c.lineTo(x - rx * 0.9 - r * 0.5, cy - ab * r * 0.5); c.stroke();
     c.beginPath(); c.moveTo(x + rx * 0.9, cy + ry * 0.1); c.lineTo(x + rx * 0.9 + r * 0.5, cy + ab * r * 0.5); c.stroke();
     // antenas de pompom (a marca dos Pipocas)
