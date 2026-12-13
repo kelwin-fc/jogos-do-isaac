@@ -7,13 +7,17 @@
    os Pipocas (amarelos, de formas diferentes, calças com alças cor de laranja) e as três
    meninas, a Rita, a Tina e a Lili. O mauzão também é nosso: o BARÃO BOLHA, de cartola, bigode
    branco enrolado e monóculo, que anda numa banheira voadora a fazer bolhas de sabão.
-   A história tem cinco partes e acaba com vitória (foi o que o Isaac pediu):
-   1. NAVE: a caminho da lua, e o Raio Encolhedor encolhe-a até caber num frasco;
-   2. RAPTO: o Barão leva as meninas numa jaula de brincar e o frasco com a lua;
-   3. RESGATE: no Esconderijo Bolha, os Bolhobôs ficam amigos com o Raio Amarelo e o Barão
+   Depois o Isaac pediu: "tem que ser mais grande. E o doutor faz uma pistola que encolhe coisas."
+   O doutor é o Professor Bolota (o velhinho de bata verde do jogo dos Pipocas): é ele que faz
+   a PISTOLA QUE ENCOLHE. A história tem sete partes e acaba com vitória:
+   1. LABORATÓRIO: o Professor Bolota inventa a pistola que encolhe e dá-a ao Inventor;
+   2. CIDADE: encolher as coisas gigantes que estão no caminho até à nave;
+   3. NAVE: a caminho da lua, e a pistola do Professor encolhe-a até caber num frasco;
+   4. RAPTO: o Barão leva as meninas numa jaula de brincar e o frasco com a lua;
+   5. RESGATE: no Esconderijo Bolha, os Bolhobôs ficam amigos com o Raio Amarelo e o Barão
       perde a banheira (desce de paraquedas); a chave abre a jaula;
-   4. A LUA: a lua cresce, parte o Raio Encolhedor e volta para o céu;
-   5. FESTA: o Barão pede desculpa e fica amigo. GANHÁMOS!
+   6. A LUA: a lua cresce, parte o Raio Encolhedor do Barão e volta para o céu;
+   7. FESTA: o Barão pede desculpa e fica amigo. GANHÁMOS!
    Ninguém se magoa: as bolhas só prendem um bocadinho e as bolhas azuis só deixam pequenino. */
 (function () {
   window.G = window.G || {};
@@ -83,6 +87,7 @@
   // as vozes de cada um
   function falaInventor(txt) { poeFala(p, txt, 2.6, 124); fala(txt, 0.85, true); }
   function falaMeninas(txt) { poeFala(MEN, txt, 2.6, 92); fala(txt, 1.7, true); }
+  function falaProf(txt) { poeFala(PROF, txt, 2.8, 96); fala(txt, 0.8, true); }
   function falaBarao(txt) { poeFala(BAR, txt, 2.8, fase === 'festa' ? 172 : 132); fala(txt, 0.6, true); }
 
   /* ---------- o estado ---------- */
@@ -91,7 +96,8 @@
   let tempo, fase, ft, fade, camx, vitorias;
   let p;                        // o Inventor
   let pipocas;                  // os Pipocas que vão connosco
-  let MEN, BAR;                 // as meninas e o Barão Bolha
+  let MEN, BAR, PROF;           // as meninas, o Barão Bolha e o Professor Bolota
+  let coisas = [];              // as coisas gigantes que se encolhem
   let parts, falas, raios, bolhas, ajudas;
   let held = {}, just = {}, toques = {}, botoes = [], alvoY = null;
   let roteiro, rIdx;            // as cenas de filme (rapto, lua, festa)
@@ -113,13 +119,15 @@
       pipocas.push(s);
     }
     MEN = { tipo: 'meninas', x: 0, y: 0, viva: 0, presas: false };
+    PROF = { tipo: 'prof', x: 0, y: 0, salta: 0 };
+    lua = null; coisas = [];
     BAR = { tipo: 'barao', x: 0, y: 0, voa: true, hp: 12, hpMax: 12, hit: 0, amigo: false, tonto: 0, raio: true, lua: false, candeeiro: false, para: false, sentado: false };
     medidas();
-    iniciaFase('nave');
+    iniciaFase('lab');
     ligaToques();
     banner('🌙 A LUA ENCOLHIDA 🚀', 2800);
     setTimeout(function () {
-      if (ativo() && fase === 'nave') fala('Missão especial! Vamos de nave até à lua e encolhê-la com o Raio Encolhedor!', 1.0, true);
+      if (ativo() && fase === 'lab') fala('Missão especial! Vamos encolher a lua!', 1.0, true);
     }, 700);
   };
   S.exit = function () {
@@ -149,7 +157,9 @@
     roteiro = null; rIdx = 0; camx = 0; alvoY = null;
     held = {}; toques = {};
     if (G.audio) G.audio.tema = NOME + ' ' + f;
-    if (f === 'nave') iniciaNave();
+    if (f === 'lab') iniciaLab();
+    else if (f === 'cidade') iniciaCidade();
+    else if (f === 'nave') iniciaNave();
     else if (f === 'rapto') iniciaRapto();
     else if (f === 'resgate') iniciaResgate();
     else if (f === 'lua') iniciaLua();
@@ -159,7 +169,100 @@
   function corre(lista) { roteiro = lista; rIdx = 0; }
 
   /* =====================================================================
-     1. A NAVE: ir até à lua e encolhê-la
+     1. O LABORATÓRIO: o Professor Bolota faz a pistola que encolhe (filme)
+     ===================================================================== */
+  let lab;
+  function iniciaLab() {
+    PROF.x = VW * 0.3; PROF.y = GY; PROF.salta = 0;
+    p.x = VW * 0.8; p.y = GY; p.dir = -1; p.vx = 0; p.esc = 1; p.mini = 0; p.preso = 0; p.arma = 1;
+    pipocas.forEach(function (s, i) { s.x = p.x + 30 + (i % 3) * 26 - (i > 2 ? 80 : 0); s.y = GY; s.vy = 0; });
+    lab = { mesa: PROF.x + 62, caixaX: VW * 0.56, caixa: 1, tiro: -1, voa: -1, pist: 'mesa' };
+    banner('🧪 O LABORATÓRIO DO PROFESSOR BOLOTA', 2400);
+    corre([
+      [0.5, function () { falaProf('Tac, tac, tac! Estou a inventar uma coisa!'); PROF.salta = 2; sfx('kick'); }],
+      [1.4, function () { sfx('kick'); }],
+      [2.2, function () { sfx('kick'); }],
+      [3.4, function () { falaProf('Pronto! Uma PISTOLA QUE ENCOLHE coisas!'); sfx('magia'); PROF.salta = 1; for (let i = 0; i < 16; i++) brilho(lab.mesa, GY - 50, pega(['#7df9ff', '#ffffff'])); }],
+      [6.2, function () { lab.tiro = ft; sfx('teia'); }],
+      [7.0, function () { sfx('melt'); }],
+      [7.6, function () { falaProf('Vês? A caixa gigante ficou pequenina!'); }],
+      [10.4, function () { lab.voa = ft; lab.pist = 'voa'; sfx('whee'); }],
+      [11.4, function () { lab.pist = 'mao'; p.arma = 3; falaInventor('Obrigado, Professor! Com a pistola que encolhe vamos encolher a lua!'); }],
+      [15.4, function () { vai('cidade'); }]
+    ]);
+  }
+  function atualizaLab(dt) {
+    if (PROF.salta > 0) PROF.salta -= dt;
+    if (ft > 0.5 && ft < 3.2 && Math.random() < dt * 14) brilho(lab.mesa + rnd(-10, 10), GY - 46, pega(['#ffe14d', '#ff9f43', '#ffffff']));
+    if (lab.tiro >= 0) lab.caixa = lerp(1, 0.2, (ft - lab.tiro - 0.5) / 0.6);
+    pipocas.forEach(function (s) { s.fase += dt; s.vy += 1500 * dt; s.y = Math.min(GY, s.y + s.vy * dt); if (s.y >= GY) { s.vy = 0; if (Math.random() < dt * 0.4) s.vy = -rnd(120, 240); } });
+  }
+
+  /* =====================================================================
+     2. A CIDADE: encolher as coisas gigantes que estão no caminho
+     ===================================================================== */
+  const ZC = 3200;
+  function novaCoisa(tipo, x) {
+    const T = { caixa: [150, 180], autocarro: [240, 170], pedra: [170, 170], bolo: [160, 200], urso: [170, 210], muro: [110, 230] }[tipo];
+    return { tipo: tipo, x: x, w: T[0], h: T[1], esc: 1, hit: 0, feito: false };
+  }
+  function iniciaCidade() {
+    p.x = 120; p.y = GY; p.vx = 0; p.vy = 0; p.dir = 1; p.chao = true; p.esc = 1; p.mini = 0; p.preso = 0; p.arma = 3;
+    pipocas.forEach(function (s, i) { s.x = p.x - 50 - i * 30; s.y = GY; s.vy = 0; });
+    coisas = [novaCoisa('caixa', 620), novaCoisa('autocarro', 1150), novaCoisa('pedra', 1650), novaCoisa('bolo', 2150), novaCoisa('urso', 2600)];
+    banner('🏙️ A CIDADE: encolhe o que está no caminho!', 2600);
+    setTimeout(function () { if (ativo() && fase === 'cidade') fala('Há coisas gigantes no caminho! Dispara a pistola que encolhe!', 1.0, true); }, 900);
+  }
+  function atualizaCidade(dt) {
+    mexeInventor(dt, 30, ZC - 30);
+    seguePipocas(dt, false);
+    atualizaRaios(dt);
+    coisas.forEach(function (o) { if (o.hit > 0) o.hit -= dt; });
+    if (p.x > ZC - 330 && !fade) {
+      vai('nave');
+      falaInventor('Chegámos à nave! Vamos à lua!');
+    }
+    camx += (clamp(p.x - VW * 0.4, 0, Math.max(0, ZC - VW)) - camx) * Math.min(1, dt * 5);
+  }
+  // as coisas gigantes não deixam passar até ficarem pequeninas
+  function bateCoisas() {
+    coisas.forEach(function (o) {
+      if (o.esc <= 0.25) return;
+      const meio = o.w * o.esc / 2 + 14;
+      if (Math.abs(p.x - o.x) < meio && p.y > GY - o.h * o.esc + 6) {
+        p.x = o.x + (p.x < o.x ? -meio : meio);
+        if (!p.bateT || p.bateT <= 0) {
+          p.bateT = 2.5;
+          poeFala(p, p.arma === 3 ? 'É gigante! Vou encolher!' : 'Preciso da pistola que encolhe! 🔄', 1.6, 124);
+        }
+      }
+    });
+  }
+  function raioCoisas(b, x0) {
+    if (x0 == null) x0 = b.x;
+    const xa = Math.min(x0, b.x), xb = Math.max(x0, b.x);
+    for (let i = 0; i < coisas.length; i++) {
+      const o = coisas[i];
+      if (o.esc <= 0.25) continue;
+      const hw = o.w * o.esc / 2;
+      if (xb > o.x - hw && xa < o.x + hw && b.y > GY - o.h * o.esc && b.y < GY) {
+        if (b.tipo === 'encolhe') {
+          o.esc = Math.max(0.2, o.esc - 0.16); o.hit = 0.15; sfx('teia');
+          for (let j = 0; j < 6; j++) brilho(b.x, b.y, pega(['#7df9ff', '#ffffff']));
+          if (o.esc <= 0.25 && !o.feito) {
+            o.feito = true; sfx('magia'); estrelas(1);
+            for (let j = 0; j < 16; j++) brilho(o.x + rnd(-20, 20), GY - 20 + rnd(-20, 20), pega(['#7df9ff', '#ffe14d', '#ffffff']));
+            poeFala(p, pega(['Ficou pequenino!', 'Encolheu!', 'Agora já passo!']), 1.4, 124);
+          }
+        } else { sfx('boing'); poeFala(p, 'Isto só encolhe com a pistola 🔵!', 1.6, 124); }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /* =====================================================================
+     3. A NAVE: ir até à lua e encolhê-la
      ===================================================================== */
   const DISTANCIA = 2600;
   let nave, rochas, brilhos, lua, viagem, sub, subT, tiros;
@@ -195,8 +298,8 @@
         sub = 'encolher'; subT = 0;
         const R0 = Math.min(VH * 0.38, VW * 0.3);
         lua = { x: VW + R0, y: VH * 0.5, R0: R0, esc: 1, alvoX: VW * 0.72, hit: 0, fase: 0 };
-        banner('🌙 Chegámos à lua! Encolhe-a com o raio!', 2600);
-        fala('Chegámos à lua! Dispara o Raio Encolhedor até ela ficar pequenina!', 1.0, true);
+        banner('🌙 Chegámos à lua! Encolhe-a com a pistola do Professor!', 2600);
+        fala('Chegámos à lua! Dispara a pistola que encolhe até ela ficar pequenina!', 1.0, true);
       }
     }
     rochas.forEach(function (r) {
@@ -262,7 +365,7 @@
   }
 
   /* =====================================================================
-     2. O RAPTO: o Barão Bolha leva as meninas e a lua (cena de filme)
+     4. O RAPTO: o Barão Bolha leva as meninas e a lua (cena de filme)
      ===================================================================== */
   let jarra, jaula;
   function iniciaRapto() {
@@ -308,20 +411,22 @@
   }
 
   /* =====================================================================
-     3. O RESGATE: o Esconderijo Bolha, os Bolhobôs e o Barão
+     5. O RESGATE: o Esconderijo Bolha, os Bolhobôs e o Barão
      ===================================================================== */
-  const ZW = 3400;
+  const ZW = 4700;
   const MIRAS = [0, 0.42, 0.85];
-  const ARMAS = ['🔫', '🔫🔫', '🥋'];
-  const ARMA_NOME = ['UMA PISTOLA', 'DUAS PISTOLAS', 'JUDO!'];
+  // 0 uma pistola amarela, 1 duas, 2 judo, 3 a pistola que encolhe do Professor Bolota
+  const ARMAS = ['🔫', '🔫🔫', '🥋', '🔵'];
+  const ARMA_NOME = ['UMA PISTOLA', 'DUAS PISTOLAS', 'JUDO!', 'A PISTOLA QUE ENCOLHE'];
   let bots, chefe, raioId = 0, ajudaT = 4, chave, livresT;
   function iniciaResgate() {
-    p.x = 140; p.y = GY; p.vx = 0; p.vy = 0; p.dir = 1; p.chao = true; p.esc = 1; p.mini = 0; p.preso = 0;
+    p.x = 140; p.y = GY; p.vx = 0; p.vy = 0; p.dir = 1; p.chao = true; p.esc = 1; p.mini = 0; p.preso = 0; p.arma = 1;   // volta às duas pistolas amarelas (a que encolhe está no 🔄)
     pipocas.forEach(function (s, i) { s.x = p.x - 50 - i * 30; s.y = GY; s.vy = 0; });
-    bots = [700, 980, 1240, 1500, 1780, 2040, 2300, 2560].map(function (x, i) {
+    bots = [700, 980, 1240, 1500, 1950, 2200, 2450, 2950, 3200, 3450, 3900].map(function (x, i) {
       return { x: x, y: GY, vx: 0, vy: 0, chao: true, r: 22, hp: 3, hpMax: 3, amigo: false, hit: 0, tonto: 0, bolhaT: rnd(1, 3), fase: Math.random() * TAU, seed: i * 13 + 5, acorda: false, salta: 0 };
     });
     chefe = 'longe';
+    coisas = [novaCoisa('muro', 1720), novaCoisa('muro', 2700), novaCoisa('muro', 3680)];   // muros de bolhas: só se passa encolhidos
     jaula = { x: ZW - 170, y: GY, aberta: 0 };
     MEN.x = jaula.x; MEN.y = GY; MEN.presas = true; MEN.viva = 0;
     BAR.x = ZW - 450; BAR.y = -200; BAR.voa = true; BAR.hp = BAR.hpMax = 12; BAR.hit = 0; BAR.tonto = 0; BAR.raio = true; BAR.lua = true;
@@ -339,16 +444,17 @@
     p.cool = p.arma === 1 ? 0.4 : 0.3; p.disparo = 0.12;
     const a = MIRAS[p.mira];
     const canos = p.arma === 1 ? [-6, 8] : [0];
+    const tipo = p.arma === 3 ? 'encolhe' : 'amarelo';
     canos.forEach(function (dy) {
       const ox = p.x + p.dir * 66 * p.esc * Math.cos(a), oy = p.y - (50 - dy) * p.esc - 66 * p.esc * Math.sin(a);
-      raios.push({ id: ++raioId, x: ox, y: oy, vx: p.dir * 820 * Math.cos(a), vy: -820 * Math.sin(a), vida: 0.9 });
+      raios.push({ id: ++raioId, tipo: tipo, px: p.x, x: ox, y: oy, vx: p.dir * 820 * Math.cos(a), vy: -820 * Math.sin(a), vida: 0.9 });
     });
-    sfx('pew');
+    sfx(tipo === 'encolhe' ? 'teia' : 'pew');
   }
   function judo() {
     p.cool = 0.55; p.judo = 0.45;
     let alvo = null, md = 1e9;
-    bots.forEach(function (b) {
+    (bots || []).forEach(function (b) {
       if (b.amigo) return;
       const dx = b.x - p.x;
       if (dx * p.dir > -20 && Math.abs(dx) < 80 && Math.abs(b.y - p.y) < 70) { if (Math.abs(dx) < md) { md = Math.abs(dx); alvo = b; } }
@@ -382,7 +488,7 @@
     } else if (BAR.hp === Math.ceil(BAR.hpMax / 2)) falaBarao('Grrr! Bolhas encolhedoras!');
   }
 
-  function atualizaResgate(dt) {
+  function mexeInventor(dt, minX, maxX) {
     const esq = held.esq || (G.input && G.input.isHeld('left'));
     const dir = held.dir || (G.input && G.input.isHeld('right'));
     const salto = just.salto || (G.input && G.input.justPressed('jump'));
@@ -403,17 +509,57 @@
       p.vy += 1500 * dt; p.y += p.vy * dt;
     }
     if (p.y >= GY) { p.y = GY; p.vy = 0; p.chao = true; } else p.chao = false;
-    const minX = chefe === 'longe' ? 30 : arena() + 30;
-    p.x = clamp(p.x + p.vx * dt, minX, ZW - 30);
-    if (chefe !== 'longe' && chefe !== 'livres' && p.x > jaula.x - 70) p.x = jaula.x - 70;   // a jaula está fechada
+    p.x = clamp(p.x + p.vx * dt, minX, maxX);
+    bateCoisas();
     if (mira) { p.mira = (p.mira + 1) % MIRAS.length; sfx('clic'); }
     if (just.arma || (G.input && G.input.justPressed('campo'))) {
       p.arma = (p.arma + 1) % ARMAS.length; p.cool = 0.15;
       banner(ARMAS[p.arma] + ' ' + ARMA_NOME[p.arma], 1200); sfx('clic');
     }
-    ['judo', 'cool', 'disparo', 'mini', 'cocegasT'].forEach(function (n) { if (p[n] > 0) p[n] -= dt; });
+    ['judo', 'cool', 'disparo', 'mini', 'cocegasT', 'bateT'].forEach(function (n) { if (p[n] > 0) p[n] -= dt; });
     p.esc += ((p.mini > 0 ? 0.55 : 1) - p.esc) * Math.min(1, dt * 6);
     if (fogo) dispara();
+  }
+  // os Pipocas seguem o Inventor
+  function seguePipocas(dt, festa) {
+    pipocas.forEach(function (s, i) {
+      const alvo = p.x - p.dir * (52 + i * 34);
+      const dx = alvo - s.x;
+      if (Math.abs(dx) > 6) s.x += Math.sign(dx) * Math.min(Math.abs(dx), (Math.abs(dx) > 200 ? 420 : 240) * dt);
+      s.vy += 1500 * dt; s.y += s.vy * dt;
+      if (s.y >= GY) { s.y = GY; s.vy = 0; if (Math.abs(dx) > 14 || festa || Math.random() < dt * 0.4) s.vy = -rnd(150, festa ? 520 : 260); }
+      s.fase += dt;
+      s.falaT -= dt;
+      if (s.falaT <= 0) { s.falaT = rnd(7, 14); poeFala(s, pega(PIPOCA_DIZ), 1.6, s.r * 2.6 + 18); }
+    });
+  }
+  // os raios (amarelos ou da pistola que encolhe)
+  function atualizaRaios(dt) {
+    raios.forEach(function (b) {
+      const x0 = b.px != null ? b.px : b.x;   // o raio conta o caminho todo (encostado a um muro também acerta)
+      b.x += b.vx * dt; b.y += b.vy * dt; b.vida -= dt; b.px = b.x;
+      if (b.y > GY) b.vida = 0;
+      if (b.vida > 0 && raioCoisas(b, x0)) b.vida = 0;
+      if (fase !== 'resgate') return;
+      for (let i = 0; i < bots.length && b.vida > 0; i++) {
+        const o = bots[i];
+        if (!o.amigo && o.acorda && dist(b.x, b.y, o.x, o.y - 28) < o.r + 8) {
+          if (b.tipo === 'encolhe') { o.mini = true; acertaBot(o, 9, Math.sign(b.vx)); } else acertaBot(o, 1, Math.sign(b.vx));
+          b.vida = 0;
+        }
+      }
+      for (let i = 0; i < bolhas.length && b.vida > 0; i++) {   // os raios também rebentam bolhas
+        const q = bolhas[i];
+        if (dist(b.x, b.y, q.x, q.y) < q.r + 6) { q.vida = 0; b.vida = 0; sfx('pop'); for (let j = 0; j < 5; j++) brilho(q.x, q.y, '#d6f4ff'); }
+      }
+      if (b.vida > 0 && chefe === 'luta' && Math.abs(b.x - BAR.x) < 72 && b.y > BAR.y - 70 && b.y < BAR.y + 40) { acertaBarao(1); b.vida = 0; }
+    });
+    raios = raios.filter(function (b) { return b.vida > 0; });
+  }
+
+  function atualizaResgate(dt) {
+    const maxX = (chefe !== 'longe' && chefe !== 'livres') ? jaula.x - 70 : ZW - 30;   // a jaula está fechada
+    mexeInventor(dt, chefe === 'longe' ? 30 : arena() + 30, maxX);
 
     // os Bolhobôs
     bots.forEach(function (b) {
@@ -442,6 +588,7 @@
         }
       }
       b.x = clamp(b.x, 30, chefe === 'longe' ? ZW - 260 : jaula.x - 90);
+      coisas.forEach(function (o) { if (o.esc > 0.25 && Math.abs(b.x - o.x) < o.w * o.esc / 2 + 20) b.x = o.x + (b.x < o.x ? -1 : 1) * (o.w * o.esc / 2 + 20); });
       // encostar no Inventor: só o empurra
       if (Math.abs(b.x - p.x) < 34 && Math.abs(b.y - p.y) < 40 && p.preso <= 0) {
         b.vx = -Math.sign(p.x - b.x || 1) * 160; b.tonto = 0.3;
@@ -502,16 +649,7 @@
     }
 
     // os Pipocas seguem o Inventor e ajudam
-    pipocas.forEach(function (s, i) {
-      const alvo = p.x - p.dir * (52 + i * 34);
-      const dx = alvo - s.x;
-      if (Math.abs(dx) > 6) s.x += Math.sign(dx) * Math.min(Math.abs(dx), (Math.abs(dx) > 200 ? 420 : 240) * dt);
-      s.vy += 1500 * dt; s.y += s.vy * dt;
-      if (s.y >= GY) { s.y = GY; s.vy = 0; if (Math.abs(dx) > 14 || chefe === 'livres' || Math.random() < dt * 0.4) s.vy = -rnd(150, chefe === 'livres' ? 520 : 260); }
-      s.fase += dt;
-      s.falaT -= dt;
-      if (s.falaT <= 0) { s.falaT = rnd(7, 14); poeFala(s, pega(PIPOCA_DIZ), 1.6, s.r * 2.6 + 18); }
-    });
+    seguePipocas(dt, chefe === 'livres');
     ajudaT -= dt;
     if (ajudaT <= 0) {
       ajudaT = 4.2;
@@ -526,21 +664,8 @@
       }
     }
 
-    // os raios amarelos
-    raios.forEach(function (b) {
-      b.x += b.vx * dt; b.y += b.vy * dt; b.vida -= dt;
-      if (b.y > GY) b.vida = 0;
-      for (let i = 0; i < bots.length && b.vida > 0; i++) {
-        const o = bots[i];
-        if (!o.amigo && o.acorda && dist(b.x, b.y, o.x, o.y - 28) < o.r + 8) { acertaBot(o, 1, Math.sign(b.vx)); b.vida = 0; }
-      }
-      for (let i = 0; i < bolhas.length && b.vida > 0; i++) {   // os raios também rebentam bolhas
-        const q = bolhas[i];
-        if (dist(b.x, b.y, q.x, q.y) < q.r + 6) { q.vida = 0; b.vida = 0; sfx('pop'); for (let j = 0; j < 5; j++) brilho(q.x, q.y, '#d6f4ff'); }
-      }
-      if (b.vida > 0 && chefe === 'luta' && Math.abs(b.x - BAR.x) < 72 && b.y > BAR.y - 70 && b.y < BAR.y + 40) { acertaBarao(1); b.vida = 0; }
-    });
-    raios = raios.filter(function (b) { return b.vida > 0; });
+    atualizaRaios(dt);
+    coisas.forEach(function (o) { if (o.hit > 0) o.hit -= dt; });
     ajudas.forEach(function (b) {
       b.vida -= dt;
       const o = b.alvo;
@@ -575,7 +700,7 @@
   }
 
   /* =====================================================================
-     4. A LUA: cresce, parte o Raio Encolhedor e volta para o céu (filme)
+     6. A LUA: cresce, parte o Raio Encolhedor e volta para o céu (filme)
      ===================================================================== */
   let luaC;
   function iniciaLua() {
@@ -588,6 +713,7 @@
     p.x = BAR.x - 170;   // o Inventor fica a ver, ao lado da banheira
     p.esc = 1; p.mini = 0; p.preso = 0; p.vx = 0; p.y = GY; p.dir = 1;
     pipocas.forEach(function (s, i) { s.x = p.x - 50 - i * 30; s.y = GY; s.vy = 0; });
+    coisas = [];
     luaC = { x: BAR.x - 58, y: BAR.y - 26, r: 7, brilha: 0, solta: false };
     corre([
       [0.5, function () { falaBarao('A minha lua! Está a brilhar muito!'); luaC.brilha = 1; sfx('magia'); }],
@@ -621,13 +747,14 @@
   }
 
   /* =====================================================================
-     5. A FESTA: o Barão fica amigo e GANHÁMOS!
+     7. A FESTA: o Barão fica amigo e GANHÁMOS!
      ===================================================================== */
   let fogos, ganhou, contou = false;
   function iniciaFesta() {
     camx = 0; fogos = 0; ganhou = false;
     p.x = VW * 0.28; p.y = GY; p.dir = 1; p.esc = 1; p.vx = 0; p.arma = 1;
-    MEN.x = VW * 0.47; MEN.y = GY; MEN.presas = false; MEN.viva = 2;
+    MEN.x = VW * 0.52; MEN.y = GY; MEN.presas = false; MEN.viva = 2;
+    PROF.x = VW * 0.4; PROF.y = GY; PROF.salta = 0;
     BAR.x = VW * 0.72; BAR.y = GY; BAR.voa = false; BAR.tonto = 0; BAR.amigo = false; BAR.candeeiro = false; BAR.para = false;
     pipocas.forEach(function (s, i) { s.x = VW * 0.1 + i * VW * 0.15 + rnd(-10, 10); s.y = GY; s.vy = 0; });
     corre([
@@ -642,7 +769,8 @@
       [8.6, function () { falaInventor('Toma, Barão! Uma luz de presença. Agora és nosso amigo!'); }],
       [10.6, function () { BAR.amigo = true; BAR.candeeiro = true; sfx('magia'); for (let i = 0; i < 20; i++) brilho(BAR.x, GY - 70, pega(['#ffe14d', '#ffffff'])); }],
       [12.0, function () { falaBarao('Obrigado! Viva o Inventor!'); }],
-      [15.0, function () { falaMeninas('Viva! Ganhámos!'); MEN.viva = 4; }]
+      [15.0, function () { falaProf('A minha pistola que encolhe foi a melhor!'); PROF.salta = 2; }],
+      [18.0, function () { falaMeninas('Viva! Ganhámos!'); MEN.viva = 4; }]
     ]);
   }
   function atualizaFesta(dt) {
@@ -661,6 +789,7 @@
     });
     if (MEN.viva > 0) MEN.viva -= dt;
     if (BAR.salta > 0) BAR.salta -= dt;
+    if (PROF.salta > 0) PROF.salta -= dt;
   }
   function reinicia() { S.enter(); }
 
@@ -679,7 +808,7 @@
       medidas();
       if (gy0 !== GY) ajustaChao(GY - gy0);
       if (fase === 'nave' && nave) { nave.y *= VH / vh0; if (lua) { lua.alvoX = VW * 0.72; lua.R0 = Math.min(VH * 0.38, VW * 0.3); } }
-      if ((fase === 'rapto' || fase === 'festa') && vw0 !== VW) iniciaFase(fase);   // cenas curtas: recomeçam no ecrã novo
+      if ((fase === 'lab' || fase === 'rapto' || fase === 'festa') && vw0 !== VW) iniciaFase(fase);   // cenas curtas: recomeçam no ecrã novo
     }
     if (falaT > 0) falaT -= dt;
     if (fade) {
@@ -688,7 +817,9 @@
       if (fade.t >= 1.2) fade = null;
     }
     while (roteiro && rIdx < roteiro.length && ft >= roteiro[rIdx][0]) roteiro[rIdx++][1]();
-    if (fase === 'nave') atualizaNave(dt);
+    if (fase === 'lab') atualizaLab(dt);
+    else if (fase === 'cidade') atualizaCidade(dt);
+    else if (fase === 'nave') atualizaNave(dt);
     else if (fase === 'rapto') atualizaRapto(dt);
     else if (fase === 'resgate') atualizaResgate(dt);
     else if (fase === 'lua') atualizaLua(dt);
@@ -756,6 +887,7 @@
     if (fase === 'festa') {
       if (Math.abs(wx - MEN.x) < 50 && wy > GY - 90) { MEN.viva = 2; falaMeninas(pega(['Viva o pai!', 'Que lua tão bonita!', 'Ganhámos!'])); return; }
       if (Math.abs(wx - BAR.x) < 50 && wy > GY - 160) { BAR.salta = 1; falaBarao(pega(['Sou amigo agora!', 'Que luz tão fofinha!', 'Bolhas boas para todos!'])); return; }
+      if (Math.abs(wx - PROF.x) < 40 && wy > GY - 100) { PROF.salta = 1; falaProf(pega(['Que bela festa!', 'Viva a ciência!', 'Encolhe, encolhe!'])); return; }
       if (Math.abs(wx - p.x) < 40 && wy > GY - 120) { falaInventor(pega(['Ganhámos!', 'Boa noite, lua!', 'Viva os Pipocas!'])); return; }
     }
   }
@@ -768,7 +900,8 @@
   // as cenas de filme podem passar à frente
   function saltaFilme() {
     if (fade) return;
-    if (fase === 'rapto') vai('resgate');
+    if (fase === 'lab') vai('cidade');
+    else if (fase === 'rapto') vai('resgate');
     else if (fase === 'lua') vai('festa');
   }
 
@@ -836,7 +969,17 @@
   }
 
   // a pistola comprida do Raio Amarelo
+  // a pistola que encolhe, feita pelo Professor Bolota: azul, com anéis na ponta
+  function pistolaEncolhe(c) {
+    c.fillStyle = '#0984e3'; rr(c, 12, -8, 30, 14, 5); c.fill();
+    c.fillStyle = '#065a9e'; c.fillRect(16, 3, 7, 9);
+    c.fillStyle = '#b2bec3'; c.fillRect(40, -4, 18, 6);
+    c.strokeStyle = '#7df9ff'; c.lineWidth = 2.5;
+    [58, 64].forEach(function (x, i) { c.beginPath(); c.ellipse(x, -1, 3, 8 - i * 2, 0, 0, TAU); c.stroke(); });
+    circ(c, 28, -1, 4, '#7df9ff');
+  }
   function pistola(c, escura) {
+    if (p.arma === 3 && !escura) { pistolaEncolhe(c); return; }
     c.fillStyle = escura ? '#3d4a57' : '#576574'; rr(c, 12, -7, 30, 12, 4); c.fill();
     c.fillStyle = escura ? '#2d3640' : '#3d4a57'; c.fillRect(16, 3, 7, 9);
     c.fillStyle = escura ? '#7f8c8d' : '#a4b0be'; c.fillRect(40, -4, 22, 6);
@@ -892,7 +1035,7 @@
       c.fillStyle = '#1e272e'; rr(c, 0, -4, 18, 8, 4); c.fill();
       circ(c, 18, 0, 4, '#f2c79b');
       pistola(c, false);
-      if (p.disparo > 0) { c.globalAlpha = 0.8; circ(c, 70, -2, 9, '#fff59d'); c.globalAlpha = 1; }
+      if (p.disparo > 0) { c.globalAlpha = 0.8; circ(c, 70, -2, 9, p.arma === 3 ? '#7df9ff' : '#fff59d'); c.globalAlpha = 1; }
     }
     c.restore();
     c.restore();
@@ -1024,10 +1167,12 @@
   function desenhaBanheira(c, x, y, t, opc) {
     opc = opc || {};
     c.save();
-    // hélice
+    // voa com jatos de bolhas por baixo (o Isaac não quer hélices)
     if (opc.voa) {
-      c.strokeStyle = '#636e72'; c.lineWidth = 4; c.beginPath(); c.moveTo(-40 + x, y - 10); c.lineTo(-40 + x, y - 70); c.stroke();
-      elipse(c, x - 40, y - 72, Math.abs(46 * Math.cos(t * 25)), 5, '#e74c3c');
+      for (let i = 0; i < 8; i++) {
+        const q = ((t * 1.6 + i / 8) % 1), bx = x + ((i % 3) - 1) * 38 + Math.sin(t * 5 + i) * 4;
+        c.globalAlpha = 0.6 * (1 - q); circ(c, bx, y + 48 + q * 46, 5 + q * 7, '#d6f4ff'); c.globalAlpha = 1;
+      }
     }
     if (opc.para) {   // paraquedas às riscas
       c.strokeStyle = '#999'; c.lineWidth = 1.5;
@@ -1086,12 +1231,13 @@
   }
 
   // a nave do Inventor, com os Pipocas às janelas e o Raio Encolhedor por baixo
-  function desenhaNave(c, t) {
-    const x = nave.x, y = nave.y;
+  function desenhaNave(c, t, n) {
+    n = n || nave;
+    const x = n.x, y = n.y;
     c.save();
     c.translate(x, y);
-    if (nave.bate > 0) c.rotate(Math.sin(nave.bate * 30) * 0.12);
-    else c.rotate(clamp(nave.vy / 1600, -0.2, 0.2));
+    if (n.bate > 0) c.rotate(Math.sin(n.bate * 30) * 0.12);
+    else c.rotate(clamp(n.vy / 1600, -0.2, 0.2));
     // chama
     const fl = 18 + Math.sin(t * 40) * 6;
     elipse(c, -80 - fl / 2, 0, fl, 10, '#ff9f43'); elipse(c, -78 - fl / 3, 0, fl * 0.6, 6, '#ffe14d');
@@ -1107,7 +1253,7 @@
     // o Raio Encolhedor
     c.fillStyle = '#636e72'; rr(c, 24, 18, 52, 12, 5); c.fill();
     circ(c, 80, 24, 6, '#7df9ff');
-    if (nave.disparo > 0) { c.globalAlpha = 0.7; circ(c, 84, 24, 12, '#7df9ff'); c.globalAlpha = 1; }
+    if (n.disparo > 0) { c.globalAlpha = 0.7; circ(c, 84, 24, 12, '#7df9ff'); c.globalAlpha = 1; }
     // janelas com Pipocas
     [[-30, 0], [-6, 0]].forEach(function (w, i) {
       circ(c, w[0], w[1] - 1, 11, '#2d3436');
@@ -1123,7 +1269,7 @@
     c.globalAlpha = 0.6; elipse(c, 27, -27, 4, 2, '#fff3e0'); c.globalAlpha = 1;
     circ(c, 35, -21, 1.8, '#111'); circ(c, 40, -18, 2.4, '#e8b088');
     c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 2; c.beginPath(); c.arc(30, -20, 18, Math.PI, TAU); c.stroke();
-    if (lua && lua.no) desenhaLua(c, 0, -32, 9, t, true, false);
+    if (n === nave && lua && lua.no) desenhaLua(c, 0, -32, 9, t, true, false);
     c.restore();
   }
 
@@ -1132,6 +1278,7 @@
     const x = b.x, y = b.y, d = b.dir || -1, am = b.amigo;
     const cor = am ? '#81ecec' : '#8e8ea8', esc = am ? '#00cec9' : '#5f5f7a';
     c.save();
+    if (b.mini) { c.translate(x, y); c.scale(0.55, 0.55); c.translate(-x, -y); }   // encolhido pela pistola do Professor
     c.globalAlpha = 0.2; elipse(c, x, GY + 2, 22, 5, '#000'); c.globalAlpha = 1;
     // rodas
     circ(c, x - 12, y - 6, 7, '#2d3436'); circ(c, x + 12, y - 6, 7, '#2d3436');
@@ -1162,6 +1309,152 @@
     c.strokeStyle = azul ? '#00a8c6' : 'rgba(255,255,255,0.9)'; c.lineWidth = 2; c.beginPath(); c.arc(q.x, q.y, r, 0, TAU); c.stroke();
     c.globalAlpha = 0.85; circ(c, q.x - r * 0.35, q.y - r * 0.35, r * 0.2, '#fff'); c.globalAlpha = 1;
     if (azul) { c.fillStyle = '#006a80'; c.font = 'bold ' + Math.round(r) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('↓', q.x, q.y + 1); }
+  }
+
+  // o Professor Bolota (do jogo dos Pipocas): bata verde, bengala, cabelo branco de lado e barba
+  function desenhaProf(c, n, t) {
+    const x = n.x, pulo = n.salta > 0 ? Math.abs(Math.sin(t * 7)) * 8 : 0, y = GY - pulo;
+    c.globalAlpha = 0.18; elipse(c, x, GY + 2, 18, 4, '#000'); c.globalAlpha = 1;
+    c.strokeStyle = '#8d6e63'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(x - 16, y); c.lineTo(x - 16, y - 34); c.arc(x - 11, y - 34, 5, Math.PI, 0); c.stroke();
+    c.fillStyle = '#4e342e'; c.fillRect(x - 8, y - 18, 6, 18); c.fillRect(x + 2, y - 18, 6, 18);
+    c.fillStyle = '#55a37a';
+    c.beginPath(); c.moveTo(x - 12, y - 50); c.lineTo(x + 10, y - 52); c.lineTo(x + 14, y - 16); c.lineTo(x - 15, y - 16); c.closePath(); c.fill();
+    c.strokeStyle = '#f1d3b3'; c.lineWidth = 4; c.lineCap = 'round';
+    const mart = n.salta > 0 ? Math.sin(t * 18) * 0.6 : 0;
+    c.beginPath(); c.moveTo(x + 6, y - 44); c.lineTo(x + 16 + Math.cos(mart) * 4, y - 36 + Math.sin(mart) * 8); c.stroke();
+    circ(c, x, y - 62, 12, '#f1d3b3');
+    circ(c, x - 12, y - 66, 6, '#ecf0f1'); circ(c, x + 12, y - 66, 6, '#ecf0f1'); circ(c, x - 10, y - 72, 5, '#ecf0f1'); circ(c, x + 10, y - 72, 5, '#ecf0f1');
+    c.fillStyle = '#ecf0f1'; c.beginPath(); c.moveTo(x - 9, y - 58); c.quadraticCurveTo(x, y - 38, x + 9, y - 58); c.fill();
+    c.strokeStyle = '#2c3e50'; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(x - 4, y - 64, 3.5, 0, TAU); c.stroke(); c.beginPath(); c.arc(x + 5, y - 64, 3.5, 0, TAU); c.stroke();
+    circ(c, x - 4, y - 64, 1.3, '#111'); circ(c, x + 5, y - 64, 1.3, '#111');
+  }
+
+  // as coisas gigantes (encolhem a partir do chão)
+  function desenhaCoisa(c, o, t) {
+    const w = o.w, h = o.h;
+    c.save();
+    c.translate(o.x, GY);
+    c.globalAlpha = 0.18; elipse(c, 0, 2, w * o.esc * 0.55, 6 * o.esc + 1, '#000'); c.globalAlpha = 1;
+    c.scale(o.esc, o.esc);
+    if (o.tipo === 'caixa') {
+      c.fillStyle = '#c08552'; rr(c, -w / 2, -h, w, h, 6); c.fill();
+      c.fillStyle = '#e3b77d'; c.fillRect(-w / 2, -h * 0.55, w, 16); c.fillRect(-8, -h, 16, h);
+      c.strokeStyle = '#8b5a2b'; c.lineWidth = 3; rr(c, -w / 2, -h, w, h, 6); c.stroke();
+      emo(c, '⬆️', -w * 0.28, -h * 0.25, 26);
+    } else if (o.tipo === 'autocarro') {
+      c.fillStyle = '#e74c3c'; rr(c, -w / 2, -h + 6, w, h - 30, 16); c.fill();
+      c.fillStyle = '#d6f4ff'; for (let i = 0; i < 4; i++) { rr(c, -w / 2 + 16 + i * 54, -h + 22, 42, 38, 6); c.fill(); }
+      c.fillStyle = '#ffe14d'; c.fillRect(-w / 2, -h * 0.32, w, 10);
+      circ(c, -w * 0.3, -24, 22, '#2d3436'); circ(c, w * 0.3, -24, 22, '#2d3436'); circ(c, -w * 0.3, -24, 9, '#b2bec3'); circ(c, w * 0.3, -24, 9, '#b2bec3');
+    } else if (o.tipo === 'pedra') {
+      c.fillStyle = '#7f8c8d'; c.beginPath(); c.ellipse(0, -h / 2, w / 2, h / 2, 0, 0, TAU); c.fill();
+      circ(c, -w * 0.2, -h * 0.65, w * 0.12, '#95a5a6'); circ(c, w * 0.22, -h * 0.35, w * 0.1, '#6c7a7d');
+      c.strokeStyle = '#2d3436'; c.lineWidth = 4; c.lineCap = 'round';
+      c.beginPath(); c.arc(-w * 0.15, -h * 0.5, 10, 0.1 * Math.PI, 0.9 * Math.PI); c.stroke();
+      c.beginPath(); c.arc(w * 0.15, -h * 0.5, 10, 0.1 * Math.PI, 0.9 * Math.PI); c.stroke();
+      emo(c, '💤', w * 0.38, -h * 0.95, 26);
+    } else if (o.tipo === 'bolo') {
+      c.fillStyle = '#fdcfe8'; rr(c, -w / 2, -h * 0.45, w, h * 0.45, 10); c.fill();
+      c.fillStyle = '#fff'; rr(c, -w * 0.36, -h * 0.8, w * 0.72, h * 0.37, 10); c.fill();
+      for (let i = 0; i < 6; i++) circ(c, -w / 2 + 14 + i * (w - 28) / 5, -h * 0.45, 9, '#fd79a8');
+      for (let i = 0; i < 3; i++) { c.fillStyle = '#74b9ff'; c.fillRect(-30 + i * 26, -h * 0.8 - 26, 8, 26); circ(c, -26 + i * 26, -h * 0.8 - 32 + Math.sin(t * 9 + i) * 2, 6, '#ffb703'); }
+      circ(c, 0, -h * 0.6, 10, '#e74c3c');
+    } else if (o.tipo === 'urso') {
+      const cor = '#b07a4f', cl = '#e3b98c';
+      circ(c, 0, -h * 0.32, w * 0.42, cor); circ(c, 0, -h * 0.3, w * 0.25, cl);
+      circ(c, 0, -h * 0.74, w * 0.32, cor);
+      circ(c, -w * 0.28, -h * 0.94, w * 0.13, cor); circ(c, w * 0.28, -h * 0.94, w * 0.13, cor);
+      circ(c, 0, -h * 0.68, w * 0.13, cl); circ(c, 0, -h * 0.72, 7, '#2d3436');
+      circ(c, -w * 0.12, -h * 0.8, 6, '#2d3436'); circ(c, w * 0.12, -h * 0.8, 6, '#2d3436');
+      circ(c, -w * 0.36, -h * 0.1, w * 0.13, cor); circ(c, w * 0.36, -h * 0.1, w * 0.13, cor);
+      c.fillStyle = '#e74c3c'; c.beginPath(); c.moveTo(0, -h * 0.52); c.lineTo(-22, -h * 0.58); c.lineTo(-22, -h * 0.46); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(0, -h * 0.52); c.lineTo(22, -h * 0.58); c.lineTo(22, -h * 0.46); c.closePath(); c.fill();
+    } else {   // muro de bolhas cor-de-rosa
+      for (let r = 0; r < 6; r++) for (let q = 0; q < 3; q++) {
+        const bx = -w / 2 + 18 + q * (w - 36) / 2 + (r % 2 ? 10 : -6), by = -20 - r * (h - 30) / 5;
+        c.globalAlpha = 0.75; circ(c, bx, by, 24, q % 2 ? '#fd79a8' : '#e056a0'); c.globalAlpha = 1;
+        circ(c, bx - 8, by - 8, 5, '#ffffff');
+      }
+    }
+    if (o.hit > 0) { c.globalAlpha = 0.5; rr(c, -w / 2, -h, w, h, 10); c.fillStyle = '#7df9ff'; c.fill(); c.globalAlpha = 1; }
+    c.restore();
+    if (o.esc > 0.25 && o.esc < 1) for (let i = 0; i < 2; i++) emo(c, '✨', o.x + Math.cos(t * 3 + i * 3) * w * o.esc * 0.5, GY - h * o.esc - 10 + Math.sin(t * 4 + i) * 6, 14);
+  }
+
+  function fundoLab(c, t) {
+    const g = c.createLinearGradient(0, 0, 0, GY);
+    g.addColorStop(0, '#12333b'); g.addColorStop(1, '#2b5d66');
+    c.fillStyle = g; c.fillRect(0, 0, VW, GY);
+    for (let i = 0; i < Math.ceil(VW / 200) + 1; i++) {
+      const sx = i * 200 - 20;
+      c.fillStyle = '#1e4a53'; c.fillRect(sx + 20, GY - 210, 110, 120);
+      c.fillStyle = '#0be881'; c.globalAlpha = 0.6; c.fillRect(sx + 30, GY - 200, 90, 56); c.globalAlpha = 1;
+      c.strokeStyle = '#0be881'; c.lineWidth = 2; c.beginPath();
+      for (let xx = 0; xx <= 90; xx += 6) c.lineTo(sx + 30 + xx, GY - 172 + Math.sin(t * 4 + xx * 0.2 + i) * 12);
+      c.stroke();
+      const cor = i % 2 ? '#ffd23f' : '#7df9ff';
+      c.fillStyle = 'rgba(255,255,255,0.25)'; rr(c, sx + 150, GY - 160, 30, 160, 12); c.fill();
+      c.fillStyle = cor; c.globalAlpha = 0.8; rr(c, sx + 154, GY - 110, 22, 106, 9); c.fill(); c.globalAlpha = 1;
+      circ(c, sx + 165 + Math.sin(t * 3 + i) * 4, GY - 20 - ((t * 40 + i * 37) % 90), 4, '#ffffff');
+    }
+    c.fillStyle = '#dfe6e9'; c.fillRect(0, GY, VW, VH - GY);
+    c.fillStyle = '#b2bec3'; c.fillRect(0, GY, VW, 8);
+  }
+  function drawLab(c, t) {
+    fundoLab(c, t);
+    const mx = lab.mesa;
+    c.fillStyle = '#8d6e63'; c.fillRect(mx - 34, GY - 34, 68, 8); c.fillRect(mx - 28, GY - 26, 6, 26); c.fillRect(mx + 22, GY - 26, 6, 26);
+    emo(c, '🔧', mx - 20, GY - 44, 14); emo(c, '🔩', mx + 22, GY - 42, 12);
+    desenhaCoisa(c, { tipo: 'caixa', x: lab.caixaX, w: 110, h: 140, esc: lab.caixa, hit: 0 }, t);
+    if (lab.tiro >= 0 && ft - lab.tiro < 0.6) {
+      const q = (ft - lab.tiro) / 0.6;
+      desenhaRaioAmarelo(c, { tipo: 'encolhe', x: lerp(mx + 20, lab.caixaX, q), y: GY - 46, vx: 1, vy: 0 });
+    }
+    if (lab.pist !== 'mao' && ft > 3.2) {
+      let px = mx, py = GY - 46;
+      if (lab.pist === 'voa') { const q = suave((ft - lab.voa) / 1.0); px = lerp(mx, p.x, q); py = lerp(GY - 46, GY - 60, q) - Math.sin(q * Math.PI) * 70; }
+      c.save(); c.translate(px - 36, py); pistolaEncolhe(c); c.restore();
+    }
+    desenhaProf(c, PROF, t);
+    pipocas.forEach(function (s) { desenhaPipoca(c, s, t, -1, false); });
+    desenhaInventor(c, t, false);
+    desenhaParts(c);
+  }
+  function fundoCidade(c, t) {
+    const g = c.createLinearGradient(0, 0, 0, GY);
+    g.addColorStop(0, '#4aa3ff'); g.addColorStop(1, '#c9ecff');
+    c.fillStyle = g; c.fillRect(0, 0, VW, GY);
+    const par = 0.35, esp = 200;
+    const i0 = Math.floor((camx * par) / esp) - 1, i1 = i0 + Math.ceil(VW / esp) + 3;
+    for (let i = i0; i <= i1; i++) {
+      const sx = i * esp - camx * par, s = semente(i + 50, 1), h = 120 + s * 170;
+      const cores = ['#e17055', '#00b894', '#6c5ce7', '#fdcb6e', '#74b9ff'];
+      c.fillStyle = cores[Math.floor(s * 5)]; c.fillRect(sx, GY - h, 150, h);
+      c.fillStyle = 'rgba(255,255,255,0.7)';
+      for (let yy = GY - h + 16; yy < GY - 30; yy += 30) for (let xx = sx + 14; xx < sx + 140; xx += 34) c.fillRect(xx, yy, 18, 16);
+    }
+    c.fillStyle = '#7f8c8d'; c.fillRect(0, GY, VW, VH - GY);
+    c.fillStyle = '#95a5a6'; c.fillRect(0, GY, VW, 8);
+    const e2 = 80, j0 = Math.floor(camx / e2) - 1, j1 = j0 + Math.ceil(VW / e2) + 2;
+    for (let j = j0; j <= j1; j++) { c.fillStyle = '#ecf0f1'; c.fillRect(j * e2 - camx + 20, GY + 40, 40, 6); }
+  }
+  function drawCidade(c, t) {
+    fundoCidade(c, t);
+    c.save();
+    c.translate(-camx, 0);
+    const fx = ZC - 170;   // a nave à espera, de pé na plataforma
+    c.fillStyle = '#636e72'; c.fillRect(fx - 60, GY - 10, 120, 10);
+    c.save(); c.translate(fx, GY - 106); c.rotate(-Math.PI / 2);
+    desenhaNave(c, t, { x: 0, y: 0, bate: 0, vy: 0, disparo: 0 });
+    c.restore();
+    coisas.forEach(function (o) { desenhaCoisa(c, o, t); });
+    for (let i = pipocas.length - 1; i >= 0; i--) desenhaPipoca(c, pipocas[i], t, p.dir, false);
+    desenhaInventor(c, t, false);
+    raios.forEach(function (b) { desenhaRaioAmarelo(c, b); });
+    desenhaParts(c);
+    c.restore();
   }
 
   /* ---------- fundos ---------- */
@@ -1249,7 +1542,7 @@
         { nome: 'baixo', x: sa.l + 16 + R, y: yb, r: R, txt: '▼' },
         { nome: 'fogo', x: W - sa.r - 16 - R * 1.2, y: H - sa.b - 16 - R * 1.2, r: R * 1.2, txt: '🔫' }
       ];
-    } else if (fase === 'resgate') {
+    } else if (fase === 'resgate' || fase === 'cidade') {
       botoes = [
         { nome: 'esq', x: sa.l + 16 + R, y: yb, r: R, txt: '◀' },
         { nome: 'dir', x: sa.l + 16 + R * 3.3, y: yb, r: R, txt: '▶' },
@@ -1258,7 +1551,7 @@
         { nome: 'mira', x: W - sa.r - 16 - R * 1.2, y: H - sa.b - 16 - R * 3.5, r: R * 0.85, txt: ['➡', '↗', '⬆'][p.mira] },
         { nome: 'arma', x: W - sa.r - 16 - R * 3.6, y: H - sa.b - 16 - R * 3.5, r: R * 0.85, txt: '🔄' }
       ];
-    } else if (fase === 'rapto' || fase === 'lua') {
+    } else if (fase === 'lab' || fase === 'rapto' || fase === 'lua') {
       botoes = [{ nome: 'saltar', x: W - sa.r - 16 - R * 0.9, y: H - sa.b - 16 - R * 0.9, r: R * 0.9, txt: '⏩' }];
     } else if (fase === 'festa' && ft > 2) {
       botoes = [{ nome: 'outra', x: W / 2, y: H - sa.b - 16 - R * 1.1, r: R * 1.1, txt: '🔁' }];
@@ -1268,14 +1561,15 @@
     botoes.forEach(function (b) {
       const on = held[b.nome];
       c.globalAlpha = on ? 0.85 : 0.6;
-      const cor = b.nome === 'fogo' ? (p.arma === 2 && fase === 'resgate' ? '#ff9f43' : fase === 'nave' ? '#7df9ff' : '#ffd23f') : b.nome === 'mira' ? '#a29bfe' : b.nome === 'arma' ? '#7bed9f' : b.nome === 'outra' ? '#ffd23f' : '#ffffff';
+      const andar = fase === 'resgate' || fase === 'cidade';
+      const cor = b.nome === 'fogo' ? (p.arma === 2 && andar ? '#ff9f43' : (fase === 'nave' || (andar && p.arma === 3)) ? '#7df9ff' : '#ffd23f') : b.nome === 'mira' ? '#a29bfe' : b.nome === 'arma' ? '#7bed9f' : b.nome === 'outra' ? '#ffd23f' : '#ffffff';
       circ(c, b.x, b.y, b.r, cor);
       c.globalAlpha = 1;
       c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.stroke();
       c.fillStyle = '#2d3436';
       if (b.nome === 'fogo') {
-        if (fase === 'resgate' && p.arma === 1) { emo(c, '🔫', b.x - b.r * 0.22, b.y - b.r * 0.2, b.r * 0.7); emo(c, '🔫', b.x + b.r * 0.15, b.y + b.r * 0.25, b.r * 0.7); }
-        else emo(c, fase === 'resgate' ? ARMAS[p.arma] : '🔫', b.x, b.y, b.r * 0.95);
+        if (andar && p.arma === 1) { emo(c, '🔫', b.x - b.r * 0.22, b.y - b.r * 0.2, b.r * 0.7); emo(c, '🔫', b.x + b.r * 0.15, b.y + b.r * 0.25, b.r * 0.7); }
+        else emo(c, andar ? ARMAS[p.arma] : '🔫', b.x, b.y, b.r * 0.95);
       } else if (b.nome === 'arma') emo(c, ARMAS[(p.arma + 1) % ARMAS.length].slice(0, 2), b.x, b.y, b.r * 0.8);
       else if (b.nome === 'outra' || b.nome === 'saltar') emo(c, b.txt, b.x, b.y, b.r * 0.9);
       else { c.font = 'bold ' + Math.round(b.r * 0.9) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b.txt, b.x, b.y + 2); }
@@ -1283,7 +1577,7 @@
       if (b.nome === 'mira') c.fillText('mira', b.x, b.y - b.r - 8);
       if (b.nome === 'arma') c.fillText('trocar', b.x, b.y - b.r - 8);
       if (b.nome === 'outra') c.fillText('outra vez', b.x, b.y - b.r - 9);
-      if (b.nome === 'fogo' && fase === 'nave') c.fillText('raio', b.x, b.y - b.r - 8);
+      if (b.nome === 'fogo' && (fase === 'nave' || (andar && p.arma === 3))) c.fillText('encolhe', b.x, b.y - b.r - 8);
     });
   }
   function barra(c, x, y, w, q, cor1, cor2, txt) {
@@ -1293,7 +1587,7 @@
     c.fillStyle = '#fff'; c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(txt, x + w / 2, y + 7);
   }
-  const TITULOS = { nave: '🚀 1 · A NAVE', rapto: '🛁 2 · O BARÃO BOLHA', resgate: '🫧 3 · O RESGATE', lua: '🌙 4 · A LUA', festa: '🎉 5 · A FESTA' };
+  const TITULOS = { lab: '🧪 1 · O PROFESSOR', cidade: '🏙️ 2 · A CIDADE', nave: '🚀 3 · A NAVE', rapto: '🛁 4 · O BARÃO BOLHA', resgate: '🫧 5 · O RESGATE', lua: '🌙 6 · A LUA', festa: '🎉 7 · A FESTA' };
   function desenhaHud(c) {
     const x = sa.l + 12, y = sa.t + 12, W = G.W;
     const larg = Math.min(250, W - x - 140);
@@ -1302,7 +1596,9 @@
     c.fillText(TITULOS[fase], x + 10, y + 8);
     c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif';
     let linha = '';
-    if (fase === 'nave') linha = sub === 'viagem' ? 'A caminho da lua...' : sub === 'encolher' ? 'Encolhe a lua com o raio!' : 'A lua está no frasco!';
+    if (fase === 'lab') linha = 'A pistola que encolhe!';
+    else if (fase === 'cidade') linha = '🔵 Encolhidas: ' + coisas.filter(function (o) { return o.feito; }).length + '/' + coisas.length;
+    else if (fase === 'nave') linha = sub === 'viagem' ? 'A caminho da lua...' : sub === 'encolher' ? 'Encolhe a lua com o raio!' : 'A lua está no frasco!';
     else if (fase === 'resgate') linha = '🤖 Bolhobôs amigos: ' + bots.filter(function (b) { return b.amigo; }).length + '/' + bots.length;
     else if (fase === 'rapto') linha = 'Levaram as meninas!';
     else if (fase === 'lua') linha = 'A lua volta para o céu';
@@ -1336,6 +1632,13 @@
     c.globalAlpha = 1;
   }
   function desenhaRaioAmarelo(c, b) {
+    if (b.tipo === 'encolhe') {
+      const d = Math.sign(b.vx) || 1;
+      c.strokeStyle = '#7df9ff'; c.lineWidth = 3;
+      for (let i = 0; i < 3; i++) { c.globalAlpha = 0.9 - i * 0.25; c.beginPath(); c.ellipse(b.x - d * i * 12, b.y, 4, 8 - i * 1.5, 0, 0, TAU); c.stroke(); }
+      c.globalAlpha = 1; circ(c, b.x, b.y, 3.5, '#ffffff');
+      return;
+    }
     c.strokeStyle = '#fff59d'; c.lineWidth = 6; c.lineCap = 'round';
     c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025); c.stroke();
     circ(c, b.x, b.y, 5, '#ffd23f');
@@ -1398,6 +1701,7 @@
     desenhaMeninas(c, MEN, t);
     // a jaula à frente das meninas (só as grades da frente)
     if (jaula.aberta < 1) { c.globalAlpha = 0.55; desenhaJaula(c, jaula.x, GY, t, jaula.aberta); c.globalAlpha = 1; }
+    coisas.forEach(function (o) { if (o.x > camx - 200 && o.x < camx + VW + 200) desenhaCoisa(c, o, t); });
     bots.forEach(function (b) { if (b.x > camx - 80 && b.x < camx + VW + 80) desenhaBolhobo(c, b, t); });
     if (chefe !== 'longe') {
       if (BAR.voa) desenhaBanheira(c, BAR.x, BAR.y, t, { voa: !BAR.para, para: BAR.para, raio: BAR.raio, lua: BAR.lua, hit: BAR.hit > 0 });
@@ -1432,6 +1736,7 @@
       desenhaBolhobo(c, { x: VW * (0.6 + i * 0.12), y: GY - Math.abs(Math.sin(t * 5 + i)) * 14, dir: -1, amigo: true, hp: 0, fase: 0 }, t);
     });
     desenhaBarao(c, BAR.x, GY, t, { amigo: BAR.amigo, candeeiro: BAR.candeeiro, salta: BAR.salta > 0 });
+    desenhaProf(c, PROF, t);
     desenhaMeninas(c, MEN, t);
     pipocas.forEach(function (s) { desenhaPipoca(c, s, t, 1, true); });
     desenhaInventor(c, t, true);
@@ -1455,7 +1760,9 @@
     poeBotoes();
     c.save();
     c.scale(k, k);
-    if (fase === 'nave') drawNave(c, t);
+    if (fase === 'lab') drawLab(c, t);
+    else if (fase === 'cidade') drawCidade(c, t);
+    else if (fase === 'nave') drawNave(c, t);
     else if (fase === 'rapto') drawRapto(c, t);
     else if (fase === 'resgate') drawResgate(c, t);
     else if (fase === 'lua') drawLua(c, t);
@@ -1476,11 +1783,13 @@
     estado: function () {
       return { fase: fase, ft: ft, sub: sub, viagem: viagem, lua: lua ? { esc: lua.esc, no: !!lua.no } : null, chefe: chefe,
         bots: bots ? bots.filter(function (b) { return b.amigo; }).length : 0, barao: BAR ? BAR.hp : 0, presas: MEN ? MEN.presas : null,
-        ganhou: !!ganhou, vitorias: vitorias, p: { x: p.x, y: p.y, esc: p.esc, preso: p.preso },
+        ganhou: !!ganhou, vitorias: vitorias, arma: p.arma, p: { x: p.x, y: p.y, esc: p.esc, preso: p.preso },
         k: k, GY: GY, VW: VW, VH: VH, sa: sa, botoes: botoes.map(function (b) { return { n: b.nome, x: Math.round(b.x), y: Math.round(b.y), r: Math.round(b.r) }; }) };
     },
     fase: function (f) { fade = null; iniciaFase(f); },
     chegaLua: function () { viagem = DISTANCIA; },
+    coisas: function () { return coisas.map(function (o) { return o.tipo + ':' + o.esc.toFixed(2); }); },
+    encolheTudo: function () { coisas.forEach(function (o) { o.esc = 0.2; o.feito = true; }); },
     encolhe: function () { if (lua) lua.esc = 0.13; },
     amigos: function () { bots.forEach(function (b) { if (!b.amigo) { b.acorda = true; acertaBot(b, 9, 1); } }); },
     vai: function (x) { p.x = x; },
