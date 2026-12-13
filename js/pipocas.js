@@ -104,7 +104,8 @@
     held = {}; just = {}; toques = {}; botoes = [];
     salvos = guardado(); recorde = salvos;
     seguidores = [];
-    p = { x: 160, y: 0, vx: 0, vy: 0, dir: 1, arma: 0, judo: 0, chao: true, mira: 0, cool: 0, disparo: 0, pegajoso: 0, triplo: 0, superSalto: 0, anda: 0 };
+    p = { x: 160, y: 0, vx: 0, vy: 0, dir: 1, arma: 1, judo: 0,   // começa com DUAS pistolas (pedido do Isaac)
+      chao: true, mira: 0, cool: 0, disparo: 0, pegajoso: 0, triplo: 0, superSalto: 0, anda: 0 };
     medidas();
     novaZona();
     ligaToques();
