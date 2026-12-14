@@ -119,6 +119,9 @@
       case 'nham': beep(380, 0.1, 'triangle', 0.16, -90); beep(300, 0.12, 'triangle', 0.16, -70, 0.12); beep(520, 0.16, 'sine', 0.12, 180, 0.26); break;
       case 'balao': beep(1600, 0.05, 'square', 0.14, -1200); puff(0.14, 0.14); break;
       case 'tampa': beep(140, 0.3, 'triangle', 0.22, -50); beep(90, 0.5, 'sine', 0.16, -20, 0.16); puff(0.3, 0.12); break;
+      // Robô Gigante: palmas das mãos grandes e o robô que cai de rabo
+      case 'palma': puff(0.06, 0.34); beep(1900, 0.03, 'square', 0.04); break;
+      case 'rabo': beep(95, 0.2, 'triangle', 0.32, -35); beep(260, 0.45, 'sine', 0.2, 520, 0.12); beep(160, 0.2, 'sawtooth', 0.08, -60, 0.05); break;
     }
   };
 

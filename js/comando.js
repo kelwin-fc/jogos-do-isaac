@@ -68,6 +68,7 @@
       olhos: ['#7CFC00', '#00e5ff', '#ffd60a', '#ff4d6d'][Math.floor(semente(n, 6) * 4)]
     };
   }
+  G.roboAspeto = aspeto;   // o Robô Gigante desenha o mesmo robô de cada número
   function novoRobo() {
     robo = { x: 0.5, y: 0.55, a: -Math.PI / 2, v: 0, va: 0, luzes: false, pinca: 0, pincaAlvo: 0, danca: 0, turbo: false, fala: 0, roda: 0, parado: 0 };
     rastos = []; notas = [];
