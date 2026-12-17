@@ -6,7 +6,7 @@
    - Imagens dos Pokémon (PokeAPI): guardam-se à medida que aparecem, para os
      Pokémon que já saíram também se verem sem internet.
    Ao acrescentar um ficheiro .js novo ao jogo, juntá-lo à lista JOGO. */
-const CACHE = 'jogos-isaac-v56';
+const CACHE = 'jogos-isaac-v59';
 const IMAGENS = 'jogos-isaac-pokemon-v1';
 const JOGO = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
@@ -31,6 +31,7 @@ const JOGO = [
   'js/aranha.js',
   'js/formula1.js',
   'js/motas.js',
+  'js/navefoguetoes.js',
   'js/laika.js',
   'js/morcegonegro.js',
   'js/navebranca.js',
@@ -44,6 +45,7 @@ const JOGO = [
   'js/pipocas.js',
   'js/luaencolhida.js',
   'js/cacaouro.js',
+  'js/mercado.js',
   'js/lutadragoes.js',
   'js/viagem.js',
   'js/lutador.js',
