@@ -35,6 +35,7 @@
 
   /* ---------- afinação ---------- */
   const DIF = {
+    SOBE: 260,
     GRAV: 2200, ANDA: 330, SALTO: 990, CORTA: 420, COYOTE: 0.1, BUFFER: 0.14,
     VIDAS: 5, INV: 1.6, FOG_V: 700, FOG_CD: 0.5, FOG_MAX: 2, FOG_VIRA: 2.8, FOG_VIDA: 1.4,
     ROBO_V: 85, ROBO_CORRE: 150, ARANHA_AGACHA: 0.55, ARANHA_CD: [1.6, 2.6],
@@ -57,7 +58,7 @@
   const POLEIRO = { x: 500, h: 230 };
 
   let tempo, falaT, flash, festa, zonaAtual, dados, sa;
-  let heroi, caixas, robos, aranhas, drones, dronao, bolas, fogs, ovos, galinha, parts, textos, decor, amigosCasa, fade;
+  let heroi, caixas, robos, aranhas, drones, dronao, bolas, fogs, ovos, galinha, parts, textos, decor, amigosCasa, fade, escadas, moedas, prendas;
   let camx, camy, camk, botoes, held, just, toques, stats, dicas;
   const SETAS = ['esq', 'dir'];
 
@@ -114,11 +115,11 @@
 
   /* ---------- guardar ---------- */
   function carrega() {
-    const d = { trofeus: 0, bandeira: -1 };
+    const d = { trofeus: 0, bandeira: -1, moedas: 0 };
     try {
       if (typeof localStorage !== 'undefined') {
         const v = JSON.parse(localStorage.getItem(GUARDA) || 'null');
-        if (v && typeof v === 'object') { d.trofeus = Math.max(0, v.trofeus | 0); d.bandeira = clamp(v.bandeira == null ? -1 : v.bandeira | 0, -1, BANDEIRAS.length - 1); }
+        if (v && typeof v === 'object') { d.trofeus = Math.max(0, v.trofeus | 0); d.bandeira = clamp(v.bandeira == null ? -1 : v.bandeira | 0, -1, BANDEIRAS.length - 1); d.moedas = Math.max(0, v.moedas | 0); }
       }
     } catch (e) { /* começa do zero */ }
     return d;
@@ -149,7 +150,7 @@
   S.exit = function () { desligaToques(); guarda(); };
 
   function novoHeroi(x) {
-    return { x: x, y: 0, vx: 0, vy: 0, dir: 1, chao: true, coyote: 0, buffer: 0, passo: 0, vidas: DIF.VIDAS, inv: 0, cd: 0, recuo: 0, seguroX: x, seguroY: 0, sobre: null, deitado: false, bandeira: -1 };
+    return { x: x, y: 0, vx: 0, vy: 0, dir: 1, chao: true, coyote: 0, buffer: 0, passo: 0, vidas: DIF.VIDAS, inv: 0, cd: 0, recuo: 0, seguroX: x, seguroY: 0, sobre: null, deitado: false, bandeira: -1, escada: null };
   }
 
   function criaMundo() {
@@ -167,6 +168,33 @@
     viga(4440, 160, -190);
     viga(5810, 240, -250);
     viga(6960, 220, -200);
+    // as escadas (pedido do Isaac): cada uma leva a um andar lá em cima com moedas ou uma surpresa 🎁
+    escadas = []; moedas = []; prendas = [];
+    function escada(x, baixo, cima) { escadas.push({ x: x, y0: baixo, y1: cima, casa: x < CASA.x1 }); }
+    function moedasEm(x, w, topo, n) { for (let i = 0; i < n; i++) moedas.push({ x: x + w * (i + 1) / (n + 1), y: topo - 26, fase: i * 0.7, apanhada: false }); }
+    function prenda(x, topo) { prendas.push({ x: x, y: topo, aberta: false }); }
+    // na casa: o sótão por baixo da janela alta, com uma surpresa que volta sempre que se vem descansar
+    caixas.push({ x: CASA.x0, y: -300, w: 190, h: 18, tipo: 'viga', sotao: true, s: 0 });
+    escada(90, 0, -300); prenda(200, -300);
+    // O MERCADO VELHO
+    viga(1190, 170, -300); escada(1215, 0, -300); moedasEm(1190, 170, -300, 3);
+    viga(1560, 150, -320); escada(1640, 0, -320); moedasEm(1560, 150, -320, 3);
+    escada(2140, 0, -200); moedasEm(2110, 180, -200, 2);
+    viga(2200, 180, -400); escada(2250, -200, -400); prenda(2330, -400);
+    // O MERCADO PARTIDO
+    escada(3500, 0, -250); moedasEm(3470, 280, -250, 4);
+    viga(2980, 180, -380); escada(3100, -150, -380); prenda(3020, -380);
+    viga(4180, 180, -330); escada(4235, 0, -330); moedasEm(4180, 180, -330, 3);
+    // O MERCADO DESFEITO
+    viga(4640, 150, -300); escada(4700, 0, -300); moedasEm(4640, 150, -300, 3);
+    viga(4960, 180, -320); escada(5000, 0, -320); moedasEm(4960, 180, -320, 3);
+    escada(5830, 0, -250); moedasEm(5810, 240, -250, 2);
+    viga(5960, 180, -440); escada(6020, -250, -440); prenda(6100, -440);
+    // O CORAÇÃO DO MERCADO
+    escada(6990, 0, -200); moedasEm(6960, 220, -200, 2);
+    viga(7040, 150, -400); escada(7150, -200, -400); prenda(7070, -400);
+    viga(7440, 160, -330); escada(7480, 0, -330); moedasEm(7440, 160, -330, 3);
+    viga(7760, 180, -320); escada(7800, 0, -320); prenda(7900, -320); moedasEm(7760, 120, -320, 2);
     // O MERCADO VELHO
     cx(1100, 80, 80);
     const a1 = cx(1400, 90, 90); cx(1490, 90, 90); cx(1445, 80, 80, 'caixote', a1);
@@ -349,7 +377,12 @@
     const ax = sa.l + 14 + r2, ay = H - sa.b - 16 - r2;
     botoes.push({ nome: 'esq', x: ax, y: ay, r: r2, ic: '⬅️', cor: '#495057', seta: true });
     botoes.push({ nome: 'dir', x: ax + sp, y: ay, r: r2, ic: '➡️', cor: '#495057', seta: true });
-    if (deitado) botoes.push({ nome: 'deita', x: ax + sp * 2, y: ay, r: r2 * 0.9, ic: '🛌', cor: heroi.deitado ? '#2b9348' : '#6c757d' });
+    if (heroi && escadas && escadaPerto() && !fade) {
+      // encostado a uma escada: o 🛌 dá lugar às setas de subir e descer
+      const ex = deitado ? ax + sp * 2 : ax + sp / 2, ey = deitado ? ay : ay - sp * 0.95;
+      botoes.push({ nome: 'desce', x: ex, y: ey, r: r2 * 0.9, ic: '⬇️', cor: '#e85d04', seta: true });
+      botoes.push({ nome: 'sobe', x: ex, y: ey - sp * 0.95, r: r2 * 0.9, ic: '⬆️', cor: '#e85d04', seta: true, pisca: !dicas.escada });
+    } else if (deitado) botoes.push({ nome: 'deita', x: ax + sp * 2, y: ay, r: r2 * 0.9, ic: '🛌', cor: heroi.deitado ? '#2b9348' : '#6c757d' });
     else botoes.push({ nome: 'deita', x: ax + sp / 2, y: ay - sp * 0.95, r: r2 * 0.85, ic: '🛌', cor: heroi.deitado ? '#2b9348' : '#6c757d' });
   }
 
@@ -410,6 +443,17 @@
     if (h.cd > 0) h.cd -= dt;
     if (h.recuo > 0) h.recuo -= dt * 5;
     let ax = eixo();
+    // as escadas: encostado a uma, ⬆️ sobe e ⬇️ desce (no teclado, as setas de cima e de baixo)
+    const K = (G.input && G.input.held) || {};
+    const cima = !!(held.sobe || K.up), baixo = !!(held.desce || K.down);
+    const esc = h.escada ? null : escadaPerto();
+    if (esc && ((cima && h.y > esc.y1 + 4) || (baixo && h.chao && h.y < esc.y1 + 4))) {
+      h.escada = esc; h.vx = 0; h.vy = 0; h.buffer = 0; h.deitado = false;
+      if (!dicas.escada) { dicas.escada = true; diz(cima ? 'Vamos subir a escada!' : 'Vamos descer a escada!'); }
+    }
+    if (h.escada) {
+      sobeEscada(dt, ax, cima, baixo, K);
+    } else {
     // deitado no chão com a pistola no tripé: não anda, mas as bolas passam por cima
     const quer = segura('deita') && h.chao;
     if (quer && !h.deitado) { sfx('hop'); if (!dicas.deita) { dicas.deita = true; diz('Deitado no chão, as bolas do drone passam por cima!'); } }
@@ -464,6 +508,18 @@
       puff(h.x, h.y, 6);
     }
     if (h.chao && !pertoBuraco(h.x, 70)) { h.seguroX = h.x; h.seguroY = h.y; }
+    }
+    // moedas e surpresas lá em cima
+    moedas.forEach(function (m) {
+      if (m.apanhada || Math.abs(m.x - h.x) > 30 || m.y < h.y - 100 || m.y > h.y + 10) return;
+      m.apanhada = true; dados.moedas = (dados.moedas || 0) + 1; stats.moedas = (stats.moedas || 0) + 1;
+      sfx('ping'); brilhos(m.x, m.y, 6, '#ffd60a'); texto('🪙', m.x, m.y - 30, '#ffd60a', 26);
+      if (!dicas.moeda) { dicas.moeda = true; diz('Uma moeda! Lá em cima há moedas e surpresas!'); }
+    });
+    prendas.forEach(function (p) {
+      if (p.aberta || Math.abs(p.x - h.x) > 50 || Math.abs(p.y - h.y) > 30) return;
+      p.aberta = true; surpresa(p);
+    });
     // ovos (os do ninho e os que a galinha põe pelo caminho)
     for (let i = ovos.length - 1; i >= 0; i--) {
       const o = ovos[i];
@@ -507,7 +563,7 @@
     const de = 'de_' + (quem ? (quem.tipo || 'bola') : 'buraco'); stats[de] = (stats[de] || 0) + 1;
     flash = 0.25;
     if (quem) {
-      const dd = h.x < quem.x ? -1 : 1; h.vx = dd * 360; h.vy = -480; h.chao = false;
+      const dd = h.x < quem.x ? -1 : 1; h.escada = null; h.vx = dd * 360; h.vy = -480; h.chao = false;
       if (quem.tipo === 'robo') { quem.recua = 1.2; quem.dir = -dd; }   // o robô também recua um bocado
     }
     sfx('ouch'); G.shake = Math.max(G.shake || 0, 0.25);
@@ -516,6 +572,57 @@
       fade = { t: 0, meio: false, para: 380, tipo: 'casa' };
       diz('Ufa! Estou cansado. Vamos descansar à nossa casa!', true);
     } else diz(frase || (h.vidas === 1 ? 'Ai! Só tenho um coração! Vai à casa buscar ovos!' : 'Ai! Cuidado!'), !!frase || h.vidas === 1);
+  }
+
+  /* ---------- as escadas ---------- */
+  // a escada a que o herói está encostado (de pé no fundo, no topo, ou a meio)
+  function escadaPerto() {
+    const h = heroi;
+    if (h.escada) return h.escada;
+    for (let i = 0; i < escadas.length; i++) {
+      const l = escadas[i];
+      if (Math.abs(h.x - l.x) < 30 && h.y >= l.y1 - 4 && h.y <= l.y0 + 4) return l;
+    }
+    return null;
+  }
+  function sobeEscada(dt, ax, cima, baixo, K) {
+    const h = heroi, l = h.escada;
+    h.deitado = false; h.vx = 0; h.vy = 0; h.chao = false; h.coyote = 0; h.sobre = null;
+    h.x += (l.x - h.x) * Math.min(1, dt * 14);
+    if (ax) h.dir = ax > 0 ? 1 : -1;
+    const v = (baixo ? 1 : 0) - (cima ? 1 : 0);
+    h.y += v * DIF.SOBE * dt;
+    if (v) h.passo += dt * 9;
+    if (carregou('fogo') || (segura('fogo') && h.cd <= 0 && tempo % 0.5 < dt)) dispara();
+    if (h.y <= l.y1) {
+      // chegou lá acima: fica de pé no andar de cima
+      h.y = l.y1; h.escada = null; h.chao = true; h.coyote = DIF.COYOTE;
+      sfx('pop'); puff(h.x, h.y, 3, 'rgba(255,255,255,0.7)');
+    } else if (h.y >= l.y0) {
+      h.y = l.y0; h.escada = null; h.chao = true; h.coyote = DIF.COYOTE;
+    } else if (carregou('salto') && !K.up) {
+      // saltar da escada para o lado
+      h.escada = null; h.vy = -DIF.SALTO * 0.7; h.vx = h.dir * DIF.ANDA; sfx('hop');
+    }
+  }
+  // as surpresas: corações cheios, uma chuva de moedas ou fogo de artifício com estrelas
+  let surpresaN = 0;
+  function surpresa(p) {
+    const qual = surpresaN++ % 3;
+    sfx('magia'); brilhos(p.x, p.y - 30, 14, '#ffd60a');
+    if (qual === 0) {
+      heroi.vidas = DIF.VIDAS; texto('❤️❤️❤️', p.x, p.y - 60, '#ff4d6d', 30);
+      diz('Uma surpresa! Corações cheios!', true);
+    } else if (qual === 1) {
+      dados.moedas = (dados.moedas || 0) + 5; stats.moedas = (stats.moedas || 0) + 5;
+      texto('🪙 +5', p.x, p.y - 60, '#ffd60a', 32); brilhos(p.x, p.y - 40, 16, '#ffd60a');
+      diz('Uma surpresa! Cinco moedas!', true);
+    } else {
+      for (let i = 0; i < 4; i++) fogoArtificio(p.x + rnd(-160, 160), p.y - rnd(120, 260));
+      estrelas(3); texto('⭐⭐⭐', p.x, p.y - 60, '#fff', 30);
+      diz('Uma surpresa! Fogo de artifício!', true);
+    }
+    guarda();
   }
 
   function atualizaFade(dt) {
@@ -532,6 +639,7 @@
         h.vidas = DIF.VIDAS;
         if (galinha.st === 'segue' || galinha.st === 'fica') { galinha.st = 'casa'; galinha.x = POLEIRO.x; galinha.y = -POLEIRO.h; galinha.poleiro = true; galinha.sobe = false; galinha.t = 4; }
         reiniciaMaus();
+        prendas.forEach(function (p) { if (p.x < CASA.x1) p.aberta = false; });
       }
       if (galinha.st === 'segue') { galinha.x = bx - 90; galinha.y = -200; galinha.vy = 0; }
       camx = bx; bolas = []; fogs = [];
@@ -1028,6 +1136,9 @@
     decor.forEach(function (d) { if (d.x > x0 && d.x < x1) desenhaDecor(c, d, t); });
     BANDEIRAS.forEach(function (bx, i) { if (bx > x0 && bx < x1) desenhaBandeira(c, bx, i, t); });
     caixas.forEach(function (b) { if (b.x + b.w > x0 && b.x < x1) desenhaCaixa(c, b); });
+    escadas.forEach(function (l) { if (l.x > x0 && l.x < x1) desenhaEscada(c, l); });
+    moedas.forEach(function (m) { if (!m.apanhada && m.x > x0 && m.x < x1) desenhaMoeda(c, m, t); });
+    prendas.forEach(function (p) { if (!p.aberta && p.x > x0 && p.x < x1) desenhaPrenda(c, p, t); });
     ovos.forEach(function (o) { if (o.x > x0 && o.x < x1) desenhaOvo(c, o.x, o.y, t); });
     amigosNaCasa(c, t);
     robos.forEach(function (r) { if (r.st !== 'casa' && r.x > x0 && r.x < x1) desenhaRobo(c, r, t); });
@@ -1200,7 +1311,39 @@
     c.beginPath(); c.moveTo(x + 3, -168); c.quadraticCurveTo(x + 30, -160 + o, x + 60, -150); c.lineTo(x + 3, -128); c.fill();
   }
 
+  // a escada: dois corrimões e degraus (de madeira em casa, de ferro amarelo no mercado)
+  function desenhaEscada(c, l) {
+    const topo = l.y1 - 34, cor = l.casa ? '#8d5524' : '#f4a261', esc = l.casa ? '#6d4c41' : '#b5651d';
+    c.fillStyle = esc;
+    for (let y = l.y0 - 22; y > topo + 6; y -= 26) c.fillRect(l.x - 17, y, 34, 6);
+    c.fillStyle = cor; c.fillRect(l.x - 21, topo, 7, l.y0 - topo); c.fillRect(l.x + 14, topo, 7, l.y0 - topo);
+    c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(l.x - 21, topo, 3, l.y0 - topo); c.fillRect(l.x + 14, topo, 3, l.y0 - topo);
+    circ(c, l.x - 17.5, topo, 5, cor); circ(c, l.x + 17.5, topo, 5, cor);
+  }
+  function desenhaMoeda(c, m, t) {
+    const y = m.y + Math.sin(t * 3 + m.fase) * 4, k = Math.abs(Math.cos(t * 2.5 + m.fase));
+    c.save(); c.translate(m.x, y); c.scale(0.25 + 0.75 * k, 1);
+    circ(c, 0, 0, 13, '#e09f3e'); circ(c, 0, 0, 10, '#ffd60a');
+    c.fillStyle = '#e09f3e'; c.fillRect(-2, -6, 4, 12);
+    c.restore();
+  }
+  function desenhaPrenda(c, p, t) {
+    const s = 1 + Math.sin(t * 4) * 0.05;
+    c.save(); c.translate(p.x, p.y); c.scale(s, s);
+    c.globalAlpha = 0.35 + 0.2 * Math.sin(t * 5); circ(c, 0, -22, 34, '#ffd60a'); c.globalAlpha = 1;
+    c.font = '40px sans-serif'; c.textAlign = 'center'; c.fillText('🎁', 0, -4);
+    c.restore();
+  }
+
   function desenhaCaixa(c, b) {
+    if (b.sotao) {
+      // o chão de madeira do sótão da casa
+      c.fillStyle = '#a0522d'; c.fillRect(b.x, b.y, b.w, b.h);
+      c.fillStyle = '#6d4c41'; c.fillRect(b.x, b.y + b.h - 4, b.w, 4);
+      for (let x = b.x + 30; x < b.x + b.w; x += 40) c.fillRect(x, b.y + 2, 3, b.h - 6);
+      c.fillStyle = '#5c4033'; c.fillRect(b.x + b.w - 10, b.y + b.h, 8, 40);
+      return;
+    }
     if (b.tipo === 'viga') {
       // pilar, viga de ferro com rebites e a barra verde ou azul por cima
       c.fillStyle = '#868e96'; c.fillRect(b.x + 14, b.y + b.h, 12, -b.y - b.h);
@@ -1335,7 +1478,7 @@
       c.restore();
       return;
     }
-    const anda = h.chao ? Math.sin(h.passo) * 0.55 : 0.4;
+    const anda = h.chao || h.escada ? Math.sin(h.passo) * 0.55 : 0.4;
     // pernas
     c.fillStyle = '#1d3557';
     [[-6, anda], [6, -anda]].forEach(function (p) {
@@ -1586,10 +1729,16 @@
     const hx = mx0 + heroi.x / MW * mw;
     circ(c, hx, my + 5, 7, '#f77f00'); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(hx, my + 5, 7, 0, TAU); c.stroke();
     if (galinha.st === 'segue') { c.font = '12px sans-serif'; c.fillText('🐔', mx0 + galinha.x / MW * mw, my + 22); }
+    // as moedas que já apanhámos (ficam guardadas)
+    const tm = '🪙 ' + (dados.moedas || 0);
+    c.font = 'bold 18px sans-serif'; c.textAlign = 'left';
+    const lw = c.measureText(tm).width + 20;
+    c.fillStyle = 'rgba(25,15,35,0.6)'; rr(c, x0, y0 + 90, lw, 30, 12); c.fill();
+    c.fillStyle = '#ffd60a'; c.fillText(tm, x0 + 10, y0 + 106);
     c.textBaseline = 'alphabetic';
   }
   function desenhaVidaDronao(c) {
-    const W = G.W, w = Math.min(320, W - sa.l - sa.r - 40), x = (W - w) / 2, y = sa.t + (W < 600 ? 104 : 16);
+    const W = G.W, w = Math.min(320, W - sa.l - sa.r - 40), x = (W - w) / 2, y = sa.t + (W < 600 ? 134 : 16);
     c.fillStyle = 'rgba(0,0,0,0.55)'; rr(c, x - 6, y - 6, w + 12, 34, 10); c.fill();
     c.fillStyle = '#6a040f'; rr(c, x, y, w, 22, 8); c.fill();
     const k = Math.max(0, dronao.hp) / dronao.hpMax;
@@ -1700,13 +1849,14 @@
         aranhas: aranhas.map(function (a) { return a.st + '@' + Math.round(a.x) + ',' + Math.round(a.y); }),
         drones: drones.map(function (d) { return d.st + '@' + Math.round(d.x) + ',' + Math.round(d.y); }),
         dronao: dronao.st + ' hp' + dronao.hp, amigosCasa: amigosCasa.length,
+        escada: h.escada ? h.escada.x : null, moedas: moedas.filter(function (m) { return m.apanhada; }).length + '/' + moedas.length, prendas: prendas.filter(function (p) { return p.aberta; }).length + '/' + prendas.length,
         botoes: botoes.map(function (b) { return b.nome + b.ic + '@' + Math.round(b.x) + ',' + Math.round(b.y) + 'r' + Math.round(b.r); }),
         sa: sa, stats: stats, dados: dados
       };
     },
     botao: function (nome) { held[nome] = true; just[nome] = true; },
     larga: function (nome) { held[nome] = false; },
-    vai: function (x, y) { const h = heroi; h.x = x; h.y = y || 0; h.vx = h.vy = 0; h.chao = !y; h.inv = 0; camx = x; camy = (y || 0) - 200; },
+    vai: function (x, y) { const h = heroi; h.escada = null; h.x = x; h.y = y || 0; h.vx = h.vy = 0; h.chao = !y; h.inv = 0; camx = x; camy = (y || 0) - 200; },
     vidas: function (n) { heroi.vidas = n; },
     toque: function (x, y) { toqueDown(99, { x: x, y: y }); toqueUp(99); },
     ganha: function () { dronao.st = 'luta'; dronao.hp = 0; acerta(dronao, { a: 0 }); },

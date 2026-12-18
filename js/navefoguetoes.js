@@ -22,6 +22,13 @@
    - NUNCA HÁ GAME OVER: sem corações, os amigos arranjam a nave e continua-se. As zonas ficam
      cada vez mais difíceis; na 5.ª está o grande Capitão Fumaça, que também acaba amigo. Depois
      as zonas recomeçam, mais difíceis, para sempre.
+   - A NAVE GRANDE da nossa equipa (pedido do Isaac, 2026-12-18: "uma nave maior da nossa equipa,
+     entramos lá e conduzimos com o volante de dentro"). É laranja como a nossa e anda atrás de nós;
+     quando a nave pequena se aproxima aparece 🚪 e entramos. Por dentro vê-se pela janela grande da
+     frente, com o painel e um VOLANTE: roda-se com o dedo (para a esquerda sobe, para a direita
+     desce) ou com as setas. ⏩ ⏪ mais depressa e mais devagar, 🚀 foguetões grandes, 🎥 vista de
+     fora para ver a nave grande toda, 🚪 sair para a nave pequena. Rente à água os salpicos são
+     maiores e molham o vidro.
    - Os botões são desenhados no canvas e ficam dentro da zona segura do iPhone. */
 (function () {
   window.G = window.G || {};
@@ -60,6 +67,8 @@
   let nave, inimigas, amigas, fogN, fogM, teias, aranhasG, aranhasR, pilotos, parts, textos, nuvens;
   let zonas, bases, chefe, chefeFeito, dentro, camx, camk, baseY, viewW;
   let botoes, joy, held, just, toques, diamantes, salpicoT, splashSom, spawnT, escudoT;
+  let grande, roda, vistaDentro, gotasVidro;
+  const RODA_MAX = 1.6;     // o volante roda até quase um quarto de volta para cada lado
 
   /* ---------- pequenas ajudas ---------- */
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -201,6 +210,9 @@
     camx = 0; camk = 1; baseY = 0; viewW = 1000;
     held = {}; just = {}; toques = {};
     joy = { on: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0, R: 70 };
+    grande = { x: 620, y: 250, vx: 0, vy: 0, t: 0, visto: false };
+    roda = { a: 0, held: false, x: 0, y: 0, R: 70 };
+    vistaDentro = true; gotasVidro = [];
     botoes = [];
     vista();
     camx = nave.x - viewW * 0.28;
@@ -224,7 +236,13 @@
     if (!deitado) camk = Math.min(W / 600, H / 700);
     viewW = W / camk;
     baseY = deitado ? H : H - Math.min(H * 0.16, 140);
+    if (modo === 'grande') {
+      if (vistaDentro) baseY = H - painelH() + 20 * camk;   // o chão e a água veem-se logo por cima do painel
+      else { camk *= 0.8; viewW = W / camk; }           // de fora afasta-se para caber a nave toda
+    }
   }
+  // a altura do painel do cockpit da nave grande
+  function painelH() { return G.W >= G.H ? G.H * 0.3 : G.H * 0.24; }
 
   /* =====================================================================
      TOQUES E BOTÕES
@@ -260,6 +278,12 @@
         return;
       }
     }
+    if (modo === 'grande') {
+      // o volante: roda-se com o dedo à volta do centro
+      if (dist(p.x, p.y, roda.x, roda.y) <= roda.R * 1.3) { toques[id] = { tipo: 'roda', ult: Math.atan2(p.y - roda.y, p.x - roda.x) }; roda.held = true; }
+      else toques[id] = { tipo: 'tap' };
+      return;
+    }
     if (p.x < G.W * 0.62) {
       toques[id] = { tipo: 'joy' };
       joy.id = id; joy.on = true; joy.cx = p.x; joy.cy = p.y; joy.dx = 0; joy.dy = 0;
@@ -268,6 +292,13 @@
     toques[id] = { tipo: 'tap' };
   }
   function toqueMove(id, p) {
+    const tq = toques[id];
+    if (tq && tq.tipo === 'roda') {
+      const a = Math.atan2(p.y - roda.y, p.x - roda.x);
+      let d = a - tq.ult; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU;
+      tq.ult = a; roda.a = clamp(roda.a + d, -RODA_MAX, RODA_MAX);
+      return;
+    }
     if (joy.id === id) {
       const dx = p.x - joy.cx, dy = p.y - joy.cy, m = Math.hypot(dx, dy), R = joy.R;
       if (m > R) { joy.dx = dx / m; joy.dy = dy / m; } else { joy.dx = dx / R; joy.dy = dy / R; }
@@ -277,6 +308,7 @@
     const t = toques[id];
     if (!t) return;
     if (t.tipo === 'btn') held[t.nome] = false;
+    if (t.tipo === 'roda') roda.held = false;
     if (t.tipo === 'joy' && joy.id === id) { joy.id = null; joy.on = false; joy.dx = 0; joy.dy = 0; }
     delete toques[id];
   }
@@ -293,8 +325,17 @@
       if (ac) out.push({ nome: 'acao', ic: ac.ic, cor: '#2a9d8f', pisca: true, x: deitado ? fx - d : fx, y: deitado ? fy : fy - d, r: R * 0.92 });
     } else if (modo === 'dentro') {
       if (ac) out.push({ nome: 'acao', ic: ac.ic, cor: '#2a9d8f', pisca: true, x: fx, y: fy, r: R });
+    } else if (modo === 'grande') {
+      const st = deitado ? [[fx, fy], [fx - d, fy], [fx, fy - d], [fx - d, fy - d], [fx - 2 * d, fy]]
+                         : [[fx, fy], [fx - d, fy], [fx, fy - d], [fx - d, fy - d], [fx, fy - 2 * d]];
+      [{ nome: 'fogo', ic: '🚀', cor: '#e85d04', r: R * 1.05 }, { nome: 'mais', ic: '⏩', cor: '#4361ee' }, { nome: 'acao', ic: '🚪', cor: '#2a9d8f' },
+       { nome: 'vista', ic: vistaDentro ? '🎥' : '🪟', cor: '#3d405b' }, { nome: 'menos', ic: '⏪', cor: '#4361ee' }].forEach(function (b, i) {
+        b.x = st[i][0]; b.y = st[i][1]; if (!b.r) b.r = R * 0.85; out.push(b);
+      });
     }
     botoes = out;
+    roda.R = clamp(Math.min(W, H) * 0.17, 55, 92);
+    roda.x = sa.l + 22 + roda.R; roda.y = H - sa.b - 14 - roda.R;
     joy.R = clamp(Math.min(W, H) * 0.14, 55, 82);
     joy.rx = sa.l + 26 + joy.R; joy.ry = H - sa.b - 26 - joy.R;
   }
@@ -304,8 +345,10 @@
     if (modo === 'voar') {
       const b = basePerto();
       if (b && conserto <= 0) return { ic: '🚪', o: 'entrar' };
+      if (grandePerto() && conserto <= 0) return { ic: '🚪', o: 'grande' };
       return null;
     }
+    if (modo === 'grande') return { ic: '🚪', o: 'sairGrande' };
     if (modo === 'dentro' && dentro) {
       const p = dentro.piloto;
       for (let i = 0; i < dentro.itens.length; i++) {
@@ -315,6 +358,13 @@
       if (Math.abs(p.x - dentro.porta) < 90) return { ic: '🚪', o: 'sair' };
     }
     return null;
+  }
+  // a nave pequena está ao pé da nave grande?
+  function grandePerto() { return modo === 'voar' && grande && dist(nave.x, nave.y, grande.x, grande.y) < 200; }
+  // a nave que levamos toca neste ponto? (a grande é comprida, por isso conta como uma elipse)
+  function tocaNave(x, y, e) {
+    if (modo === 'grande') { const dx = (x - nave.x) / (108 + e), dy = (y - nave.y) / (42 + e); return dx * dx + dy * dy < 1; }
+    return dist(x, y, nave.x, nave.y) < 32 + e;
   }
   // a nave está pousada (ou quase) na plataforma da coisa tapada?
   function basePerto() {
@@ -366,7 +416,8 @@
     if (zc > zonaMax) entraZona(zc);
     else zonaAtual = Math.max(0, zc);
 
-    const v = volante();
+    const G2 = modo === 'grande';
+    const v = G2 ? volanteGrande(dt) : volante();
     const lento = nave.teia > 0 ? 0.45 : 1;
     if (conserto > 0) {
       conserto -= dt;
@@ -379,18 +430,19 @@
         diz('Os amigos arranjaram a nave! Vamos outra vez!', true);
       }
     } else {
-      let alvoVx = (DIF.V_BASE + v.x * DIF.V_MAIS) * lento;
+      let alvoVx = (G2 ? 135 + v.x * 190 : DIF.V_BASE + v.x * DIF.V_MAIS) * lento;
       // perto da coisa tapada, a nave abranda sozinha se estiver baixinha (para ser fácil aterrar)
       const b = bases[zc];
-      if (b && Math.abs(nave.x - b.x) < 260 && nave.y > chao(b.x) - 140 && v.x <= 0.2) alvoVx = Math.min(alvoVx, Math.abs(nave.x - b.x) < 60 ? 0 : 60);
+      if (!G2 && b && Math.abs(nave.x - b.x) < 260 && nave.y > chao(b.x) - 140 && v.x <= 0.2) alvoVx = Math.min(alvoVx, Math.abs(nave.x - b.x) < 60 ? 0 : 60);
       nave.vx += (alvoVx - nave.vx) * Math.min(1, dt * 3);
-      nave.vy += (v.y * DIF.V_VERT * lento - nave.vy) * Math.min(1, dt * 5);
+      nave.vy += (v.y * DIF.V_VERT * (G2 ? 0.85 : 1) * lento - nave.vy) * Math.min(1, dt * (G2 ? 3 : 5));
     }
     nave.x += nave.vx * dt; nave.y += nave.vy * dt;
     if (nave.x < 120) { nave.x = 120; nave.vx = Math.max(0, nave.vx); }
     // o chefe não deixa passar enquanto não é amigo
-    if (chefe && chefe.estado === 'mau' && nave.x > chefe.x - 300) { nave.x = chefe.x - 300; nave.vx = Math.min(nave.vx, 0); }
-    const topo = topoVoo(), fundo = pouso(nave.x) - (eAgua(nave.x) ? 20 : 26);
+    const longe = G2 ? 380 : 300;
+    if (chefe && chefe.estado === 'mau' && nave.x > chefe.x - longe) { nave.x = chefe.x - longe; nave.vx = Math.min(nave.vx, 0); }
+    const topo = topoVoo() + (G2 ? 30 : 0), fundo = pouso(nave.x) - (G2 ? (eAgua(nave.x) ? 32 : 48) : (eAgua(nave.x) ? 20 : 26));
     if (nave.y < topo) { nave.y = topo; nave.vy = 0; }
     nave.pousada = false;
     if (nave.y > fundo) { nave.y = fundo; nave.vy = Math.min(0, nave.vy); nave.pousada = !eAgua(nave.x); }
@@ -400,21 +452,33 @@
     if (nave.nivel >= 2 && !nave.escudo) { escudoT -= dt; if (escudoT <= 0) { nave.escudo = true; texto('🫧', nave.x, nave.y - 50, '#bde0fe'); } }
 
     // a água: rente à água há salpicos e espuma
-    if (eAgua(nave.x) && nave.y > AGUA_Y - 55) {
+    if (eAgua(nave.x) && nave.y > AGUA_Y - (G2 ? 80 : 55)) {
       salpicoT -= dt; splashSom -= dt;
       if (salpicoT <= 0) {
         salpicoT = 0.03;
-        for (let k = 0; k < 2; k++) parts.push({ x: nave.x - rnd(20, 50), y: AGUA_Y - 2, vx: rnd(-140, -40), vy: rnd(-260, -120), life: rnd(0.5, 0.8), age: 0, tipo: 'gota', cor: '#e0f7ff', r: rnd(2.5, 5), g: 700 });
+        // a nave grande levanta salpicos muito maiores
+        for (let k = 0; k < (G2 ? 6 : 2); k++) parts.push({ x: nave.x - (G2 ? rnd(30, 140) : rnd(20, 50)), y: AGUA_Y - 2, vx: rnd(-160, -40), vy: G2 ? rnd(-420, -180) : rnd(-260, -120), life: rnd(0.5, 0.9), age: 0, tipo: 'gota', cor: '#e0f7ff', r: G2 ? rnd(4, 8) : rnd(2.5, 5), g: 700 });
       }
+      if (G2 && vistaDentro && Math.random() < dt * 20) gotasVidro.push({ x: Math.random(), y: Math.random() * 0.8, r: rnd(4, 11), age: 0 });
       if (splashSom <= 0) { splashSom = 1.4; sfx('splash'); stats.salpicos++; if (stats.salpicos === 1) diz('Uau! Estamos a passar rente à água!'); }
     }
 
     // os nossos foguetões
     if (nave.cd > 0) nave.cd -= dt;
-    if (segura('fogo') && nave.cd <= 0 && conserto <= 0) dispara();
+    if (segura('fogo') && nave.cd <= 0 && conserto <= 0) { if (G2) disparaGrande(); else dispara(); }
 
-    // a coisa tapada
-    if (carregou('acao')) { const ac = acaoAtual(); if (ac && ac.o === 'entrar') entraBase(basePerto()); }
+    // a coisa tapada e a nave grande
+    if (carregou('acao')) {
+      const ac = acaoAtual();
+      if (ac && ac.o === 'entrar') entraBase(basePerto());
+      else if (ac && ac.o === 'grande') entraGrande();
+      else if (ac && ac.o === 'sairGrande') saiGrande();
+    }
+    if (modo === 'grande' && carregou('vista')) { vistaDentro = !vistaDentro; sfx('clic'); }
+    if (modo === 'grande') { grande.x = nave.x; grande.y = nave.y; grande.vx = nave.vx; grande.t += dt; }
+    else seguirGrande(dt);
+    gotasVidro.forEach(function (g) { g.age += dt; g.y += dt * 0.06; });
+    gotasVidro = gotasVidro.filter(function (g) { return g.age < 2.2; });
 
     atualizaInimigas(dt);
     atualizaChefe(dt);
@@ -428,7 +492,7 @@
     }
 
     // a câmara segue a nave
-    const alvo = nave.x - viewW * 0.28;
+    const alvo = nave.x - viewW * (modo === 'grande' ? (vistaDentro ? 0.1 : 0.45) : 0.28);
     camx += (alvo - camx) * Math.min(1, dt * 4);
     // limpa o que ficou muito para trás
     const atras = camx - 900;
@@ -446,6 +510,60 @@
     diz('Zona ' + (z + 1) + '! ' + T.nome.charAt(0) + T.nome.slice(1).toLowerCase() + '. Está mais difícil!', true);
     estrelas(5);
     spawnT = 3;
+  }
+
+  /* ---------- a nave grande ---------- */
+  // o volante: com o dedo, ou com as setas (↑ e ↓ rodam o volante, ← e → mais devagar e mais depressa)
+  function volanteGrande(dt) {
+    const I = G.input, h = (I && I.held) || {};
+    if (!roda.held) {
+      const k = (h.down ? 1 : 0) - (h.up ? 1 : 0);
+      if (k) roda.a = clamp(roda.a + k * dt * 3.2, -RODA_MAX, RODA_MAX);
+      else roda.a *= Math.max(0, 1 - dt * 2.5);     // larga-se e o volante volta ao meio sozinho
+    }
+    const x = ((held.mais || h.right) ? 1 : 0) - ((held.menos || h.left) ? 1 : 0);
+    return { x: x, y: roda.a / RODA_MAX };
+  }
+  // quando não vamos lá dentro, a nave grande segue-nos; se abrandarmos, vem ter connosco
+  function seguirGrande(dt) {
+    if (!grande) return;
+    grande.t += dt;
+    const vem = nave.vx < 90;
+    const tx = nave.x - (vem ? 110 : 270);
+    const ty = clamp(nave.y - (vem ? 95 : 140), topoVoo() + 50, pouso(tx) - 70);
+    grande.vx += ((tx - grande.x) * 2 - grande.vx) * Math.min(1, dt * 2);
+    grande.vy += ((ty - grande.y) * 2 - grande.vy) * Math.min(1, dt * 2);
+    grande.x += grande.vx * dt; grande.y += grande.vy * dt + Math.sin(grande.t * 1.4) * 8 * dt;
+    if (!grande.visto && grande.x > camx && grande.x < camx + viewW && tempo > 4) {
+      grande.visto = true;
+      diz('Olha a nave grande da nossa equipa! Abranda, chega-te a ela e carrega na porta para entrar!', true);
+    }
+  }
+  function entraGrande() {
+    modo = 'grande'; vistaDentro = true; roda.a = 0; stats.grande = (stats.grande || 0) + 1;
+    nave.x = grande.x; nave.y = grande.y; nave.vx = Math.max(0, grande.vx); nave.vy = 0;
+    sfx('door');
+    banner('🚀 A NAVE GRANDE 🚀', 2400);
+    diz('Entrámos na nave grande! Roda o volante para subir e descer!', true);
+  }
+  function saiGrande() {
+    modo = 'voar';
+    grande.x = nave.x; grande.y = nave.y; grande.vx = nave.vx; grande.vy = 0;
+    nave.x += 30; nave.y = Math.min(nave.y + 80, pouso(nave.x) - 30); nave.inv = 1; nave.vy = 0;
+    gotasVidro = [];
+    sfx('door');
+    diz('Saímos para a nave pequena!', true);
+  }
+  function disparaGrande() {
+    nave.cd = 0.34;
+    stats.tiros++;
+    const vx = DIF.FOG_V * 0.9 + Math.max(0, nave.vx);
+    const tubos = nave.nivel >= 3 ? [-26, -9, 9, 26] : [-20, 0, 20];
+    tubos.forEach(function (dy, i) {
+      const spread = nave.nivel >= 3 ? (i - 1.5) * 40 : 0;
+      fogN.push({ x: nave.x + 110, y: nave.y + dy, vx: vx, vy: nave.vy * 0.3 + spread, age: 0, life: DIF.FOG_T, dono: 'nos', grande: true, dano: 2 });
+    });
+    sfx('canhao');
   }
 
   function dispara() {
@@ -620,7 +738,7 @@
   function atualizaAmigas(dt) {
     amigas.forEach(function (a, i) {
       a.t += dt;
-      const tx = nave.x - 95 - (i % 2) * 40 - Math.floor(i / 2) * 60;
+      const tx = nave.x - 95 - (i % 2) * 40 - Math.floor(i / 2) * 60 - (modo === 'grande' ? 110 : 0);
       const ty = clamp(nave.y + (i === 0 ? -75 : i === 1 ? 75 : -150), topoVoo(), chao(tx) - 50);
       a.vx += ((tx - a.x) * 3 - a.vx) * Math.min(1, dt * 3);
       a.vy += ((ty - a.y) * 3 - a.vy) * Math.min(1, dt * 3);
@@ -652,13 +770,13 @@
       if (f.y > pouso(f.x) - 4) { f.age = 99; if (eAgua(f.x)) splash(f.x, 0.4); else puff(f.x, f.y); }
       // nos maus
       inimigas.forEach(function (e) {
-        if (f.age < 99 && e.estado === 'ma' && dist(f.x, f.y, e.x, e.y) < 46) {
-          f.age = 99; e.hp--; e.flash = 0.15; puff(f.x, f.y); sfx('pop');
+        if (f.age < 99 && e.estado === 'ma' && dist(f.x, f.y, e.x, e.y) < (f.grande ? 58 : 46)) {
+          f.age = 99; e.hp -= (f.dano || 1); e.flash = 0.15; puff(f.x, f.y); sfx('pop');
           if (e.hp <= 0) estraga(e);
         }
       });
-      if (f.age < 99 && chefe && chefe.estado === 'mau' && Math.abs(f.x - chefe.x) < 120 && Math.abs(f.y - chefe.y) < 60) {
-        f.age = 99; chefe.hp--; chefe.flash = 0.12; puff(f.x, f.y); sfx('pop');
+      if (f.age < 99 && chefe && chefe.estado === 'mau' && Math.abs(f.x - chefe.x) < 120 && Math.abs(f.y - chefe.y) < (f.grande ? 75 : 60)) {
+        f.age = 99; chefe.hp -= (f.dano || 1); chefe.flash = 0.12; puff(f.x, f.y); sfx('pop');
         if (chefe.hp <= 0) {
           chefe.estado = 'estragada'; chefe.vy = 0; stats.estragadas++;
           G.shake = 0.7; sfx('trovao');
@@ -693,13 +811,13 @@
       m.fumoT -= dt;
       if (m.fumoT <= 0) { m.fumoT = 0.05; parts.push({ x: m.x + 12, y: m.y, vx: rnd(0, 20), vy: rnd(-15, 5), life: 0.7, age: 0, tipo: 'fumo', cor: 'rgba(120,120,130,0.5)', r: 5 }); }
       if (m.y > pouso(m.x) - 4) { m.age = 99; if (eAgua(m.x)) splash(m.x, 0.4); else puff(m.x, m.y); }
-      if (m.age < 99 && dist(m.x, m.y, nave.x, nave.y) < (m.grande ? 38 : 32)) { m.age = 99; puff(m.x, m.y); dano('foguetao'); }
+      if (m.age < 99 && tocaNave(m.x, m.y, m.grande ? 6 : 0)) { m.age = 99; puff(m.x, m.y); dano('foguetao'); }
     });
     fogM = fogM.filter(function (m) { return m.age < m.life && m.x > camx - 200; });
 
     teias.forEach(function (t) {
       t.age += dt; t.vy += 140 * dt; t.x += t.vx * dt; t.y += t.vy * dt;
-      if (t.age < 99 && dist(t.x, t.y, nave.x, nave.y) < 38) {
+      if (t.age < 99 && tocaNave(t.x, t.y, 6)) {
         t.age = 99;
         if (nave.escudo) { nave.escudo = false; escudoT = DIF.ESCUDO_CD; puff(t.x, t.y); sfx('ping'); }
         else { nave.teia = DIF.TEIA_T; stats.teias++; sfx('teia'); texto('PRESOS NA TEIA!', nave.x, nave.y - 50, '#ffffff'); diz('Ai! Ficámos presos na teia! Estamos lentos!'); }
@@ -772,7 +890,7 @@
         }
       } else if (a.estado === 'salto') {
         a.vy += 900 * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.fase += dt * 12;
-        if (dist(a.x, a.y - 12, nave.x, nave.y) < 38) {
+        if (tocaNave(a.x, a.y - 12, 6)) {
           dano('aranha'); a.vx = -a.vx * 0.3 - 60; a.vy = -150; sfx('boing');
         }
         const g2 = chao(a.x);
@@ -957,9 +1075,11 @@
     if (chefe) naveChefe(c, chefe, t);
     teias.forEach(function (w) { bolaTeia(c, w.x, w.y, t); });
     fogM.forEach(function (m) { foguetao(c, m.x, m.y, Math.atan2(m.vy, m.vx - nave.vx * 0.9), true, m.grande, t); });   // virados para onde vão no ecrã
-    fogN.forEach(function (f) { foguetao(c, f.x, f.y, Math.atan2(f.vy, f.vx), false, false, t); });
+    fogN.forEach(function (f) { foguetao(c, f.x, f.y, Math.atan2(f.vy, f.vx), false, f.grande, t); });
     amigas.forEach(function (a) { naveAmiga(c, a, t); });
-    desenhaNossa(c, t);
+    const cockpit = modo === 'grande' && vistaDentro;
+    if (!cockpit) naveGrande(c, t);
+    if (modo !== 'grande') desenhaNossa(c, t);
     parts.forEach(function (p) { particula(c, p); });
     textos.forEach(function (tx) {
       c.globalAlpha = Math.max(0, 1 - tx.age / tx.life);
@@ -975,10 +1095,141 @@
       c.fillStyle = eAgua(nave.x) ? '#1d6fa5' : T.terra2;
       c.fillRect(0, baseY - 1, W, H - baseY + 1);
     }
+    if (cockpit) desenhaCockpit(c, t);
     desenhaHUD(c, t);
     desenhaBotoes(c, t);
-    desenhaJoy(c);
+    if (modo === 'grande') desenhaRoda(c, t); else desenhaJoy(c);
   };
+
+  /* ---------- a nave grande, vista de fora ---------- */
+  function naveGrande(c, t) {
+    if (!grande) return;
+    const G2 = modo === 'grande';
+    if (!G2 && (grande.x < camx - 300 || grande.x > camx + viewW + 300)) return;
+    c.save(); c.translate(grande.x, grande.y);
+    c.rotate(G2 ? clamp(nave.tilt, -0.25, 0.25) : Math.sin(grande.t * 1.5) * 0.03);
+    if (G2 && nave.inv > 0 && conserto <= 0 && Math.floor(t * 12) % 2 === 0) c.globalAlpha = 0.45;
+    c.scale(2.3, 2.3);
+    chama(c, t, G2 && nave.vx > 220 ? 1 : 0);
+    corpoNave(c, '#ff8c2a', '#14b8a6');
+    // as janelinhas redondas ao longo do corpo
+    for (let i = -3; i <= 1; i++) { circ(c, i * 9, -3, 3.4, '#ffffff'); circ(c, i * 9, -3, 2.5, '#bde8ff'); }
+    // a bolha da frente, com o piloto lá dentro (quando vamos nós)
+    c.fillStyle = 'rgba(189,232,255,0.92)'; c.beginPath(); c.ellipse(26, -11, 15, 10, 0, Math.PI, 0); c.fill();
+    c.strokeStyle = '#ffffff'; c.lineWidth = 1.2; c.stroke();
+    if (G2) {
+      circ(c, 28, -12, 5, '#f2c6a0');
+      c.fillStyle = '#e85d04'; c.beginPath(); c.arc(28, -13.5, 5.6, Math.PI, 0); c.fill();
+      circ(c, 30, -12, 1, '#2b2d42');
+    }
+    // o letreiro da nossa equipa
+    c.fillStyle = '#ffffff'; c.font = 'bold 6px sans-serif'; c.textAlign = 'center'; c.fillText('🧡 EQUIPA', -14, 13);
+    if (G2 && nave.teia > 0) {
+      c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 0.8;
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * 50, Math.sin(a) * 22); c.stroke(); }
+    }
+    c.restore();
+    c.globalAlpha = 1;
+    if (G2 && nave.escudo) {
+      c.strokeStyle = 'rgba(160,220,255,' + (0.6 + Math.sin(t * 5) * 0.2) + ')'; c.lineWidth = 4;
+      c.fillStyle = 'rgba(190,230,255,0.15)';
+      c.beginPath(); c.ellipse(grande.x, grande.y - 4, 150, 70, 0, 0, TAU); c.fill(); c.stroke();
+    }
+    if (G2 && conserto > 0) { c.font = '40px sans-serif'; c.textAlign = 'center'; c.fillText('🔧', grande.x + Math.sin(t * 8) * 30, grande.y - 70); }
+    // quando a nave pequena está perto, mostra a porta
+    if (!G2 && modo === 'voar' && dist(nave.x, nave.y, grande.x, grande.y) < 320) {
+      const bob = Math.sin(t * 5) * 6, perto = grandePerto();
+      c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,0.5)';
+      const txt = perto ? '🚪 ENTRAR' : '⬅ NAVE GRANDE';
+      c.strokeText(txt, grande.x, grande.y - 62 + bob); c.fillStyle = perto ? '#ffd60a' : '#ffffff'; c.fillText(txt, grande.x, grande.y - 62 + bob);
+    }
+  }
+
+  /* ---------- o cockpit da nave grande: a janela grande, o painel e o radar ---------- */
+  function caminhoRR(c, x, y, w, h, r) {
+    c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+  }
+  function desenhaCockpit(c, t) {
+    const W = G.W, H = G.H, ph = painelH();
+    const wl = sa.l + 8, wr = W - sa.r - 8, wt = 6, wb = H - ph + 8;
+    // o vidro: um reflexo, gotas de água e a teia
+    c.fillStyle = 'rgba(255,255,255,0.07)';
+    c.beginPath(); c.moveTo(wl + (wr - wl) * 0.55, wt); c.lineTo(wl + (wr - wl) * 0.7, wt); c.lineTo(wl + (wr - wl) * 0.45, wb); c.lineTo(wl + (wr - wl) * 0.3, wb); c.closePath(); c.fill();
+    gotasVidro.forEach(function (g) {
+      const gx = wl + g.x * (wr - wl), gy = wt + g.y * (wb - wt);
+      c.globalAlpha = Math.max(0, 1 - g.age / 2.2) * 0.8;
+      circ(c, gx, gy, g.r, 'rgba(220,245,255,0.55)'); circ(c, gx - g.r * 0.3, gy - g.r * 0.3, g.r * 0.3, '#ffffff');
+      c.globalAlpha = 1;
+    });
+    if (nave.teia > 0) {
+      const cx = (wl + wr) / 2, cy = wt + (wb - wt) * 0.45, Rr = Math.min(wr - wl, wb - wt) * 0.6;
+      c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 2;
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * Rr, cy + Math.sin(a) * Rr); c.stroke(); }
+      for (let r = Rr * 0.2; r < Rr; r += Rr * 0.2) { c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke(); }
+    }
+    // a moldura da janela (laranja escuro), com um buraco para ver lá fora
+    c.fillStyle = nave.inv > 0 && conserto <= 0 && Math.floor(t * 10) % 2 === 0 ? '#c2410c' : '#9a3412';
+    c.beginPath(); c.rect(0, 0, W, H); caminhoRR(c, wl, wt, wr - wl, wb - wt, 30); c.fill('evenodd');
+    c.strokeStyle = '#fdba74'; c.lineWidth = 3; c.beginPath(); caminhoRR(c, wl, wt, wr - wl, wb - wt, 30); c.stroke();
+    // rebites
+    c.fillStyle = '#fed7aa';
+    for (let x = wl + 30; x < wr - 20; x += 70) circ(c, x, wt - 2.5, 2, '#fed7aa');
+    // o painel
+    const gp = c.createLinearGradient(0, wb - 20, 0, H);
+    gp.addColorStop(0, '#ea580c'); gp.addColorStop(1, '#7c2d12');
+    c.fillStyle = gp;
+    c.beginPath(); c.moveTo(0, H); c.lineTo(0, wb + 6); c.quadraticCurveTo(W / 2, wb - 26, W, wb + 6); c.lineTo(W, H); c.closePath(); c.fill();
+    c.strokeStyle = '#fdba74'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, wb + 6); c.quadraticCurveTo(W / 2, wb - 26, W, wb + 6); c.stroke();
+    // luzinhas a piscar
+    for (let i = 0; i < 9; i++) { const x = W * (0.1 + i * 0.1), y = wb + 6 - 32 * (1 - Math.pow((x - W / 2) / (W / 2), 2)) * 0.5 + 12; circ(c, x, y, 4, ['#ffd60a', '#8ac926', '#4cc9f0'][(i + Math.floor(t * 3)) % 3]); }
+    // o radar, entre o volante e os botões
+    let menorX = W;
+    botoes.forEach(function (b) { if (b.y > wb - 10) menorX = Math.min(menorX, b.x - b.r); });
+    const ex = roda.x + roda.R * 1.15, livre = menorX - ex;
+    if (livre > 70) {
+      const rr2 = Math.min(livre * 0.42, ph * 0.36, 60), rx = ex + livre / 2, ry = H - sa.b - ph * 0.45;
+      circ(c, rx, ry, rr2 + 4, '#2b2d42'); circ(c, rx, ry, rr2, '#0b3d2e');
+      c.strokeStyle = 'rgba(82,210,115,0.5)'; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(rx, ry, rr2 * 0.5, 0, TAU); c.moveTo(rx - rr2, ry); c.lineTo(rx + rr2, ry); c.moveTo(rx, ry - rr2); c.lineTo(rx, ry + rr2); c.stroke();
+      const sw = t * 2.5;
+      c.strokeStyle = 'rgba(82,210,115,0.9)'; c.lineWidth = 2; c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx + Math.cos(sw) * rr2, ry + Math.sin(sw) * rr2); c.stroke();
+      const esc = rr2 / 1400;
+      function ponto(x, y, r, cor) { const dx = (x - nave.x) * esc, dy = (y - nave.y) * esc; if (dx * dx + dy * dy < rr2 * rr2) circ(c, rx + dx, ry + dy, r, cor); }
+      inimigas.forEach(function (e) { if (e.estado === 'ma') ponto(e.x, e.y, 3.5, '#ff4d6d'); });
+      amigas.forEach(function (a) { ponto(a.x, a.y, 3, '#8ac926'); });
+      if (chefe && chefe.estado === 'mau') ponto(chefe.x, chefe.y, 6, '#ff4d6d');
+      const b = bases[zonaAtual]; if (b && !b.visitada) ponto(b.x, chao(b.x), 3.5, '#ffd60a');
+      circ(c, rx, ry, 4, '#ff8c2a');
+    }
+  }
+  // o volante (no painel, ou por cima do jogo na vista de fora)
+  function desenhaRoda(c, t) {
+    const R = roda.R;
+    c.save(); c.translate(roda.x, roda.y);
+    if (!vistaDentro) { c.globalAlpha = 0.85; circ(c, 0, 0, R * 1.05, 'rgba(0,0,0,0.25)'); }
+    // as setas a dizer para onde roda
+    c.font = 'bold ' + Math.round(R * 0.34) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff';
+    c.fillText('↺⬆', -R * 0.78, -R * 1.02);
+    c.fillText('⬇↻', R * 0.78, -R * 1.02);
+    c.rotate(roda.a);
+    c.strokeStyle = '#2b2d42'; c.lineWidth = R * 0.2; c.beginPath(); c.arc(0, 0, R * 0.86, 0, TAU); c.stroke();
+    c.strokeStyle = '#495057'; c.lineWidth = R * 0.07; c.beginPath(); c.arc(0, 0, R * 0.86, 0, TAU); c.stroke();
+    // os raios do volante
+    c.strokeStyle = '#3d405b'; c.lineWidth = R * 0.14; c.lineCap = 'round';
+    [Math.PI, 0, Math.PI / 2].forEach(function (a) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * R * 0.8, Math.sin(a) * R * 0.8); c.stroke(); });
+    c.lineCap = 'butt';
+    // a marca de cima, para se ver quanto está rodado
+    c.fillStyle = '#ffd60a'; c.fillRect(-R * 0.08, -R * 0.98, R * 0.16, R * 0.24);
+    circ(c, 0, 0, R * 0.3, '#ff8c2a');
+    c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, R * 0.3, 0, TAU); c.stroke();
+    c.fillStyle = '#ffffff'; c.font = Math.round(R * 0.28) + 'px sans-serif'; c.fillText('🧡', 0, 1);
+    c.restore();
+    c.globalAlpha = 1; c.textBaseline = 'alphabetic';
+  }
 
   function nuvem(c, x, y, s) {
     c.fillStyle = 'rgba(255,255,255,0.85)';
@@ -1486,7 +1737,7 @@
     c.font = 'bold ' + fs + 'px sans-serif';
     c.strokeText(l2, x0, y1 + fs + 6); c.fillStyle = '#ffe066'; c.fillText(l2, x0, y1 + fs + 6);
     // a barra do caminho até à coisa tapada / ao fim da zona
-    if (modo === 'voar') {
+    if (modo !== 'dentro') {
       const zx = zonaAtual * L, f = clamp((nave.x - zx) / L, 0, 1);
       const bw = deitado ? Math.min(220, G.W * 0.25) : Math.min(180, G.W * 0.4), by = y1 + fs * 2 + 18;
       c.fillStyle = 'rgba(0,0,0,0.3)'; rr(c, x0, by, bw, 10, 5); c.fill();
@@ -1542,6 +1793,7 @@
       fogN: fogN.length, fogM: fogM.length, teias: teias.length, diamantes: diamantes,
       chefe: chefe ? chefe.estado + ':' + chefe.hp : null,
       base: bases[zonaAtual] ? { x: bases[zonaAtual].x, tipo: bases[zonaAtual].tipo, visitada: bases[zonaAtual].visitada } : null,
+      grande: grande ? { x: Math.round(grande.x), y: Math.round(grande.y), perto: grandePerto(), roda: +roda.a.toFixed(2), vistaDentro: vistaDentro } : null,
       dentro: dentro ? { x: Math.round(dentro.piloto.x), itens: dentro.itens.map(function (it) { return it.k + (it.k === 'jaula' ? (it.aberta ? '+' : '-') : (it.tido ? '+' : '-')); }).join(' ') } : null,
       acao: acaoAtual() ? acaoAtual().o : null,
       botoes: botoes.map(function (b) { return b.nome + '@' + Math.round(b.x) + ',' + Math.round(b.y) + 'r' + Math.round(b.r); }),
@@ -1556,6 +1808,9 @@
     joy: function (dx, dy) { if (dx == null) { joy.on = false; joy.id = null; joy.dx = joy.dy = 0; } else { joy.on = true; joy.id = -5; joy.cx = joy.rx; joy.cy = joy.ry; joy.dx = dx; joy.dy = dy; } },
     vai: function (x, y) { nave.x = x; if (y != null) nave.y = y; camx = x - viewW * 0.28; geraZona(Math.floor(x / L)); return S.debug().nave; },
     // vai para a plataforma da coisa tapada desta zona e entra
+    // põe a nave pequena ao pé da nave grande (e entra, se entra)
+    grandeVai: function (entra) { nave.x = grande.x + 40; nave.y = grande.y + 70; nave.vx = 0; if (entra) entraGrande(); return S.debug(); },
+    roda: function (a) { if (a == null) { roda.held = false; } else { roda.held = true; roda.a = clamp(a, -RODA_MAX, RODA_MAX); } return roda.a; },
     base: function (entra) { const z = Math.floor(nave.x / L); geraZona(z); const b = bases[z]; nave.x = b.x; nave.y = chao(b.x) - 30; nave.vx = 0; camx = nave.x - viewW * 0.28; if (entra) entraBase(b); return S.debug(); },
     pilotoVai: function (x) { if (dentro) dentro.piloto.x = x; return S.debug().dentro; },
     dano: function () { nave.inv = 0; dano('teste'); return nave.hp; },
