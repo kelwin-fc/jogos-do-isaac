@@ -478,24 +478,7 @@
       catsEl.appendChild(b);
     });
     voltar.addEventListener('click', function () { if (G.audio.sfx) G.audio.sfx('pop'); abre(null); });
-    /* Pedido do Isaac (2026-12-24): "os jogos que eu tenho se escondam todos [...] para juntar tudo".
-       A capa mostra só o Mundo do Isaac, que os tem lá dentro. O botão pequenino em baixo é para
-       os crescidos: mostra outra vez a lista de sempre (fica guardado no telemóvel). */
-    const troca = document.createElement('button');
-    troca.id = 'btnCapa';
-    troca.className = 'capa-troca';
-    function capa(so) {
-      document.body.classList.toggle('so-mundo', so);
-      troca.textContent = so ? '📋 Ver a lista de jogos' : '🌍 Só o Mundo do Isaac';
-      abre(null);
-    }
-    troca.addEventListener('click', function () {
-      const so = !document.body.classList.contains('so-mundo');
-      localStorage.setItem('isaacCapa', so ? 'mundo' : 'todos');
-      capa(so);
-    });
-    catsEl.appendChild(troca);
-    capa(localStorage.getItem('isaacCapa') !== 'todos');
+    abre(null);
   })();
 
   document.getElementById('btnEstilo').addEventListener('click', function () {
