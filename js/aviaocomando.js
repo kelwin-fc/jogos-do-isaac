@@ -3,12 +3,20 @@
    esquerda é o MOTOR e o joystick da direita leva o avião. Mundo em 3D a sério (contas nossas,
    sem bibliotecas). Também funciona com um comando de consola ligado ao telemóvel ou computador.
    Missões: levantar voo, argolas, balões, largar encomendas e aterrar. Ninguém se magoa: o avião
-   é de brincar, salta no chão como uma bola e, se foge para longe, o comando trá-lo de volta. */
+   é de brincar e, se foge para longe, o comando trá-lo de volta.
+   Pedido de 2026-12-24: "quando o avião parte-se, ele fica estragado e tem que arranjar". À primeira
+   pancada fica amolgado e deita fumo; à segunda parte-se às peças. Arranja-se ali mesmo (🔧, juntar
+   as peças e apertar) ou vai-se à loja (🏪), onde o mestre o arranja e se escolhe a cor.
+   Pedido de 2026-12-24 (por voz): "no jogo dos aviões podes pôr fogo depois que nós disparamos". O 🔥
+   atira bolas de fogo com chamas atrás e explosão no fim; servem para os balões e para os drones,
+   que voam sozinhos e vazios e viram fogo de artifício.
+   E ainda: "se nos estragamos na água, o avião pode ficar dentro da água". Quem cai no lago sem ser
+   o hidroavião afunda-se logo, e vê-se o avião no fundo, com peixes, até se arranjar. */
 (function () {
   G.scenes = G.scenes || {};
   const S = {}, TAU = Math.PI * 2, GUARDA = 'isaac-aviao-comando';
   const K = G.kit('aviaocomando', { pirueta: 'fire', fumo: 'horn', vista: 'chama', larga: 'campo' },
-    { pirueta: 0, larga: 1, fumo: 2, vista: 3, mais: 7, menos: 6 });
+    { fogo: 5, pirueta: 0, larga: 1, fumo: 2, vista: 3, mais: 7, menos: 6 });
   const clamp = K.clamp, lerp = K.lerp, rnd = K.rnd;
 
   const AVIOES = [
@@ -20,7 +28,8 @@
   const MISSOES = [
     { id: 'descola', ic: '🛫', txt: 'Empurra a alavanca do motor!' },
     { id: 'argolas', ic: '⭕', txt: 'Passa dentro das argolas!' },
-    { id: 'baloes', ic: '🎈', txt: 'Rebenta os balões com o avião!' },
+    { id: 'baloes', ic: '🎈', txt: 'Rebenta os balões! Também podes disparar!' },
+    { id: 'drones', ic: '🔥', txt: 'Dispara fogo aos drones vazios!' },
     { id: 'cartas', ic: '📦', txt: 'Larga as encomendas nas casas!' },
     { id: 'aterra', ic: '🛬', txt: 'Volta à pista e aterra!' }
   ];
@@ -87,8 +96,17 @@
     if (av.tipo !== 'hidro') [[-0.7, -0.75, 0.6], [0.7, -0.75, 0.6]].forEach(function (r) {
       f.push({ p: [[r[0], r[1] - 0.28, r[2] - 0.28], [r[0], r[1] - 0.28, r[2] + 0.28], [r[0], r[1] + 0.28, r[2] + 0.28], [r[0], r[1] + 0.28, r[2] - 0.28]], cor: '#1f2937', d: true });
     });
+    // a que peça pertence cada face: asa esquerda, asa direita, cauda, nariz ou corpo
+    f.cen = {};
+    f.forEach(function (q) {
+      const m = [0, 1, 2].map(function (k) { return q.p.reduce(function (s, o) { return s + o[k]; }, 0) / q.p.length; });
+      q.g = m[1] < -0.8 ? 'corpo' : m[2] < -1.95 ? 'cauda' : m[2] > 1.5 ? 'nariz' : Math.abs(m[0]) > 0.9 ? (m[0] < 0 ? 'asaE' : 'asaD') : 'corpo';
+      const z = f.cen[q.g] || (f.cen[q.g] = [0, 0, 0, 0]); for (let k = 0; k < 3; k++) z[k] += m[k]; z[3]++;
+    });
+    for (const g in f.cen) f.cen[g] = f.cen[g].slice(0, 3).map(function (v) { return v / f.cen[g][3]; });
     return f;
   }
+  const PECAS = ['asaE', 'asaD', 'cauda', 'nariz'], CORES = ['#e63946', '#3a86ff', '#ffb703', '#2a9d8f', '#8338ec', '#ff70a6'];
   const MODELOS = AVIOES.map(modelo);
 
   /* ---------- a câmara ---------- */
@@ -116,10 +134,12 @@
     const x1 = q[0] * cr + q[1] * sr, y1 = -q[0] * sr + q[1] * cr, y2 = y1 * cp + q[2] * sp, z2 = -y1 * sp + q[2] * cp;
     return [o.x + x1 * cw + z2 * sw, o.y + y2, o.z - x1 * sw + z2 * cw];
   }
-  function desenhaAviao(c, i, o, t, motor) {
-    const m = MODELOS[i], fs = [];
+  // so: só estas peças; solta: a peça roda à volta do seu próprio meio
+  function desenhaAviao(c, i, o, t, motor, so, solta) {
+    const m = MODELOS[i], fs = [], z0 = solta ? m.cen[solta] : [0, 0, 0];
     for (const f of m) {
-      const w = f.p.map(function (q) { return roda(q, o); }), v = w.map(olha);
+      if (so && so.indexOf(f.g) < 0) continue;
+      const w = f.p.map(function (q) { return roda([q[0] - z0[0], q[1] - z0[1], q[2] - z0[2]], o); }), v = w.map(olha);
       if (v.some(function (q) { return q[2] < 0.6; })) continue;
       const a = [w[1][0] - w[0][0], w[1][1] - w[0][1], w[1][2] - w[0][2]], b = [w[2][0] - w[0][0], w[2][1] - w[0][1], w[2][2] - w[0][2]];
       const nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0], n = Math.hypot(nx, ny, nz) || 1;
@@ -128,11 +148,11 @@
     fs.sort(function (a, b) { return b.z - a.z; });
     c.lineJoin = 'round';
     for (const f of fs) K.poli(c, f.e, f.cor, f.cor, 1);
-    if (m.helice && motor > 0.02) {
+    if (m.helice && motor > 0.02 && !so) {
       const pts = []; for (let k = 0; k < 14; k++) pts.push(roda([Math.cos(k / 14 * TAU) * 1.1, Math.sin(k / 14 * TAU) * 1.1, m.helice], o));
       plano(c, pts, 'rgba(255,255,255,.17)');
     }
-    if (AVIOES[i].tipo === 'jato' && motor > 0.1) {
+    if (AVIOES[i].tipo === 'jato' && motor > 0.1 && !so) {
       const q = ponto.apply(null, roda([0, 0, -2.9 - motor * 0.8], o));
       if (q) { K.circ(c, q.x, q.y, q.k * (0.35 + motor * 0.35) * (0.9 + 0.1 * Math.sin(t * 40)), 'rgba(255,150,40,.85)'); K.circ(c, q.x, q.y, q.k * 0.22, '#fff3bf'); }
     }
@@ -141,35 +161,66 @@
   /* ---------- estado ---------- */
   let fase = 'escolha', qual = 0, p = null, pot = 0, vista = 0, mis = 0, alvos = [], feitos = 0, rasto = [], fumo = false, fumoT = 0;
   let pir = null, caixas = [], tempo = 0, festaT = 0, tacas = 0, avisoT = 0, sinal = 5, noChao = true, camW = 0, saltoCd = 0;
+  let dano = 0, pecas = [], pt = 0, postas = [], aperta = 0, voaP = null, cores = [], fumT = 0;
+  let tiros = [], chamas = [], tiroCd = 0, ladoT = 1, agua = false, aguaT = 0;
 
+  function naPartida() { p = { x: 0, y: CHAO, z: -95, yaw: 0, pitch: 0, roll: 0, v: 0, vy: 0 }; pot = 0; noChao = true; pir = null; camW = 0; dano = 0; pecas = []; }
+  function grava() { K.guarda(GUARDA, { t: tacas, q: qual, c: cores }); }
+  function pinta(i, cor) { if (!cor) return; cores[i] = cor; AVIOES[i].cor = cor; MODELOS[i] = modelo(AVIOES[i]); }
   function novo() {
+    dano = 0; pecas = [];
     p = { x: 0, y: CHAO, z: -95, yaw: 0, pitch: 0, roll: 0, v: 0, vy: 0 };
-    pot = 0; noChao = true; rasto = []; caixas = []; pir = null; camW = 0; mis = 0; preparaMissao();
+    pot = 0; noChao = true; rasto = []; caixas = []; tiros = []; chamas = []; pir = null; camW = 0; mis = 0; preparaMissao();
   }
   function preparaMissao() {
     const id = MISSOES[mis].id; alvos = []; feitos = 0;
     const alto = Math.min(3, tacas) * 3;
     if (id === 'argolas') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; alvos.push({ x: -130 + 130 * Math.cos(a), z: 60 + 130 * Math.sin(a), y: 18 + alto + 7 * Math.sin(i * 1.7), w: -a, r: 8 - Math.min(2, tacas * 0.5) }); }
     if (id === 'baloes') for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + 0.4; alvos.push({ x: Math.sin(a) * (110 + (i % 3) * 45), z: Math.cos(a) * (110 + (i % 2) * 60), y: 15 + alto + (i % 4) * 5, cor: K.CONF[i % 6] }); }
+    if (id === 'drones') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + 0.2, r = 90 + (i % 3) * 45; alvos.push({ ox: Math.sin(a) * r, oz: Math.cos(a) * r, oy: 22 + alto + (i % 4) * 6, x: 0, y: 30, z: 0, f: i * 1.3, vel: 0.35 + Math.min(4, tacas) * 0.12 }); moveDrones(); }
     if (id === 'cartas') CASAS.slice(0, 4).forEach(function (h) { alvos.push({ x: h.x + 16, z: h.z, y: 0, r: 13 }); });
     if (id === 'aterra') alvos.push({ x: 0, z: 0, y: 0 });
     if (fase === 'voa') { K.banner(MISSOES[mis].ic + ' ' + MISSOES[mis].txt, 3200); K.diz(MISSOES[mis].txt, true); }
   }
+  function moveDrones() { for (const a of alvos) if (a.ox !== undefined) { const w = tempo * a.vel + a.f; a.x = a.ox + Math.sin(w) * 26; a.z = a.oz + Math.cos(w * 0.8) * 26; a.y = a.oy + Math.sin(w * 1.7) * 5; } }
+  /* ---------- o fogo ---------- */
+  function dispara() {
+    tiroCd = 0.2; ladoT = -ladoT; const o = roda([ladoT * 1.5, -0.1, 1.8], p), v = p.v + 105; let d = [Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), Math.cos(p.yaw) * Math.cos(p.pitch)];
+    // uma ajudinha: se há um alvo quase em frente, a bola vai para onde ele está
+    let m = 0.95; const id = MISSOES[mis].id; if (id === 'baloes' || id === 'drones') for (const a of alvos) if (!a.ok) { const q = [a.x - o[0], a.y - o[1], a.z - o[2]], l = Math.hypot(q[0], q[1], q[2]); if (l > 190 || l < 1) continue; const k = (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / l; if (k > m) { m = k; a.mira = [q[0] / l, q[1] / l, q[2] / l]; d = a.mira; } }
+    tiros.push({ x: o[0], y: o[1], z: o[2], vx: d[0] * v, vy: d[1] * v, vz: d[2] * v, t: 0 }); chama(o[0], o[1], o[2], 5, 3, 0.25); K.sfx('canhao');
+  }
+  function chama(x, y, z, n, f, vida) { for (let i = 0; i < n; i++) chamas.push({ x: x, y: y, z: z, vx: rnd(-f, f), vy: rnd(-f, f) + 1.5, vz: rnd(-f, f), t: 0, vida: vida * rnd(0.6, 1.2), r: rnd(0.5, 1.1) }); if (chamas.length > 220) chamas.splice(0, chamas.length - 220); }
+  function atualizaFogo(dt) {
+    tiroCd -= dt; const id = MISSOES[mis].id, serve = id === 'baloes' || id === 'drones';
+    tiros = tiros.filter(function (q) {
+      const ax = q.x, ay = q.y, az = q.z; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; chama(q.x, q.y, q.z, 2, 1.2, 0.35);
+      if (q.y < 0.4) { const agua = noLago(q.x, q.z); chama(q.x, 0.5, q.z, agua ? 3 : 12, 6, 0.5); K.sfx(agua ? 'splash' : 'kick'); return false; }
+      if (serve && MISSOES[mis].id === id) for (const a of alvos) {
+        if (a.ok) continue; const bx = q.x - ax, by = q.y - ay, bz = q.z - az, l2 = bx * bx + by * by + bz * bz || 1, k = clamp(((a.x - ax) * bx + (a.y - ay) * by + (a.z - az) * bz) / l2, 0, 1);
+        if (Math.hypot(ax + bx * k - a.x, ay + by * k - a.y, az + bz * k - a.z) > 4.2) continue;
+        chama(a.x, a.y, a.z, 46, 15, 0.9); K.sfx(id === 'baloes' ? 'balao' : 'smash'); const e = ponto(a.x, a.y, a.z); if (e) K.explode(e.x, e.y, 26, ['#ffbe0b', '#ff7b00', '#ff3b30', '#fff'], 280);
+        acerta(a, id === 'baloes' ? '🎈 ' + (feitos + 1) + ' de 10!' : '🎆 ' + (feitos + 1) + ' de 8!'); return false;
+      }
+      return q.t < 1.7;
+    });
+    for (const q of chamas) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; } chamas = chamas.filter(function (q) { return q.t < q.vida; });
+  }
   function missaoFeita() {
     G.addStars(3); K.sfx('tada'); K.chuva(40);
     if (mis === MISSOES.length - 1) {
-      tacas++; K.guarda(GUARDA, { t: tacas, q: qual }); fase = 'festa'; festaT = 0; K.chuva(120);
+      tacas++; grava(); fase = 'festa'; festaT = 0; K.chuva(120);
       K.diz('Campeão dos aviões! Ganhaste a taça número ' + tacas + '!', true); return;
     }
     mis++; preparaMissao();
   }
   S.enter = function () {
-    const g = K.le(GUARDA, { t: 0, q: 0 }); tacas = g.t || 0; qual = clamp(g.q || 0, 0, 3);
+    const g = K.le(GUARDA, { t: 0, q: 0 }); tacas = g.t || 0; qual = clamp(g.q || 0, 0, 3); (g.c || []).forEach(function (cor, i) { if (CORES.indexOf(cor) >= 0 && AVIOES[i]) pinta(i, cor); });
     K.reset(); fase = 'escolha'; tempo = 0; vista = 0; fumo = false; novo();
     K.banner('✈️ AVIÕES COM COMANDO', 2400); K.diz('Escolhe o teu avião!', true);
   };
   S.exit = function () { if (G.audio.engineSet) G.audio.engineSet(0); };
-  function escolhe(i) { qual = i; fase = 'voa'; novo(); K.sfx('monta'); K.guarda(GUARDA, { t: tacas, q: qual }); }
+  function escolhe(i) { qual = i; fase = 'voa'; novo(); K.sfx('monta'); grava(); }
   function noLago(x, z) { return Math.hypot(x - LAGO.x, z - LAGO.z) < LAGO.r; }
   function naPista(x, z) { return Math.abs(x) < 12 && Math.abs(z) < 125; }
   function alvo() {        // o próximo alvo
@@ -177,6 +228,44 @@
     let m = null, d = 1e9; for (const a of alvos) if (!a.ok) { const q = Math.hypot(a.x - p.x, a.z - p.z); if (q < d) { d = q; m = a; } } return m;
   }
   function acerta(a, txt) { a.ok = true; feitos++; G.addStars(1); if (txt) K.banner(txt, 1000); if (feitos >= alvos.length) missaoFeita(); }
+
+  /* ---------- o avião estragado ---------- */
+  function pancada(frase) {      // devolve true se o avião se partiu
+    dano++; G.shake = 0.25;
+    if (dano < 2) { K.sfx('smash'); K.banner('💨 O avião está amolgado!', 1800); K.diz(frase + ' O avião está amolgado! Cuidado, que à próxima parte-se.', true); return false; }
+    fase = 'partido'; pt = 0; vista = 0; pir = null; pot = 0; K.sfx('smash'); setTimeout(function () { K.sfx('desmonta'); }, 200);
+    const m = MODELOS[qual];
+    pecas = PECAS.map(function (g) { const w = roda(m.cen[g], p); return { g: g, x: w[0], y: w[1], z: w[2], yaw: p.yaw, pitch: p.pitch, roll: p.roll, vx: rnd(-7, 7), vy: rnd(6, 11), vz: rnd(-7, 7), g1: rnd(-5, 5), g2: rnd(-5, 5) }; });
+    p.v = 0; p.vy = 5; p.rx = -Math.sin(p.yaw) * 7; p.rz = -Math.cos(p.yaw) * 7; agua = false; aguaT = 0; if (noLago(p.x, p.z)) { p.rx = p.rz = 0; p.vy = 3; }
+    K.explode(cam.cx, cam.cy, 30, ['#94a3b8', '#ffbe0b', AVIOES[qual].cor], 300); K.banner('💥 O AVIÃO PARTIU-SE!', 2400); K.diz('Oh não! O avião partiu-se às peças! Temos de o arranjar!', true); return true;
+  }
+  function atualizaEstragado(dt) {
+    if (G.audio.engineSet) G.audio.engineSet(0);
+    pt += dt;
+    if (fase === 'partido') {
+      if (agua) { aguaT += dt; p.y = lerp(p.y, -3, Math.min(1, dt * 1.4)); p.roll = lerp(p.roll, 0.35, dt * 2); p.pitch = lerp(p.pitch, -0.3, dt * 2); }
+      else if (p.y <= 0.8 && noLago(p.x, p.z)) { agua = true; K.sfx('splash'); K.explode(cam.cx, cam.cy, 40, ['#90e0ef', '#caf0f8', '#fff'], 340); K.diz('Chap! O avião foi ao fundo do lago! Olha os peixinhos!', true); }
+      else { p.vy -= 20 * dt; p.y += p.vy * dt; } if (agua) { /* está a afundar-se */ } else if (p.y > 0.8) { p.x += p.rx * dt; p.z += p.rz * dt; p.roll += dt * 2; } else { if (p.vy < -6) K.sfx('kick'); p.y = 0.8; p.vy = 0; p.pitch = lerp(p.pitch, 0.12, dt * 6); p.roll = lerp(p.roll, 0.3, dt * 6); }
+      pecas.forEach(function (q) { if (q.y <= 0.3 && q.vy <= 0) { q.y = 0.3; return; } q.vy -= 20 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.roll += q.g1 * dt; q.pitch += q.g2 * dt; if (q.y < 0.3) { q.y = 0.3; if (q.vy < -5) { q.vy *= -0.4; q.g1 *= 0.5; q.g2 *= 0.5; } else { q.vy = 0; q.pitch = 0; q.roll = 0; } } });
+      if (agua ? aguaT > 2.6 : pt > 1.8) { if (K.tocou('arranjar') || K.tocou('pirueta')) vaiArranjar(); else if (K.tocou('loja')) vaiLoja(); }
+    } else if (fase === 'arranja') {
+      if (voaP) { voaP.t += dt * 2.2; if (voaP.t >= 1) { postas.push(voaP.g); voaP = null; K.sfx('monta'); if (postas.length === 4) K.diz('Já tem as peças todas! Agora aperta os parafusos!', true); } }
+      else if (postas.length < 4) { let g = PECAS.find(function (q) { return postas.indexOf(q) < 0 && K.tocou('p_' + q); }); if (!g && K.tocou('pirueta')) g = PECAS.find(function (q) { return postas.indexOf(q) < 0; }); if (g) { voaP = { g: g, t: 0 }; K.sfx('whoosh'); } }
+      else if (aperta < 5) { if (K.tocou('aperta') || K.tocou('pirueta')) { aperta++; pt = 0; K.sfx('clic'); K.explode(cam.cx, cam.cy, 12, ['#ffbe0b', '#fff'], 200); if (aperta === 5) { K.sfx('tada'); K.chuva(40); G.addStars(2); K.diz('Está arranjado! Vamos voar!', true); } } }
+      else if (pt > 1.5) {      // o menino lança-o ao ar, do sítio onde caiu
+        const y = p.yaw; dano = 0; pecas = []; fase = 'voa'; Object.assign(p, { y: 26, v: 24, vy: 0, pitch: 0.15, roll: 0, yaw: y }); pot = 0.7; noChao = false; saltoCd = 2; camW = y; K.sfx('whoosh'); K.banner('🛩️ ARRANJADO!', 1600);
+      }
+    } else {
+      if (pt < 2.6) { if (Math.random() < dt * 9) { K.explode(cam.cx + rnd(-70, 70), cam.cy + rnd(-30, 30), 5, ['#ffbe0b', '#fff'], 180); K.sfx('clic'); } }
+      else if (!aperta) { aperta = 1; K.sfx('tada'); K.diz('Está como novo! Escolhe a cor e carrega para voar!', true); }
+      else {
+        CORES.forEach(function (cor, i) { if (K.tocou('cor' + i)) { pinta(qual, cor); grava(); K.sfx('atchim'); K.explode(cam.cx, cam.cy, 26, [cor, '#fff'], 260); } });
+        if (K.tocou('sair') || K.tocou('pirueta')) { fase = 'voa'; naPartida(); K.sfx('vroom'); K.banner(MISSOES[mis].ic + ' ' + MISSOES[mis].txt, 2600); K.diz('Obrigado! Empurra a alavanca do motor.', true); }
+      }
+    }
+  }
+  function vaiArranjar() { fase = 'arranja'; pt = 0; postas = []; aperta = 0; voaP = null; K.sfx('pop'); K.diz('Toca nas peças para as pôr no sítio!', true); }
+  function vaiLoja() { fase = 'loja'; pt = 0; aperta = 0; K.sfx('door'); K.diz('Olá! Sou o mestre Parafuso. Deixa comigo, que eu arranjo o teu avião!', true); }
 
   /* ---------- update ---------- */
   S.update = function (dt) {
@@ -194,6 +283,8 @@
       if (G.audio.engineSet) G.audio.engineSet(0);
       K.acaba(); return;
     }
+    if (fase === 'partido' || fase === 'arranja' || fase === 'loja') { atualizaEstragado(dt); K.acaba(); return; }
+    if (dano && noChao && p.v < 6 && K.tocou('conserta')) { vaiLoja(); K.acaba(); return; }
     if (K.tocou('trocar')) { fase = 'escolha'; if (G.audio.engineSet) G.audio.engineSet(0); K.acaba(); return; }
     if (K.tocou('vista')) { vista = (vista + 1) % 3; K.sfx('pop'); K.banner(['🎥 Atrás do avião', '🧒 Visto pelo menino', '👨‍✈️ Dentro do avião'][vista], 1200); }
     if (K.tocou('fumo')) { fumo = !fumo; K.sfx('melt'); }
@@ -213,6 +304,7 @@
     if (G.audio.engineSet) G.audio.engineSet(pot * 0.8);
 
     let gira = e.x, sobe = -e.y;
+    if (dano && !noChao) { gira = clamp(gira + Math.sin(tempo * 5) * 0.28, -1, 1); if ((fumT -= dt) < 0) { fumT = 0.12; const q = roda([0, 0.4, 0.6], p); rasto.push({ x: q[0], y: q[1], z: q[2], t: 3, cor: '#4b5563' }); } }
     const longe = Math.hypot(p.x, p.z); sinal = clamp(Math.ceil((ALCANCE + 60 - longe) / 80), 0, 5);
     if (longe > ALCANCE) {   // o sinal está fraco: o avião volta sozinho
       const w = Math.atan2(-p.x, -p.z), dif = ((w - p.yaw + Math.PI * 5) % TAU) - Math.PI; gira = clamp(dif * 2, -1, 1);
@@ -232,22 +324,25 @@
       if (p.y > 75) { p.y = 75; p.pitch = Math.min(0, p.pitch); }
       if (p.y <= CHAO) {
         p.y = CHAO;
-        const agua = noLago(p.x, p.z);
-        if (agua && av.tipo !== 'hidro') { p.y = CHAO + 1; p.pitch = 0.45; p.v = Math.max(p.v, 18); pot = Math.max(pot, 0.6); K.sfx('splash'); K.diz('Chap! Só o Pato sabe pousar na água.'); }
-        else if (p.vy < -9 && saltoCd <= 0) { p.y = CHAO + 0.3; p.pitch = 0.4; saltoCd = 0.7; K.sfx('boing'); K.diz('Boing! Devagarinho.'); }
-        else { noChao = true; K.sfx(agua ? 'splash' : 'kick'); }
+        const molha = noLago(p.x, p.z);
+        if (molha && av.tipo !== 'hidro') { dano = 1; pancada('Chap! Só o hidroavião sabe pousar na água.'); K.acaba(); return; }
+        else if (p.vy < -9 && saltoCd <= 0) { p.y = CHAO + 0.3; p.pitch = 0.4; saltoCd = 0.7; K.sfx('boing'); if (pancada('Boing! Aterraste com muita força.')) { K.acaba(); return; } }
+        else { noChao = true; K.sfx(molha ? 'splash' : 'kick'); }
       }
     }
     p.x += Math.sin(p.yaw) * Math.cos(p.pitch) * p.v * dt; p.z += Math.cos(p.yaw) * Math.cos(p.pitch) * p.v * dt;
     camW += (((p.yaw - camW + Math.PI * 5) % TAU) - Math.PI) * Math.min(1, dt * 3.2);
 
-    // árvores e casas: fofas, o avião salta por cima
+    // árvores e casas: o avião leva uma pancada e salta por cima
     if (saltoCd <= 0) {
       const toca = ARVORES.find(function (a) { return p.y < a.h && Math.hypot(a.x - p.x, a.z - p.z) < 2.6; }) || CASAS.find(function (h) { return p.y < 11 && Math.abs(h.x - p.x) < 7 && Math.abs(h.z - p.z) < 7; });
-      if (toca) { saltoCd = 1; noChao = false; p.y = Math.max(p.y, toca.h || 11) + 0.6; p.pitch = 0.4; p.v = Math.max(16, p.v * 0.8); pot = Math.max(pot, 0.5); K.sfx('boing'); K.explode(cam.cx, cam.cy, 14, ['#52b788', '#95d5b2', '#2d6a4f'], 220); K.diz('Upa! Por cima!'); }
+      if (toca) { saltoCd = 1; noChao = false; p.y = Math.max(p.y, toca.h || 11) + 0.6; p.pitch = 0.4; p.v = Math.max(16, p.v * 0.8); pot = Math.max(pot, 0.5); K.sfx('boing'); K.explode(cam.cx, cam.cy, 14, ['#52b788', '#95d5b2', '#2d6a4f'], 220); if (pancada(toca.teto ? 'Bateste numa casa!' : 'Bateste numa árvore!')) { K.acaba(); return; } }
     }
     if (pir) { pir.t += dt / (pir.loop ? 1.3 : 0.9); if (pir.t >= 1) { pir = null; G.addStars(1); } }
     if (fumo && !noChao && (fumoT -= dt) < 0) { fumoT = 0.07; const q = roda([0, 0, -3], p); rasto.push({ x: q[0], y: q[1], z: q[2], t: 0, cor: K.CONF[Math.floor(tempo * 2) % 6] }); }
+    if (MISSOES[mis].id === 'drones') moveDrones();
+    if ((K.segura('fogo') || K.tocou('fogo') || K.tecla('x')) && tiroCd <= 0) { if (noChao) { if (avisoT <= 0) { avisoT = 2; K.banner('🔥 Só a voar!', 1000); } } else dispara(); }
+    atualizaFogo(dt);
     for (const r of rasto) r.t += dt; rasto = rasto.filter(function (r) { return r.t < 7; });
 
     // encomendas a cair de paraquedas
@@ -329,6 +424,8 @@
     if (vista !== 1) mete(MENINO.x, 0, MENINO.z, function (q) { menino(c, q.x, q.y, q.k * 3.4, t); });
     for (const n of NUVENS) mete(n.x, n.y, n.z, function (q) { G.gfx.cloud(c, q.x, q.y, Math.min(260, n.s * q.k), clamp((q.z - 12) / 40, 0, 0.85)); }, 520);
     for (const r of rasto) mete(r.x, r.y, r.z, function (q) { c.globalAlpha = 0.5 * (1 - r.t / 7); K.circ(c, q.x, q.y, Math.min(90, q.k * (0.5 + r.t * 0.35)), r.cor); c.globalAlpha = 1; });
+    for (const q of chamas) mete(q.x, q.y, q.z, function (e) { const k = q.t / q.vida; c.globalAlpha = (1 - k) * 0.85; K.circ(c, e.x, e.y, Math.min(70, Math.max(1.5, e.k * q.r * (0.5 + k))), k < 0.25 ? '#fff3b0' : k < 0.55 ? '#ffb703' : k < 0.8 ? '#ff5400' : '#6b7280'); c.globalAlpha = 1; });
+    for (const q of tiros) mete(q.x, q.y, q.z, function (e) { const r = clamp(e.k * 0.9, 3, 34); c.globalAlpha = 0.45; K.circ(c, e.x, e.y, r * 1.7, '#ff5400'); c.globalAlpha = 1; K.circ(c, e.x, e.y, r, '#ff9f1c'); K.circ(c, e.x, e.y, r * 0.55, '#fff3b0'); });
     for (const b of caixas) mete(b.x, b.y, b.z, function (q) {
       const s = q.k * 1.3; if (!b.chao && b.t > 0.4) { c.fillStyle = '#ff70a6'; c.beginPath(); c.arc(q.x, q.y - s * 2, s * 1.3, Math.PI, 0); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.moveTo(q.x - s * 1.3, q.y - s * 2); c.lineTo(q.x, q.y - s * 0.5); c.lineTo(q.x + s * 1.3, q.y - s * 2); c.stroke(); }
       K.caixa(c, q.x - s / 2, q.y - s / 2, s, s, 2, '#c68642', '#8d5524', 1);
@@ -341,12 +438,22 @@
         const forte = a === seg; c.lineCap = 'round';
         [[1.5, '#fff'], [1.0, forte ? '#ffbe0b' : '#8ecae6']].forEach(function (z) { c.strokeStyle = z[1]; c.lineWidth = Math.max(2, q.k * z[0] * (forte ? 1 + 0.15 * Math.sin(t * 7) : 0.7)); c.beginPath(); o.forEach(function (e, i) { if (i) c.lineTo(e.x, e.y); else c.moveTo(e.x, e.y); }); c.stroke(); });
       });
+      if (id === 'drones') for (const a of alvos) if (!a.ok) mete(a.x, a.y, a.z, function (q) {
+        const r = Math.max(6, q.k * 2.4); c.save(); c.translate(q.x, q.y); c.rotate(Math.sin(t * 2 + a.f) * 0.15); c.strokeStyle = '#334155'; c.lineWidth = Math.max(2, r * 0.16); c.beginPath(); c.moveTo(-r * 1.3, -r * 0.45); c.lineTo(r * 1.3, -r * 0.45); c.stroke();
+        [-1.3, 1.3].forEach(function (x) { c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(x * r, -r * 0.62, r * (0.35 + 0.3 * Math.abs(Math.sin(t * 30))), r * 0.12, 0, 0, TAU); c.fill(); });
+        K.caixa(c, -r * 0.75, -r * 0.6, r * 1.5, r * 1.15, r * 0.35, '#7c3aed', '#fff', 1.5); K.circ(c, 0, 0, r * 0.36, '#fff'); K.circ(c, 0, 0, r * 0.18, Math.sin(t * 9 + a.f) > 0 ? '#ff3b30' : '#7f1d1d'); c.restore();
+        if (a === seg) { c.strokeStyle = '#ffbe0b'; c.lineWidth = 3; c.beginPath(); c.arc(q.x, q.y, r * 1.9 + Math.sin(t * 7) * 3, 0, TAU); c.stroke(); }
+      });
       if (id === 'baloes') for (const a of alvos) if (!a.ok) mete(a.x, a.y + Math.sin(t * 1.5 + a.x) * 0.8, a.z, function (q) {
         const r = Math.max(4, q.k * 2.6); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(q.x, q.y + r); c.quadraticCurveTo(q.x + r * 0.4, q.y + r * 1.7, q.x, q.y + r * 2.3); c.stroke();
         c.fillStyle = a.cor; c.beginPath(); c.ellipse(q.x, q.y, r * 0.88, r, 0, 0, TAU); c.fill(); K.circ(c, q.x - r * 0.3, q.y - r * 0.35, r * 0.2, 'rgba(255,255,255,.6)');
       });
     }
-    if (vista !== 2) {
+    if (fase === 'partido') {
+      l.push({ z: olha([p.x, p.y, p.z])[2], f: function () { c.globalAlpha = agua ? clamp(1 - aguaT * 0.7, 0, 1) : 1; desenhaAviao(c, qual, p, t, 0, ['corpo']); c.globalAlpha = 1; } });
+      pecas.forEach(function (q) { l.push({ z: olha([q.x, q.y, q.z])[2], f: function () { desenhaAviao(c, qual, q, t, 0, [q.g], q.g); } }); });
+      if (!agua) for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i / 5) % 1; mete(p.x, p.y + k * 6, p.z, function (q) { c.globalAlpha = (1 - k) * 0.5; K.circ(c, q.x + Math.sin(i * 3 + t) * q.k * 0.4, q.y, q.k * (0.5 + k), '#4b5563'); c.globalAlpha = 1; }); }
+    } else if (vista !== 2) {
       const o = Object.assign({}, p);
       if (pir) { if (pir.loop) { o.pitch += pir.t * TAU; o.y += (1 - Math.cos(pir.t * TAU)) * 2.4; } else o.roll += pir.t * TAU; }
       const chao = ponto(p.x, 0.02, p.z);
@@ -389,10 +496,11 @@
       const esp = rx - lx - 2 * r, br = Math.min(24, esp / 4.6);
       bs.forEach(function (q, i) { const l = i < 2 ? 0 : (i < 4 ? 1 : 2); K.botao(c, q[0], W / 2 + (i === 4 ? 0 : (i % 2 ? 1 : -1) * br * 1.15), cy - 6 + (l - 1) * br * 2.2, br, q[1], { brilha: q[0] === 'larga' && MISSOES[mis].id === 'cartas', cor: q[0] === 'fumo' && fumo ? '#ffd166' : null }); });
     }
+    const rf = r * 0.62; K.botao(c, 'fogo', rx, (deitado ? cy - r - 22 : y - 12) - rf, rf, '🔥', { cor: '#ff7b00', apagado: noChao, brilha: !noChao && MISSOES[mis].id === 'drones' });
     return deitado ? H : y;
   }
   function painel(c, W, H, t, sa) {
-    const y = sa.t + 12, m = MISSOES[mis], tot = { argolas: 8, baloes: 10, cartas: 4 }[m.id];
+    const y = sa.t + 12, m = MISSOES[mis], tot = { argolas: 8, baloes: 10, drones: 8, cartas: 4 }[m.id];
     K.caixa(c, sa.l + 10, y, Math.min(W - 140, 210), 44, 14, 'rgba(15,23,42,.62)');
     K.emoji(c, m.ic, sa.l + 34, y + 23, 26); K.letra(c, tot ? feitos + ' / ' + tot : (m.id === 'aterra' ? 'ATERRAR' : 'DESCOLAR'), sa.l + 54, y + 23, 19, '#fff', 90, 'left');
     for (let i = 0; i < 5; i++) { c.fillStyle = i < sinal ? '#4ade80' : 'rgba(255,255,255,.25)'; c.fillRect(sa.l + 158 + i * 8, y + 32 - i * 5, 6, 5 + i * 5); }
@@ -409,6 +517,8 @@
   S.draw = function (c, t) {
     const W = G.W, H = G.H, sa = K.desenha();
     if (fase === 'escolha') return escolha(c, W, H, t, sa);
+    if (fase === 'arranja' || fase === 'loja') return oficina(c, W, H, t, sa);
+    if (fase === 'partido' && agua && aguaT > 1.4) { fundo(c, W, H, t); estragado(c, W, H, sa); return; }
     poeCamara(W, W > H ? H : H * 0.8, t);
     c.save(); if (vista !== 1) { c.translate(cam.cx, cam.cy); c.rotate(-p.roll * (vista === 2 ? 0.45 : 0.28)); c.translate(-cam.cx, -cam.cy); }
     mundo(c, W, H, t); coisas(c, t); c.restore();
@@ -417,13 +527,63 @@
       K.poli(c, [[-5, y + 20], [W * 0.25, y], [W * 0.75, y], [W + 5, y + 20], [W + 5, H + 5], [-5, H + 5]], K.tom(av.cor, 0.75));
       [['🧭', 0.36], ['⛽', 0.5], ['🌡️', 0.64]].forEach(function (q) { K.circ(c, W * q[1], y + 30, 20, '#0f172a', '#cbd5e1', 3); K.emoji(c, q[0], W * q[1], y + 31, 20); });
     }
+    if (fase === 'partido') { estragado(c, W, H, sa); return; }
     K.pinta(c); comando(c, W, H, t, sa); painel(c, W, H, t, sa);
+    if (dano && fase === 'voa') { const y = sa.t + (tacas ? 96 : 78); K.letra(c, '💨 AMOLGADO', sa.l + 14, y + 10, 15, '#ffb4a2', 130, 'left'); if (noChao && p.v < 6) K.botao(c, 'conserta', sa.l + 44, y + 54, 28, '🔧', { brilha: true }); }
     if (fase === 'festa') {
       c.fillStyle = 'rgba(10,20,50,.5)'; c.fillRect(0, 0, W, H); K.pinta(c);
       K.emoji(c, '🏆', W / 2, H * 0.34 + Math.sin(t * 4) * 8, Math.min(W, H) * 0.32); K.letra(c, 'CAMPEÃO DOS AVIÕES!', W / 2, H * 0.58, 34, '#ffd166', W - 30);
       if (festaT > 2) K.botao(c, 'outra', W / 2, H * 0.75, 42, '🛫', { brilha: true });
     }
   };
+  function estragado(c, W, H, sa) {
+    K.pinta(c); if (agua ? aguaT < 2.6 : pt < 1.8) return;
+    const r = clamp(Math.min(W, H) * 0.15, 46, 78), y = H - sa.b - r - 46, deit = W > H, dx = deit ? W * 0.36 : Math.min(W * 0.24, r * 2);
+    K.letra(c, agua ? 'ESTÁ NO FUNDO DO LAGO!' : 'O AVIÃO PARTIU-SE!', W / 2, deit ? H - sa.b - 26 : y - r - 40, 28, '#ffd166', deit ? W * 0.5 : W - 30);
+    K.botao(c, 'arranjar', W / 2 - dx, y, r, '🔧', { brilha: true, nome: 'ARRANJAR', cor: '#ffd166' }); K.botao(c, 'loja', W / 2 + dx, y, r, '🏪', { brilha: true, nome: 'IR À LOJA', cor: '#90e0ef' });
+  }
+  // o fundo do lago: o avião pousa na areia, com as peças à volta, e os peixes vêm ver
+  function fundo(c, W, H, t) {
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#48cae4'); g.addColorStop(0.5, '#0077b6'); g.addColorStop(1, '#023e6e'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 5; i++) { const x = W * (0.1 + i * 0.22) + Math.sin(t * 0.5 + i) * 20; K.poli(c, [[x, 0], [x + W * 0.09, 0], [x - W * 0.05, H * 0.72], [x - W * 0.22, H * 0.72]], 'rgba(255,255,255,.08)'); }
+    const chao = H * (W > H ? 0.6 : 0.58); c.fillStyle = '#d9c48f'; c.beginPath(); c.moveTo(0, H); c.lineTo(0, chao + 8); for (let i = 0; i <= 12; i++) c.lineTo(W * i / 12, chao + Math.sin(i * 1.4) * 9); c.lineTo(W, H); c.closePath(); c.fill();
+    c.lineCap = 'round'; for (let i = 0; i < 9; i++) { const x = W * (i + 0.5) / 9, h = 50 + (i * 37) % 60, o = Math.sin(t * 1.4 + i) * 14; c.strokeStyle = i % 2 ? '#2d9a5f' : '#48b86f'; c.lineWidth = 8; c.beginPath(); c.moveTo(x, chao + 14); c.quadraticCurveTo(x - o, chao - h * 0.5, x + o, chao - h); c.stroke(); }
+    const tam = Math.min(W * 0.95, H * 0.62), cai = clamp((aguaT - 1.4) / 1.4, 0, 1), y = lerp(H * 0.12, chao - tam * 0.05, 1 - (1 - cai) * (1 - cai));
+    const poe = function (so, solta, x, yy, f, o) { cam = { x: 0, y: 3.2, z: -11, w: 0, a: -0.28, f: tam * f, cx: x, cy: yy }; desenhaAviao(c, qual, Object.assign({ x: 0, y: 0, z: 0 }, o), t, 0, so, solta); };
+    PECAS.forEach(function (q, i) { poe([q], q, W / 2 + (i - 1.5) * tam * 0.3, y + tam * (0.13 + (i % 2) * 0.05), 1, { yaw: i * 1.7, pitch: 0.2, roll: Math.sin(t + i) * 0.1 + i }); });
+    poe(['corpo'], null, W / 2, y, 1.25, { yaw: 0.9, pitch: -0.2, roll: 0.35 + Math.sin(t * 1.2) * 0.05 });
+    for (let i = 0; i < 14; i++) { const k = (t * 0.22 + i / 14) % 1; K.circ(c, W / 2 + Math.sin(i * 5) * tam * 0.3 + Math.sin(t * 2 + i) * 8, y - k * (y + 20), 3 + (i % 4) * 2.5, 'rgba(255,255,255,.35)', 'rgba(255,255,255,.7)', 1.5); }
+    ['🐟', '🐠', '🐟', '🐡', '🐠', '🐢'].forEach(function (e, i) { const d = i % 2 ? 1 : -1, x = ((t * (0.05 + i * 0.012) + i * 0.19) % 1.3 - 0.15) * W; c.save(); c.translate(d > 0 ? x : W - x, H * (0.17 + i * 0.07) + Math.sin(t * 2 + i) * 9); c.scale(-d, 1); K.emoji(c, e, 0, 0, 34); c.restore(); });
+  }
+  // a oficina: ali no campo (juntar as peças) ou a loja do mestre Parafuso (arranjo e pintura)
+  function oficina(c, W, H, t, sa) {
+    const loja = fase === 'loja', deitado = W > H, chao = H * (deitado ? 0.66 : 0.6);
+    c.fillStyle = loja ? '#ffe8c2' : '#8fd3ff'; c.fillRect(0, 0, W, chao); c.fillStyle = loja ? '#b08968' : '#7bc96f'; c.fillRect(0, chao, W, H - chao);
+    if (loja) {
+      c.fillStyle = 'rgba(120,70,30,.12)'; for (let x = 0; x < W; x += 60) c.fillRect(x, 0, 4, chao);
+      const y = sa.t + 76; K.caixa(c, W * 0.5 - Math.min(170, W * 0.4), y, Math.min(340, W * 0.8), 40, 12, '#e63946', '#fff', 3); K.letra(c, 'LOJA DOS AVIÕES', W / 2, y + 21, 22, '#fff', W * 0.7);
+      ['🔧', '🔨', '🪛', '⚙️', '🛞', '🔩'].forEach(function (e, i) { K.emoji(c, e, W * (0.1 + i * 0.16), y + 66, 26); });
+    } else { for (let i = 0; i < 4; i++) G.gfx.cloud(c, ((i * 0.3 + t * 0.01) % 1.2 - 0.1) * W, H * (0.14 + 0.08 * i), 30, 0.8); K.letra(c, postas.length < 4 ? 'TOCA NAS PEÇAS!' : aperta < 5 ? 'APERTA OS PARAFUSOS!' : 'ARRANJADO!', W / 2, sa.t + 90, 26, '#fff', W - 30); }
+    const cy = H * (deitado ? 0.5 : 0.42), tam = Math.min(W * 0.95, H * 0.62), vira = loja && pt < 2.6 ? 0.5 : t * 0.5;
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(W / 2, chao + 8, tam * 0.42, tam * 0.07, 0, 0, TAU); c.fill();
+    cam = { x: 0, y: 3.2, z: -11, w: 0, a: -0.28, f: tam * 1.15, cx: W / 2, cy: cy };
+    const o = { x: 0, y: 0, z: 0, yaw: vira + 0.6, pitch: 0.05, roll: loja && pt < 2.6 ? Math.sin(t * 22) * 0.04 : 0 };
+    const tem = loja ? PECAS.slice(0, Math.floor(pt / 0.6)) : postas.slice(); tem.push('corpo');
+    if (loja ? pt > 2.4 : postas.length === 4) desenhaAviao(c, qual, o, t, aperta >= 5 ? 1 : 0); else desenhaAviao(c, qual, o, t, 0, tem);
+    if (loja) {
+      const mx = sa.l + W * (deitado ? 0.12 : 0.15), my = chao + 30, s = Math.min(W, H) / 420; c.save(); c.translate(mx, my); c.scale(s, s);      // o mestre Parafuso
+      K.caixa(c, -24, -62, 48, 62, 12, '#2a6fbb'); K.caixa(c, -14, -56, 28, 26, 5, '#1d4f8a'); K.circ(c, 0, -84, 24, '#f2c6a0'); K.caixa(c, -25, -112, 50, 17, 8, '#e63946'); K.circ(c, -8, -86, 3, '#222'); K.circ(c, 8, -86, 3, '#222'); K.caixa(c, -13, -77, 26, 7, 4, '#6b4f3a'); K.emoji(c, '🔧', 34, -40 + Math.sin(t * 12) * (pt < 2.6 ? 10 : 2), 34); c.restore();
+      if (pt >= 2.6) { const r = clamp(Math.min((W - 40) / 15, H * 0.06), 20, 34), y = H - sa.b - r - (deitado ? 14 : 130), x0 = W / 2 - r * 2.4 * (deitado ? 3.4 : 2.5); CORES.forEach(function (cor, i) { K.botao(c, 'cor' + i, x0 + i * r * 2.4, y, r, AVIOES[qual].cor === cor ? '✔️' : '', { cor: cor }); }); if (deitado) K.botao(c, 'sair', x0 + 6.6 * r * 2.4, y - 8, r * 1.35, '🛫', { brilha: true, cor: '#95d5b2' }); else K.botao(c, 'sair', W / 2, H - sa.b - 62, 44, '🛫', { brilha: true, cor: '#95d5b2' }); }
+    } else {
+      const s = Math.min(W / 4.4, H * 0.2, 120), y = H - sa.b - s * 0.5 - 22, x0 = W / 2 - s * 1.62;
+      if (postas.length < 4) PECAS.forEach(function (g, i) {
+        if (postas.indexOf(g) >= 0) return; const v = voaP && voaP.g === g ? voaP.t : 0, x = lerp(x0 + i * s * 1.08, W / 2, v), yy = lerp(y, cy, v);
+        if (!v) { K.caixa(c, x - s / 2, yy - s / 2, s, s, 18, 'rgba(255,255,255,.85)', Math.sin(t * 6 + i) > 0 ? '#ffbe0b' : '#fff', 5); K.zona('p_' + g, x - s / 2, yy - s / 2, s, s); }
+        const k = cam; cam = { x: 0, y: 3.2, z: -11, w: 0, a: -0.28, f: s * (g[0] === 'a' ? 2.6 : 3.4), cx: x, cy: yy }; desenhaAviao(c, qual, { x: 0, y: 0, z: 0, yaw: t + i, pitch: 0.2, roll: 0 }, t, 0, [g], g); cam = k;
+      }); else if (aperta < 5) { K.botao(c, 'aperta', W / 2, H - sa.b - 82, 54, '🔧', { brilha: true, cor: '#ffd166' }); for (let i = 0; i < 5; i++) K.emoji(c, i < aperta ? '✅' : '🔩', W / 2 + (i - 2) * 40, chao + 34, 28); }
+    }
+    K.pinta(c);
+  }
   function escolha(c, W, H, t, sa) {
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2f8fe8'); g.addColorStop(1, '#d9f3ff'); c.fillStyle = g; c.fillRect(0, 0, W, H);
     for (let i = 0; i < 5; i++) G.gfx.cloud(c, ((i * 0.27 + t * 0.012) % 1.2 - 0.1) * W, H * (0.2 + 0.16 * i), 34, 0.7);
@@ -437,7 +597,7 @@
       K.letra(c, av.nome, x + cw / 2, y + ch - 20, 20, av.tipo === 'grande' ? '#fff' : av.cor2 === '#ffffff' ? '#bfe0ff' : '#fff', cw - 14);
     });
   }
-  S.api = function () { return { fase: fase, mis: mis, p: p, pot: pot, feitos: feitos, alvo: p && alvo(), noChao: noChao,
+  S.api = function () { return { fase: fase, mis: mis, p: p, pot: pot, feitos: feitos, dano: dano, agua: agua, aguaT: aguaT, tiros: tiros, chamas: chamas, alvos: alvos, postas: postas, aperta: aperta, pancada: pancada, cor: AVIOES[qual].cor, alvo: p && alvo(), noChao: noChao,
     escolhe: escolhe, poe: function (o) { Object.assign(p, o); if (o.y > CHAO) noChao = false; }, motor: function (v) { pot = v; }, vista: function (v) { vista = v; }, missao: function (i) { mis = i; preparaMissao(); }, larga: function () { caixas.push({ x: p.x, y: p.y, z: p.z, vx: 0, vz: 0, t: 0 }); } }; };
   G.scenes.aviaocomando = S;
 })();
