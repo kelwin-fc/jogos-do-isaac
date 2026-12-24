@@ -26,7 +26,7 @@
 
   /* "Também podíamos voar sem a parte de trás": basta a frente posta.
      "Com a parte de trás tapada, mas não com a asa de trás": sem cauda, o corpo leva uma tampa redonda. */
-  const TETO = 500, MARCAS = [[100, '☁️ NO MEIO DAS NUVENS!', 'Uau! Estamos no meio das nuvens!'], [300, '⭐ JÁ SE VEEM ESTRELAS!', 'Tão alto! Já se veem estrelas!'], [495, '🚀 O MAIS ALTO DE TODOS!', 'Chegámos ao sítio mais alto de todos!']];
+  const TETO = 500, MARCAS = [[100, '☁️ NO MEIO DAS NUVENS!', 'Uau! Estamos no meio das nuvens!'], [170, '⭐ JÁ SE VEEM ESTRELAS!', 'Tão alto! Já se veem estrelas!'], [495, '🚀 O MAIS ALTO DE TODOS!', 'Chegámos ao sítio mais alto de todos!']];
   /* "Mais um avião com dois foguetões atrás: quando disparar esses foguetões para trás vai muito rápido até
      às estrelas, e assim pode ver a Lua". É o COMETA: o 🚀 acende os foguetões, sobe até 1500 metros e o
      menino do comando não aparece ("sem a pessoa"). */
@@ -76,10 +76,10 @@
      à frente do avião. Uma bola de fogo parte-as em estrelinhas; nascem sempre mais. */
   let estrelas = [], cacos = [], partidas = 0;
   function atualizaEstrelas(dt) {
-    if (p.y > 260) while (estrelas.length < 9) {
+    if (p.y > 160) while (estrelas.length < 12) {
       const w = p.yaw + rnd(-0.75, 0.75), d = rnd(90, 230);
-      estrelas.push({ x: p.x + Math.sin(w) * d, y: clamp(p.y + rnd(-26, 34), 275, teto() + 12), z: p.z + Math.cos(w) * d, r: rnd(3, 4.6), f: rnd(0, 6), cor: K.CONF[Math.floor(rnd(0, 6)) % 6], t: 0 });
-    } else if (p.y < 200) estrelas = [];
+      estrelas.push({ x: p.x + Math.sin(w) * d, y: clamp(p.y + rnd(-26, 34), 170, teto() + 12), z: p.z + Math.cos(w) * d, r: rnd(3, 4.6), f: rnd(0, 6), cor: K.CONF[Math.floor(rnd(0, 6)) % 6], t: 0 });
+    } else if (p.y < 120) estrelas = [];
     estrelas = estrelas.filter(function (e) {
       e.t += dt; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
       if (Math.hypot(d, e.y - p.y) < e.r + 1.5) { parteEstrela(e); return false; }
@@ -132,7 +132,7 @@
   /* "Esse mesmo jogo, mas tirar a cidade e pôr isso num bosque": sem casas, estradas nem campos lavrados;
      muitas árvores, bichos, pista de terra e uma cabana. No ecrã de escolher ainda se pode voltar à cidade. */
   let bosque = true;
-  const PINHAL = [], BICHOS = [], EMO = ['🦌', '🐇', '🦊', '🐻', '🦔', '🐿️', '🦉', '🐗'];
+  const PINHAL = [], BICHOS = [], EMO = ['🦌', '🐇', '🦊', '🐻', '🦔', '🐿️', '🦉', '🐗', '🐺'];
   function livre(x, z, r) { return !(Math.abs(x) < 24 + r && Math.abs(z) < 128 + r) && Math.hypot(x - LAGO.x, z - LAGO.z) > LAGO.r + 7 + r && Math.hypot(x - 34, z + 34) > 16 + r; }
   while (PINHAL.length < 950) {
     const a = rs() * TAU, d = 26 + Math.sqrt(rs()) * 420, x = Math.sin(a) * d, z = Math.cos(a) * d;
@@ -140,7 +140,7 @@
     if (Math.abs(Math.hypot(x + 130, z - 60) - 130) < 11) continue;      // o caminho das argolas fica livre
     PINHAL.push({ x: x, z: z, h: 7 + rs() * 7, pin: rs() < 0.6, k: rs() });
   }
-  while (BICHOS.length < 34) { const x = (rs() - 0.5) * 620, z = (rs() - 0.5) * 620; if (livre(x, z, 3)) BICHOS.push({ x: x, z: z, e: EMO[BICHOS.length % 8], f: rs() * 6 }); }
+  while (BICHOS.length < 45) { const x = (rs() - 0.5) * 620, z = (rs() - 0.5) * 620; if (livre(x, z, 3)) BICHOS.push({ x: x, z: z, e: EMO[BICHOS.length % 9], f: rs() * 6 }); }
   // os bichos são desenhados uma vez numa folhinha à parte: escrever emojis de muitos tamanhos é lento
   const selos = {};
   function selo(c, e, x, y, tam) {
@@ -150,27 +150,162 @@
   /* "Também nos podemos transformar em pessoas a conduzir o avião, dentro do avião; e animais lá em baixo: se
      disparamos a esses animais, transformamo-nos nesse animal". O 🔥 atira uma estrela mágica ao bicho que
      está na mira: ele não se magoa, dá um salto, e quem conduz passa a ser esse animal. */
-  const GENTE = ['👦', '👧', '👨', '👩'];
-  const NOMES = { '🦌': 'UM VEADO', '🐇': 'UM COELHO', '🦊': 'UMA RAPOSA', '🐻': 'UM URSO', '🦔': 'UM OURIÇO', '🐿️': 'UM ESQUILO', '🦉': 'UMA CORUJA', '🐗': 'UM JAVALI', '👦': 'UM MENINO', '👧': 'UMA MENINA', '👨': 'UM PAI', '👩': 'UMA MÃE' };
-  const PELO = { '🦌': '#a9713f', '🐇': '#d9d4cf', '🦊': '#e8792b', '🐻': '#8a5a34', '🦔': '#9a7b5f', '🐿️': '#b8643a', '🦉': '#8d6e53', '🐗': '#6f5648' };
+  const GENTE = ['👦', '👧', '👨', '👩', '🦊', '🐺', '🐻', '🦉'];      // o botão da cara dá logo pessoas e caçadores: "pode ser fácil para mim ter um animal"
+  const NOMES = { '🦌': 'UM VEADO', '🐇': 'UM COELHO', '🦊': 'UMA RAPOSA', '🐻': 'UM URSO', '🦔': 'UM OURIÇO', '🐿️': 'UM ESQUILO', '🦉': 'UMA CORUJA', '🐗': 'UM JAVALI', '🐺': 'UM LOBO', '👦': 'UM MENINO', '👧': 'UMA MENINA', '👨': 'UM PAI', '👩': 'UMA MÃE' };
+  const PELO = { '🦌': '#a9713f', '🐇': '#d9d4cf', '🦊': '#e8792b', '🐻': '#8a5a34', '🦔': '#9a7b5f', '🐿️': '#b8643a', '🦉': '#8d6e53', '🐗': '#6f5648', '🐺': '#7d8597' };
   let piloto = '👦';
   function bichos() { return MISSOES[mis].id === 'cartas' ? BICHOS.concat(alvos.filter(function (a) { return a.bicho; })) : BICHOS; }
-  function ondeBicho(b) { return b.bicho ? { x: b.x, y: 2, z: b.z } : { x: b.x + Math.sin(tempo * 0.3 + b.f) * 5, y: 1.5, z: b.z + Math.cos(tempo * 0.25 + b.f) * 5 }; }
+  function ondeBicho(b) { return b.laco ? { x: b.x, y: 1.5, z: b.z } : b.bicho ? { x: b.x, y: 2, z: b.z } : { x: b.x + Math.sin(tempo * 0.3 + b.f) * 5, y: 1.5, z: b.z + Math.cos(tempo * 0.25 + b.f) * 5 }; }
   function naMira() {      // o bicho para onde o avião está quase virado
-    if (noChao || p.y > 70) return null;
-    const cp = Math.cos(p.pitch), d = [Math.sin(p.yaw) * cp, Math.sin(p.pitch), Math.cos(p.yaw) * cp]; let m = 0.9, r = null;
-    for (const b of bichos()) { const o = ondeBicho(b), q = [o.x - p.x, o.y - p.y, o.z - p.z], l = Math.hypot(q[0], q[1], q[2]); if (l > 170 || l < 6) continue; const k = (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / l; if (k > m) { m = k; r = { b: b, o: o }; } }
+    if (noChao || p.y > 130) return null;
+    const cp = Math.cos(p.pitch), d = [Math.sin(p.yaw) * cp, Math.sin(p.pitch), Math.cos(p.yaw) * cp]; let m = 0.72, r = null;
+    for (const b of bichos()) { const o = ondeBicho(b), q = [o.x - p.x, o.y - p.y, o.z - p.z], l = Math.hypot(q[0], q[1], q[2]); if (l > 240 || l < 6) continue; const k = (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / l; if (k > m) { m = k; r = { b: b, o: o }; } }
     return r;
   }
   function transforma(e, frase) {
-    piloto = e; K.sfx('star'); K.sfx('tada'); K.chuva(26); K.banner(e + ' AGORA ÉS ' + NOMES[e] + '!', 1700); K.diz((frase || '') + 'Agora és ' + NOMES[e].toLowerCase() + '!', true); grava();
+    piloto = e; K.sfx('star'); K.sfx('tada'); K.chuva(26); K.banner(e + ' AGORA ÉS ' + NOMES[e] + '!', 1700); K.diz((frase || '') + 'Agora és ' + NOMES[e].toLowerCase() + '!' + (CACA[e] ? ' És um caçador! Carrega na pata!' : ''), true); grava();
   }
-  // o espelho e as mãos (ou patas) no volante, vistos de dentro
-  function cabine(c, W, H, t, y, sa) {
-    const cor = PELO[piloto] || '#f2c6a0', deit = W > H, r = deit ? 42 : 44, vx = W / 2 + (p.roll || 0) * 26, vy = y + (deit ? -4 : 6), s = deit ? 40 : 46;
+  /* "Se nós fomos um animal caçador, podíamos caçar": quem é raposa, lobo, urso ou coruja salta do avião de
+     paraquedas e caça no bosque. É a nossa caça amiga: o apanhado ganha um laço e vem na fila connosco. */
+  const CACA = { '🦊': 15, '🐺': 16, '🐻': 13.5, '🦉': 16.5 }, PRESA = { '🦌': 14.5, '🐇': 14, '🐿️': 12, '🦔': 6, '🐗': 12.5 }, META = 8, TAM = { '🦌': 3.2, '🐇': 1.6, '🐿️': 1.5, '🦔': 1.3, '🐗': 2.3 };
+  let cc = null;
+  function giro(a) { return ((a % TAU) + TAU + Math.PI) % TAU - Math.PI; }
+  function soltaBichos() { for (const b of BICHOS) { b.laco = false; b.foge = 0; b.cansa = 0; } cc = null; }
+  function podeCacar() { return !!CACA[piloto] && !noChao && !dano && p.y < 120; }
+  function comecaCaca() {
+    soltaBichos(); fase = 'caca'; cc = { x: p.x, z: p.z, y: Math.min(45, p.y), w: p.yaw, v: 0, pulo: 0, cd: 0, fila: [], n: 0, passo: 0 }; camW = p.yaw;
+    K.sfx('whoosh'); K.banner('🐾 VAMOS CAÇAR!', 1800); K.diz('Vamos caçar! Vai devagarinho, e salta quando estiveres perto!', true); if (G.audio.engineSet) G.audio.engineSet(0);
+  }
+  function fimCaca() {
+    const o = cc; soltaBichos(); fase = 'voa'; Object.assign(p, { x: o.x, y: 34, z: o.z, yaw: o.w, pitch: 0.2, roll: 0, v: 24, vy: 0, turbo: 0 }); noChao = false; pot = Math.max(pot, 0.6); camW = o.w; saltoCd = 1; tiroCd = 0.6;
+    K.sfx('whoosh'); K.diz('De volta ao avião! Adeus, amigos!', true);
+  }
+  function semArvore(o, r) { for (const a of arvores()) { const x = o.x - a.x, z = o.z - a.z; if (Math.abs(x) < r && Math.abs(z) < r) { const d = Math.hypot(x, z); if (d < r && d > 0.01) { o.x = a.x + x / d * r; o.z = a.z + z / d * r; } } } }
+  function dentro(o) {
+    const d = Math.hypot(o.x, o.z); if (d > 330) { o.x *= 330 / d; o.z *= 330 / d; }
+    const x = o.x - LAGO.x, z = o.z - LAGO.z, l = Math.hypot(x, z), m = LAGO.r + 7; if (l < m) { const k = m / Math.max(0.1, l); o.x = LAGO.x + x * k; o.z = LAGO.z + z * k; }
+  }
+  function atualizaCaca(dt) {
+    if (K.tocou('voltar') || K.tecla('v')) { fimCaca(); return; }
+    if (K.tocou('praCasa')) { if (Math.hypot(cc.x - CASA.x, cc.z - CASA.z) < 15) { entraCasa(); return; } cc.praCasa = !cc.praCasa; if (cc.praCasa) K.diz('Segue a seta até à casa!', true); }
+    const e = K.eixo('volante'), m = Math.min(1, Math.hypot(e.x, e.y)), ar = cc.y > 0, vm = CACA[piloto]; cc.cd -= dt;
+    if (m > 0.12) { const alvo = camW + Math.atan2(e.x, -e.y); cc.w += giro(alvo - cc.w) * Math.min(1, dt * (cc.pulo > 0 ? 2 : 7)); }
+    cc.v += ((m > 0.12 ? vm * m : 0) - cc.v) * Math.min(1, dt * 5);
+    camW += giro(cc.w - camW) * Math.min(1, dt * (Math.abs(giro(cc.w - camW)) > 2.6 ? 0.5 : 1.5));
+    if (ar) { cc.y = Math.max(0, cc.y - dt * 13); if (!cc.y) K.sfx('kick'); }
+    if ((K.tocou('salta') || K.tocou('fogo') || K.tocou('pirueta') || K.tecla('x')) && cc.cd <= 0 && !ar) { cc.pulo = 0.5; cc.cd = 1.15; K.sfx('boing'); }
+    cc.pulo = Math.max(0, cc.pulo - dt);
+    const v = cc.pulo > 0 ? vm + 13 : cc.v; cc.x += Math.sin(cc.w) * v * dt; cc.z += Math.cos(cc.w) * v * dt; cc.passo += v * dt; if (!ar && piloto !== '🦉') semArvore(cc, 1.5); dentro(cc);
+    // as presas: ouvem quem corre ao longe, mas só ao pé ouvem quem vai devagarinho
+    for (const b of BICHOS) {
+      if (b.salto) b.salto = Math.max(0, b.salto - dt * 1.4); const vp = PRESA[b.e]; if (!vp || b.laco) continue;
+      const o = ondeBicho(b), dx = o.x - cc.x, dz = o.z - cc.z, d = Math.hypot(dx, dz);
+      if (!ar && d < (v > 8 ? 25 : 9)) { if (!(b.foge > 0) && d < 40) { b.f0 = Math.random() * 6; K.sfx('pop'); } b.foge = 1.6; }
+      if (b.foge > 0) {
+        b.foge -= dt; b.cansa = (b.cansa || 0) + dt; if (b.cansa > 7) b.cansa = -3;      // cansa-se e abranda um bocadinho
+        const w = Math.atan2(dx, dz) + Math.sin(tempo * (b.e === '🐇' ? 5 : 2.2) + b.f0) * (b.e === '🐇' ? 0.9 : 0.5), q = vp * (b.cansa < 0 ? 0.5 : 1) * dt; b.x += Math.sin(w) * q; b.z += Math.cos(w) * q; semArvore(b, 1.2); dentro(b);
+      } else b.cansa = 0;
+      if (!ar && d < (cc.pulo > 0 ? 3.4 : 1.8)) apanha(b, o);
+    }
+    // os amigos correm dos dois lados, para não taparem o caçador
+    cc.fila.forEach(function (b, i) {
+      const l = (i % 2 ? 1 : -1) * (4.6 + (i >> 1) * 0.5), f = 4 - ((i >> 1) % 5) * 2.1, x = cc.x + Math.cos(camW) * l + Math.sin(camW) * f - b.x, z = cc.z - Math.sin(camW) * l + Math.cos(camW) * f - b.z, d = Math.hypot(x, z);
+      if (d > 0.3) { const k = Math.min(1, dt * 3.5, dt * 30 / d); b.x += x * k; b.z += z * k; }
+    });
+  }
+  function apanha(b, o) {
+    b.x = o.x; b.z = o.z; b.laco = true; b.salto = 1; cc.fila.push(b); cc.n++; G.addStars(1); K.sfx('star'); const q = ponto(o.x, 1.5, o.z); if (q) K.explode(q.x, q.y, 22, ['#ff8fab', '#fff', '#ffd166'], 200);
+    if (cc.n === META) { K.sfx('tada'); K.chuva(70); G.addStars(3); K.banner('🏆 GRANDE CAÇADOR!', 2600); K.diz('Grande caçador! Apanhaste oito! Agora são todos teus amigos!', true); }
+    else { K.banner('🎀 Apanhado! ' + cc.n + (cc.n < META ? ' de ' + META : ''), 1200); K.diz(['Apanhado! Ganhou um laço!', 'Boa! Mais um amigo!', 'Que caçador!'][cc.n % 3]); }
+  }
+  // o caçador visto de trás, a correr
+  function cacador(c, q, t) {
+    const u = q.k * 0.024 * (piloto === '🐻' ? 1.35 : 1), cor = PELO[piloto], esc = K.tom(cor, 0.72), corre = Math.sin(cc.passo * 1.5), alto = cc.pulo > 0 ? Math.sin(cc.pulo / 0.5 * Math.PI) * 42 : Math.abs(corre) * 5;
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(q.x, q.y, 34 * u, 9 * u, 0, 0, TAU); c.fill();
+    c.save(); c.translate(q.x, q.y - alto * u - cc.y * q.k); c.scale(u, u); c.rotate(clamp(giro(cc.w - camW), -1, 1) * 0.22);
+    if (cc.y > 0) { c.strokeStyle = '#fff'; c.lineWidth = 2; [-60, -20, 20, 60].forEach(function (x) { c.beginPath(); c.moveTo(0, -50); c.lineTo(x, -150); c.stroke(); }); c.fillStyle = '#e63946'; c.beginPath(); c.arc(0, -148, 66, Math.PI, 0); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, -148, 22, 66, 0, Math.PI, 0); c.fill(); }
+    if (piloto === '🦉') {
+      const b = Math.sin(t * 13) * 22; [-1, 1].forEach(function (l) { K.poli(c, [[l * 12, -58], [l * 66, -62 - b], [l * 56, -40 - b * 0.7], [l * 14, -30]], esc); });
+      c.fillStyle = cor; c.beginPath(); c.ellipse(0, -46, 21, 30, 0, 0, TAU); c.fill(); K.circ(c, 0, -76, 19, cor); K.poli(c, [[-17, -84], [-15, -102], [-4, -92]], cor); K.poli(c, [[17, -84], [15, -102], [4, -92]], cor); K.poli(c, [[-9, -20], [9, -20], [0, -2]], esc);
+    } else {
+      [-1, 1].forEach(function (l) { K.caixa(c, l * 14 - 6, -24 + corre * l * 6, 12, 26, 6, esc); });
+      K.circ(c, 0, -62, 19, cor); [-1, 1].forEach(function (l) { if (piloto === '🐻') K.circ(c, l * 15, -78, 8, esc); else K.poli(c, [[l * 17, -68], [l * 15, -94], [l * 2, -78]], esc); });
+      c.fillStyle = cor; c.beginPath(); c.ellipse(0, -36, 25, 24, 0, 0, TAU); c.fill();
+      if (piloto === '🐻') K.circ(c, 0, -32, 6, esc); else { c.save(); c.translate(0, -36); c.rotate(Math.sin(t * 7) * 0.4); c.fillStyle = esc; c.beginPath(); c.ellipse(0, -20, 9, 25, 0, 0, TAU); c.fill(); K.circ(c, 0, -40, 7, piloto === '🦊' ? '#fff' : '#adb5bd'); c.restore(); }
+    }
+    c.restore();
+  }
+  /* "Também podemos entrar à casa": a cabana ao pé da pista, por dentro. Toca-se nas coisas e o nosso boneco vai lá. */
+  const CASA = { x: 30, z: -34 }, MOVEIS = [['cama', '🛏️'], ['lume', '🔥'], ['mesa', '🍽️'], ['radio', '📻'], ['banho', '🛁']];
+  const LANCHE = { '🦊': '🍓', '🐺': '🥣', '🐻': '🍯', '🦉': '🍪', '🦌': '🥬', '🐇': '🥕', '🦔': '🍎', '🐿️': '🌰', '🐗': '🍄' };
+  let ca = null;
+  function aoPeDaCasa() { return noChao && p.v < 6 && Math.hypot(p.x - CASA.x, p.z - CASA.z) < 75; }
+  function entraCasa() {
+    ca = { x: 0.5, alvo: 0.5, vai: null, faz: null, ft: 0, lume: true, som: 0, volta: fase, fila: fase === 'caca' ? cc.fila.slice(0, 5) : [] }; fase = 'casa'; K.sfx('monta'); if (G.audio.engineSet) G.audio.engineSet(0);
+    K.banner('🏠 A CASA DO BOSQUE', 1600); K.diz('Entrámos na casa! Toca nas coisas!', true);
+  }
+  function saiCasa() { fase = ca.volta; if (fase === 'caca') { cc.x = CASA.x; cc.z = CASA.z + 13; cc.w = camW = 0; cc.praCasa = false; cc.fila.forEach(function (b, i) { b.x = cc.x; b.z = cc.z - 2 - i; }); } ca = null; K.sfx('monta'); K.diz('Adeus, casa!'); }
+  function atualizaCasa(dt) {
+    if (K.tocou('sairCasa') || K.tecla('v')) { saiCasa(); return; }
+    MOVEIS.forEach(function (q, i) { if (K.tocou('m_' + q[0])) { ca.vai = q[0]; ca.alvo = 0.1 + i * 0.2; ca.faz = null; K.sfx('pop'); } });
+    const ex = K.eixo('nada').x; if (ex) { ca.vai = null; ca.faz = null; ca.alvo = clamp(ca.x + ex * 0.1, 0.06, 0.94); }
+    const d = ca.alvo - ca.x; ca.x += clamp(d, -dt * 0.55, dt * 0.55); ca.anda = Math.abs(d) > 0.01; ca.ft += dt; ca.som = Math.max(0, ca.som - dt);
+    if (ca.vai && !ca.anda) {
+      ca.faz = ca.vai; ca.vai = null; ca.ft = 0;
+      if (ca.faz === 'cama') { K.diz('Boa noite! Vamos dormir um bocadinho.', true); K.sfx('melt'); }
+      else if (ca.faz === 'lume') { ca.lume = !ca.lume; K.sfx(ca.lume ? 'canhao' : 'melt'); K.diz(ca.lume ? 'Que quentinho!' : 'Apagámos o lume.', true); }
+      else if (ca.faz === 'mesa') { K.sfx('pop'); K.diz('Nham, nham! Que bom lanche!', true); }
+      else if (ca.faz === 'radio') { ca.som = 7; K.sfx('tada'); K.diz('Vamos dançar!', true); }
+      else { K.sfx('splash'); K.diz('Banho com muita espuma!', true); }
+    }
+    if (ca.faz === 'cama' && ca.ft > 5) { ca.faz = null; K.sfx('star'); K.banner('☀️ Bom dia!', 1400); K.diz('Bom dia!', true); }
+    else if (ca.faz && ca.faz !== 'cama' && ca.ft > 6) ca.faz = null;
+  }
+  function boneco(c, x, y, h, t, e, danca, dorme) {
+    const cor = PELO[e], u = h / 100; c.save(); c.translate(x, y - (danca ? Math.abs(Math.sin(t * 7)) * 14 * u : 0)); c.rotate(dorme ? -Math.PI / 2 : danca ? Math.sin(t * 7) * 0.16 : 0); c.scale(u, u);
+    const a = ca.anda && !dorme ? Math.sin(t * 12) * 7 : 0, roupa = cor || { '👦': '#3a86ff', '👧': '#ff70a6', '👨': '#2a9d8f', '👩': '#8338ec' }[e];
+    K.caixa(c, -15, -28 + a / 2, 12, 28, 5, cor ? K.tom(cor, 0.7) : '#1d3557'); K.caixa(c, 3, -28 - a / 2, 12, 28, 5, cor ? K.tom(cor, 0.7) : '#1d3557'); K.caixa(c, -20, -62, 40, 40, 14, roupa);
+    [-1, 1].forEach(function (l) { K.circ(c, l * 24, -44 + (danca ? Math.sin(t * 7 + l) * 14 : a * l), 7, cor || '#f2c6a0'); }); selo(c, e, 0, -80, 46); c.restore();
+  }
+  function casaDentro(c, W, H, t, sa) {
+    const deit = W > H, chao = H * (deit ? 0.62 : 0.6), s = Math.min(W * 0.19, H * 0.3);
+    c.fillStyle = '#c08a57'; c.fillRect(0, 0, W, chao); c.fillStyle = 'rgba(90,50,20,.25)'; for (let y = 0; y < chao; y += 34) c.fillRect(0, y, W, 4);
+    c.fillStyle = '#8a5a34'; c.fillRect(0, chao, W, H - chao); c.fillStyle = 'rgba(60,30,10,.2)'; for (let x = 0; x < W; x += 70) c.fillRect(x, chao, 3, H - chao);
+    const jy = chao * (deit ? 0.3 : 0.42), jr = Math.min(60, H * 0.12); [0.3, 0.7].forEach(function (k) { K.caixa(c, W * k - jr, jy - jr * 0.8, jr * 2, jr * 1.6, 8, ca.faz === 'cama' ? '#14213d' : '#bfe8ff', '#6b4226', 7); selo(c, '🌲', W * k, jy + jr * 0.1, jr * 1.1); });
+    c.fillStyle = '#e07a5f'; c.beginPath(); c.ellipse(W / 2, chao + (H - chao) * 0.42, W * 0.36, (H - chao) * 0.26, 0, 0, TAU); c.fill(); c.strokeStyle = '#f4f1de'; c.lineWidth = 5; c.stroke();
+    MOVEIS.forEach(function (q, i) {
+      const x = W * (0.1 + i * 0.2), y = chao - s * 0.36;
+      if (q[0] === 'lume') { K.caixa(c, x - s * 0.48, chao - s * 1.05, s * 0.96, s * 1.05, 8, '#9a8c98', '#6d6875', 4); K.caixa(c, x - s * 0.33, chao - s * 0.72, s * 0.66, s * 0.72, 16, '#22181c'); if (ca.lume) selo(c, '🔥', x, chao - s * 0.32, s * (0.52 + Math.sin(t * 9) * 0.04)); selo(c, '🪵', x, chao - s * 0.08, s * 0.34); }
+      else if (q[0] === 'mesa') { K.caixa(c, x - s * 0.46, chao - s * 0.5, s * 0.92, s * 0.12, 5, '#6b4226'); c.fillStyle = '#6b4226'; c.fillRect(x - s * 0.38, chao - s * 0.4, s * 0.08, s * 0.4); c.fillRect(x + s * 0.3, chao - s * 0.4, s * 0.08, s * 0.4); selo(c, LANCHE[piloto] || '🍲', x, chao - s * 0.7, s * 0.4); }
+      else selo(c, q[1], x, y, s * 0.92);
+      K.zona('m_' + q[0], W * i * 0.2, chao - s * 1.4, W * 0.2, s * 1.4 + (H - chao) * 0.3);
+      if (!ca.faz && !ca.vai) selo(c, '👆', x, chao - s * 1.3 + Math.sin(t * 4 + i) * 5, 24);
+    });
+    const danca = ca.som > 0; ca.fila.forEach(function (b, i) { const x = W * (0.2 + i * 0.15), y = chao + (H - chao) * 0.5, z = danca ? Math.abs(Math.sin(t * 7 + i)) * 14 : 0; selo(c, b.e, x, y - z, s * 0.42); selo(c, '🎀', x, y - z - s * 0.26, s * 0.18); });
+    const h = Math.min(s * 1.15, 130), bx = W * ca.x, by = chao + (H - chao) * 0.2, dorme = ca.faz === 'cama', molha = ca.faz === 'banho';
+    if (dorme) { boneco(c, bx + h * 0.35, chao - s * 0.3, h * 0.8, t, piloto, false, true); K.letra(c, 'z Z z', bx + s * 0.3, chao - s * 0.9 - (t % 1) * 14, 24); }
+    else boneco(c, bx, molha ? chao - s * 0.12 : by, h, t, piloto, danca, false);
+    if (molha) { selo(c, '🛁', bx, chao - s * 0.2, s * 0.98); for (let i = 0; i < 9; i++) K.circ(c, bx + Math.sin(i * 2.4) * s * 0.42, chao - s * (0.42 + (t * 0.3 + i * 0.13) % 0.8), 5 + i % 4 * 2, 'rgba(255,255,255,.8)', '#a2d2ff', 1.5); }
+    if (ca.faz === 'mesa') selo(c, '😋', bx + h * 0.42, by - h * 0.95, 30); if (danca) ['🎵', '🎶', '🎵'].forEach(function (e, i) { selo(c, e, W * 0.7 + Math.sin(t * 2 + i * 2) * 40, chao - s * (0.8 + (t * 0.4 + i * 0.33) % 1), 28); });
+    if (dorme) { c.fillStyle = 'rgba(10,15,50,' + (0.6 * clamp(ca.ft, 0, 1) * clamp(5 - ca.ft, 0, 1)) + ')'; c.fillRect(0, 0, W, H); }
+    K.pinta(c); K.botao(c, 'sairCasa', W / 2, H - sa.b - 46, 34, '🚪', { cor: '#6b4226', nome: 'SAIR' });
+  }
+  function presaPerto() { let r = null, m = 1e9; for (const b of BICHOS) if (PRESA[b.e] && !b.laco) { const o = ondeBicho(b), d = Math.hypot(o.x - cc.x, o.z - cc.z); if (d < m) { m = d; r = { b: b, o: o, d: d }; } } return r; }
+  function painelCaca(c, W, H, t, sa) {
+    const deit = W > H, r = deit ? clamp(H * 0.16, 46, 76) : clamp(W * 0.145, 46, 84), y = H - sa.b - r - 18, a = presaPerto();
+    K.caixa(c, sa.l + 10, sa.t + 12, 170, 44, 14, 'rgba(15,23,42,.62)'); selo(c, piloto, sa.l + 34, sa.t + 34, 30); K.letra(c, '🎀 ' + cc.n + ' / ' + META, sa.l + 58, sa.t + 35, 20, '#fff', 116, 'left');
+    K.stick(c, 'volante', W - sa.r - r - 20, y, r, '#2d6a4f');
+    K.botao(c, 'salta', sa.l + r + 20, y, r, '🐾', { cor: '#ff7b00', apagado: cc.cd > 0, brilha: cc.cd <= 0 && a && a.d < 11, nome: 'SALTAR' });
+    K.botao(c, 'voltar', W / 2 - (deit ? 35 : 30), H - sa.b - 46, deit ? 30 : 27, '✈️', { brilha: cc.n >= META });
+    const dc = Math.hypot(cc.x - CASA.x, cc.z - CASA.z); K.botao(c, 'praCasa', W / 2 + (deit ? 35 : 30), H - sa.b - 46, deit ? 30 : 27, dc < 15 ? '🚪' : '🏠', { brilha: dc < 15, cor: cc.praCasa ? '#ffd166' : null });
+    const al = cc.praCasa ? { b: { e: '🏠' }, o: CASA, d: dc } : a;
+    if (al) { const a = al, w = Math.atan2(a.o.x - cc.x, a.o.z - cc.z) - cam.w, ay = sa.t + (deit ? 40 : 118); c.save(); c.translate(W / 2, ay); c.rotate(w); K.poli(c, [[0, -26], [19, 14], [0, 5], [-19, 14]], a.b.foge > 0 ? '#ff7b00' : '#ffbe0b', '#fff', 3); c.restore(); selo(c, a.b.e, W / 2 - 26, ay + 34, 24); K.letra(c, Math.round(a.d) + ' m', W / 2 + 14, ay + 34, 17); }
+  }
+  // só as mãos (ou patas) no volante: o Isaac não quer ver a cabeça
+  function cabine(c, W, H, y) {
+    const cor = PELO[piloto] || '#f2c6a0', deit = W > H, vx = W / 2 + (p.roll || 0) * 26, vy = y + (deit ? -4 : 6), s = deit ? 40 : 46;
     c.save(); c.translate(vx, vy); c.rotate((p.roll || 0) * 0.8); c.lineCap = 'round'; c.strokeStyle = '#1f2937'; c.lineWidth = 11; c.beginPath(); c.moveTo(-s, -s * 0.5); c.lineTo(-s, s * 0.25); c.lineTo(s, s * 0.25); c.lineTo(s, -s * 0.5); c.moveTo(0, s * 0.25); c.lineTo(0, s); c.stroke();
     [-1, 1].forEach(function (l) { K.circ(c, l * s, -s * 0.12, 14, cor, 'rgba(0,0,0,.25)', 2); for (let i = 0; i < 3; i++) K.circ(c, l * (s - 9), -s * 0.12 - 9 + i * 9, 5, cor, 'rgba(0,0,0,.2)', 1); }); c.restore();
-    const ex = deit ? W * 0.7 : W * 0.8, ey = sa.t + (deit ? 62 : 200); K.caixa(c, ex - r * 1.25, ey - r * 0.85, r * 2.5, r * 1.7, 16, '#bfe3f7', '#334155', 5); selo(c, piloto, ex, ey + Math.sin(t * 3) * 1.5, r * 1.25);
   }
   function arvores() { return bosque ? PINHAL : ARVORES; }
   function casas() { return bosque ? [] : CASAS; }
@@ -342,7 +477,8 @@
     tiros = tiros.filter(function (q) {
       const ax = q.x, ay = q.y, az = q.z; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (!q.magia) chama(q.x, q.y, q.z, 2, 1.2, 0.35);
       if (q.magia) {
-        const o = ondeBicho(q.magia); if (tocou3(ax, ay, az, q, o, 4)) { q.magia.salto = 1; const e = ponto(o.x, o.y, o.z); if (e) K.explode(e.x, e.y, 24, ['#ffd166', '#fff', '#cdb4db', '#95d5b2'], 220); transforma(q.magia.bicho || q.magia.e, 'Magia! '); return false; }
+        const o = ondeBicho(q.magia), vv = Math.hypot(q.vx, q.vy, q.vz), dd = [o.x - q.x, o.y - q.y, o.z - q.z], dl = Math.hypot(dd[0], dd[1], dd[2]) || 1; q.vx = dd[0] / dl * vv; q.vy = dd[1] / dl * vv; q.vz = dd[2] / dl * vv;      // a estrela segue o bicho
+        if (tocou3(ax, ay, az, q, o, 4)) { q.magia.salto = 1; const e = ponto(o.x, o.y, o.z); if (e) K.explode(e.x, e.y, 24, ['#ffd166', '#fff', '#cdb4db', '#95d5b2'], 220); transforma(q.magia.bicho || q.magia.e, 'Magia! '); return false; }
         if (q.y < 0.4) return false;
       }
       if (q.y < 0.4) { const agua = noLago(q.x, q.z); chama(q.x, 0.5, q.z, agua ? 3 : 12, 6, 0.5); K.sfx(agua ? 'splash' : 'kick'); return false; }
@@ -366,7 +502,7 @@
   }
   S.enter = function () {
     const g = K.le(GUARDA, { t: 0, q: 0 }); tacas = g.t || 0; bosque = g.b !== false; piloto = NOMES[g.g] ? g.g : '👦'; qual = clamp(g.q || 0, 0, AVIOES.length - 1); (g.c || []).forEach(function (cor, i) { if (CORES.indexOf(cor) >= 0 && AVIOES[i]) pinta(i, cor); });
-    K.reset(); fase = 'escolha'; tempo = 0; vista = 0; fumo = false; novo();
+    soltaBichos(); K.reset(); fase = 'escolha'; tempo = 0; vista = 0; fumo = false; novo();
     K.banner('✈️ AVIÕES COM COMANDO', 2400); K.diz('Escolhe o teu avião!', true);
   };
   S.exit = function () { if (G.audio.engineSet) G.audio.engineSet(0); };
@@ -445,11 +581,15 @@ levanta([]);
       K.acaba(); return;
     }
     if (fase === 'partido' || fase === 'arranja' || fase === 'loja') { atualizaEstragado(dt); K.acaba(); return; }
+    if (fase === 'caca') { atualizaCaca(dt); K.acaba(); return; }
+    if (fase === 'casa') { atualizaCasa(dt); K.acaba(); return; }
+    if (K.tocou('entrar') && aoPeDaCasa()) { entraCasa(); K.acaba(); return; }
+    if (K.tocou('cacar') && podeCacar()) { comecaCaca(); K.acaba(); return; }
     if (dano && noChao && p.v < 6 && K.tocou('conserta')) { vaiLoja(); K.acaba(); return; }
     if (K.tocou('trocar')) { fase = 'escolha'; if (G.audio.engineSet) G.audio.engineSet(0); K.acaba(); return; }
     rodaCamara(dt);
     if (K.tocou('vista')) { vista = (vista + 1) % 4; if (vista === 1 && cometa()) vista = 2; if (vista === 3) orbita = { w: 0.8, e: 0.3 }; K.sfx('pop'); K.banner(['🎥 Atrás do avião', '🧒 Visto pelo menino', '👨‍✈️ Dentro do avião', '🖐️ Arrasta o dedo no céu!'][vista], 1200); }
-    if (K.tocou('gente')) transforma(GENTE[(GENTE.indexOf(piloto) + 1) % 4]);
+    if (K.tocou('gente')) transforma(GENTE[(GENTE.indexOf(piloto) + 1) % GENTE.length]);
     for (const b of bichos()) if (b.salto) b.salto = Math.max(0, b.salto - dt * 1.4);
     if (K.tocou('fumo')) { fumo = !fumo; K.sfx('melt'); }
     if (K.tocou('pirueta') && !noChao && !pir) { pir = { t: 0, loop: Math.random() < 0.5 }; K.sfx('whee'); K.diz('Pirueta!'); }
@@ -534,7 +674,8 @@ levanta([]);
   /* ---------- desenhar o mundo ---------- */
   function poeCamara(W, H, t) {
     const q = Math.min(W * 1.25, H * 0.95); cam.cx = W / 2; cam.cy = H * 0.5; cam.f = q;
-    if (vista === 1) {
+    if (fase === 'caca') { cam.x = cc.x - Math.sin(camW) * 9; cam.z = cc.z - Math.cos(camW) * 9; cam.y = 4.4 + cc.y; cam.w = camW; cam.a = -0.2; }
+    else if (vista === 1) {
       cam.x = MENINO.x - 3; cam.y = 3; cam.z = MENINO.z - 4; const dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z, d = Math.hypot(dx, dz);
       cam.w = Math.atan2(dx, dz); cam.a = clamp(Math.atan2(dy, d), -0.1, 1.2); cam.f = q * clamp(d / 45, 1, 14);
     } else if (vista === 3) {
@@ -550,7 +691,15 @@ levanta([]);
     g.addColorStop(0, mistura([47, 143, 232], [10, 14, 60], ceu)); g.addColorStop(1, esp ? mistura([96, 165, 230], [16, 20, 70], esp) : mistura([205, 239, 255], [96, 165, 230], ceu)); c.fillStyle = g; c.fillRect(-m, -m, W + 2 * m, H + 2 * m);
     // sol e montanhas no horizonte, conforme para onde se olha
     const ang = function (a) { return ((a - cam.w + Math.PI * 7) % TAU) - Math.PI; };
-    if (ceu > 0.3) for (let i = 0; i < 260; i++) { const a = ang(i * 2.399); if (Math.abs(a) > 1.2) continue; c.globalAlpha = (ceu - 0.3) * 1.4 * (0.6 + 0.4 * Math.sin(t * 3 + i)); K.circ(c, cam.cx + Math.tan(a) * cam.f, hor - cam.f * (0.1 + (i * 0.37 % 1) * 0.6), 1.2 + (i % 3) * 0.8, '#fff'); } c.globalAlpha = 1;
+    if (ceu > 0.08) {      // "tão alto já se viam estrelas": aparecem cedo, piscam, e às vezes passa uma cadente
+      const forca = clamp((ceu - 0.08) * 2.6, 0, 1);
+      for (let i = 0; i < 320; i++) {
+        const a = ang(i * 2.399); if (Math.abs(a) > 1.2) continue; const x = cam.cx + Math.tan(a) * cam.f, y = hor - cam.f * (0.12 + (i * 0.37 % 1) * 0.95), pisca = 0.55 + 0.45 * Math.sin(t * (2 + i % 3) + i);
+        c.globalAlpha = forca * pisca; if (i % 5 === 0) G.gfx.star(c, x, y, 5 + (i % 4) * 1.6, i % 2 ? '#fff3b0' : '#ffffff', i); else K.circ(c, x, y, 1.6 + (i % 3) * 0.8, '#fff');
+      }
+      const n = Math.floor(t / 3.5), u = (t / 3.5 - n) * 3.5; if (u < 0.9) { const x = W * (0.15 + (n * 0.37 % 1) * 0.6) + u * W * 0.3, y = H * (0.06 + (n * 0.61 % 1) * 0.16) + u * H * 0.12, g2 = c.createLinearGradient(x, y, x - W * 0.16, y - H * 0.064); g2.addColorStop(0, '#fff'); g2.addColorStop(1, 'rgba(255,255,255,0)'); c.globalAlpha = forca * Math.sin(u / 0.9 * Math.PI); c.strokeStyle = g2; c.lineWidth = 4; c.beginPath(); c.moveTo(x, y); c.lineTo(x - W * 0.16, y - H * 0.064); c.stroke(); G.gfx.star(c, x, y, 9, '#fff3b0', t * 4); }
+      c.globalAlpha = 1;
+    }
     if (ceu > 0.3) {      // a Lua anda sempre por ali e cresce à medida que se sobe
       const r = cam.f * (0.05 + 0.15 * clamp((cam.y - 300) / 1200, 0, 1)), x = cam.cx - Math.sin(ang(2.2)) * cam.f * 0.2, y = hor - cam.f * 0.36; c.globalAlpha = clamp((ceu - 0.3) * 2, 0, 1);
       K.circ(c, x, y, r * 1.35, 'rgba(255,250,220,.13)'); K.circ(c, x, y, r, '#f3efdc'); [[-0.35, -0.3, 0.22], [0.3, 0.1, 0.27], [-0.2, 0.42, 0.16], [0.35, -0.5, 0.12], [-0.62, 0.12, 0.12]].forEach(function (q) { K.circ(c, x + q[0] * r, y + q[1] * r, q[2] * r, '#d8d2b8'); }); c.globalAlpha = 1;
@@ -634,7 +783,7 @@ levanta([]);
     {
       const mira = fase === 'voa' ? naMira() : null;
       if (mira) mete(mira.o.x, 0, mira.o.z, function (q) { const s = Math.max(16, q.k * 4); c.strokeStyle = '#ffd166'; c.lineWidth = 3; c.setLineDash([8, 6]); c.lineDashOffset = -t * 30; c.beginPath(); c.arc(q.x, q.y - s * 0.4, s * 0.85, 0, TAU); c.stroke(); c.setLineDash([]); });
-      for (const b of BICHOS) { const o = ondeBicho(b); mete(o.x, 0, o.z, function (q) { const s = Math.max(q.k * 3.6, Math.min(12, q.k * 9)); selo(c, b.e, q.x, q.y - s * 0.45 - Math.abs(Math.sin(t * 4 + b.f)) * s * 0.12 - Math.sin((b.salto || 0) * Math.PI) * s * 1.6, Math.min(150, s)); }, 260); }
+      for (const b of BICHOS) { const o = ondeBicho(b); mete(o.x, 0, o.z, function (q) { const s = fase === 'caca' ? Math.max(q.k * (TAM[b.e] || 2.4), Math.min(9, q.k * 5)) : Math.max(q.k * 3.6, Math.min(12, q.k * 9)); selo(c, b.e, q.x, q.y - s * 0.45 - Math.abs(Math.sin(t * 4 + b.f)) * s * 0.12 - Math.sin((b.salto || 0) * Math.PI) * s * 1.6, Math.min(150, s)); if (b.laco) selo(c, '🎀', q.x, q.y - s * 1.02, Math.min(60, s * 0.42)); else if (b.foge > 0 && s > 10) K.letra(c, '!', q.x, q.y - s * 1.15, Math.min(34, s * 0.6), '#ffbe0b'); }, 260); }
       if (fase !== 'escolha' && MISSOES[mis].id === 'cartas') for (const a of alvos) if (a.bicho) mete(a.x, 0, a.z, function (q) { const s = Math.min(170, q.k * 6); if (s > 5) selo(c, a.bicho, q.x, q.y - s * 0.45 - Math.abs(Math.sin(t * (a.ok ? 7 : 3))) * s * 0.2, s); if (a.ok && s > 12) selo(c, '💚', q.x, q.y - s * 1.3, s * 0.4); });
     }
     for (const n of NUVENS) mete(n.x, n.y, n.z, function (q) { G.gfx.cloud(c, q.x, q.y, Math.min(260, n.s * q.k), clamp((q.z - 12) / 40, 0, 0.85)); }, 520);
@@ -674,12 +823,13 @@ levanta([]);
       l.push({ z: olha([p.x, p.y, p.z])[2], f: function () { c.globalAlpha = agua ? clamp(1 - aguaT * 0.7, 0, 1) : 1; desenhaAviao(c, qual, p, t, 0, ['corpo']); c.globalAlpha = 1; } });
       pecas.forEach(function (q) { l.push({ z: olha([q.x, q.y, q.z])[2], f: function () { desenhaAviao(c, qual, q, t, 0, [q.g], q.g); } }); });
       if (!agua) for (let i = 0; i < 5; i++) { const k = (t * 0.5 + i / 5) % 1; mete(p.x, p.y + k * 6, p.z, function (q) { c.globalAlpha = (1 - k) * 0.5; K.circ(c, q.x + Math.sin(i * 3 + t) * q.k * 0.4, q.y, q.k * (0.5 + k), '#4b5563'); c.globalAlpha = 1; }); }
+    } else if (fase === 'caca') { const q = ponto(cc.x, 0, cc.z); if (q) l.push({ z: q.z, f: function () { cacador(c, q, t); } });
     } else if (vista !== 2) {
       const o = Object.assign({}, p);
       if (pir) { if (pir.loop) { o.pitch += pir.t * TAU; o.y += (1 - Math.cos(pir.t * TAU)) * 2.4; } else o.roll += pir.t * TAU; }
       const chao = ponto(p.x, 0.02, p.z);
       if (chao) l.push({ z: chao.z + 3, f: function () { c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(chao.x, chao.y, Math.min(200, chao.k * 2.6), Math.min(60, chao.k * 0.7), 0, 0, TAU); c.fill(); } });
-      const v = olha([p.x, p.y, p.z]); l.push({ z: v[2], f: function () { const pi = ponto.apply(null, roda([0, 1.12, 0.45], o)), topo = cam.y > p.y - 1; if (pi && !topo) selo(c, piloto, pi.x, pi.y, pi.k * 1.15); desenhaAviao(c, qual, o, t, pot, faltam.length ? ['corpo'].concat(PECAS.filter(function (g) { return faltam.indexOf(g) < 0; })) : null); if (pi && topo) selo(c, piloto, pi.x, pi.y, pi.k * 1.15); } });
+      const v = olha([p.x, p.y, p.z]); l.push({ z: v[2], f: function () { desenhaAviao(c, qual, o, t, pot, faltam.length ? ['corpo'].concat(PECAS.filter(function (g) { return faltam.indexOf(g) < 0; })) : null); } });
     }
     l.sort(function (a, b) { return b.z - a.z; }); for (const q of l) q.f();
   }
@@ -711,7 +861,7 @@ levanta([]);
     if (mis === 0 && pot < 0.3) K.emoji(c, '👆', lx, topo - 26 + Math.sin(t * 6) * 6, 34);
     K.stick(c, 'volante', rx, cy, r, AVIOES[qual].cor === '#f1f5f9' ? '#2a9d8f' : AVIOES[qual].cor);
     // botões do meio
-    const bs = [['pirueta', '🔄'], ['larga', '📦'], ['fumo', '💨'], ['vista', '🎥'], ['trocar', '✈️'], ['gente', GENTE[(GENTE.indexOf(piloto) + 1) % 4]]];
+    const bs = [['pirueta', '🔄'], ['larga', '📦'], ['fumo', '💨'], ['vista', '🎥'], ['trocar', '✈️'], ['gente', GENTE[(GENTE.indexOf(piloto) + 1) % GENTE.length]]];
     if (deitado) {
       const br = 23; bs.forEach(function (q, i) { K.botao(c, q[0], W / 2 + (i - 2.5) * 52, H - sa.b - 32, br, q[1], { brilha: q[0] === 'larga' && MISSOES[mis].id === 'cartas', cor: q[0] === 'fumo' && fumo ? '#ffd166' : null }); });
     } else {
@@ -719,6 +869,8 @@ levanta([]);
       bs.forEach(function (q, i) { const l = i < 2 ? 0 : (i < 4 ? 1 : 2); K.botao(c, q[0], W / 2 + (i % 2 ? 1 : -1) * br * 1.15, cy - 6 + (l - 1) * br * 2.2, br, q[1], { brilha: q[0] === 'larga' && MISSOES[mis].id === 'cartas', cor: q[0] === 'fumo' && fumo ? '#ffd166' : null }); });
     }
     const rf = r * 0.62; K.botao(c, 'fogo', rx, (deitado ? cy - r - 22 : y - 12) - rf, rf, '🔥', { cor: '#ff7b00', apagado: noChao, brilha: !noChao && (MISSOES[mis].id === 'drones' || estrelas.length > 0 || !!naMira()) });
+    if (aoPeDaCasa()) K.botao(c, 'entrar', lx + (cometa() ? rf * 2.35 : 0), (deitado ? cy - r - 22 : y - 12) - rf, rf, '🏠', { cor: '#8a5a34', brilha: true });
+    if (podeCacar()) K.botao(c, 'cacar', lx + (cometa() ? rf * 2.35 : 0), (deitado ? cy - r - 22 : y - 12) - rf, rf, '🐾', { cor: '#2d6a4f', brilha: true });
     if (cometa()) K.botao(c, 'foguetoes', lx, (deitado ? cy - r - 22 : y - 12) - rf, rf, '🚀', { cor: '#8338ec', apagado: turboCd > 0, brilha: turboCd <= 0 });
     return deitado ? H : y;
   }
@@ -741,16 +893,18 @@ levanta([]);
   S.draw = function (c, t) {
     const W = G.W, H = G.H, sa = K.desenha();
     if (fase === 'escolha') return escolha(c, W, H, t, sa);
+    if (fase === 'casa') return casaDentro(c, W, H, t, sa);
     if (fase === 'arranja' || fase === 'loja') return oficina(c, W, H, t, sa);
     if (fase === 'partido' && agua && aguaT > 1.4) { fundo(c, W, H, t); estragado(c, W, H, sa); return; }
     poeCamara(W, W > H ? H : H * 0.8, t);
-    c.save(); if (vista !== 1 && vista !== 3) { c.translate(cam.cx, cam.cy); c.rotate(-p.roll * (vista === 2 ? 0.45 : 0.28)); c.translate(-cam.cx, -cam.cy); }
+    c.save(); if (fase !== 'caca' && vista !== 1 && vista !== 3) { c.translate(cam.cx, cam.cy); c.rotate(-p.roll * (vista === 2 ? 0.45 : 0.28)); c.translate(-cam.cx, -cam.cy); }
     mundo(c, W, H, t); coisas(c, t); c.restore();
+    if (fase === 'caca') { K.pinta(c); painelCaca(c, W, H, t, sa); return; }
     if (vista === 2) {   // a cabine
       const av = AVIOES[qual], y = H * (W > H ? 0.74 : 0.62); c.strokeStyle = av.cor; c.lineWidth = 16; c.beginPath(); c.moveTo(-10, y); c.quadraticCurveTo(W * 0.08, 0, W * 0.3, -20); c.moveTo(W + 10, y); c.quadraticCurveTo(W * 0.92, 0, W * 0.7, -20); c.stroke();
       K.poli(c, [[-5, y + 20], [W * 0.25, y], [W * 0.75, y], [W + 5, y + 20], [W + 5, H + 5], [-5, H + 5]], K.tom(av.cor, 0.75));
       [['🧭', 0.36], ['⛽', 0.5], ['🌡️', 0.64]].forEach(function (q) { K.circ(c, W * q[1], y + 30, 20, '#0f172a', '#cbd5e1', 3); K.emoji(c, q[0], W * q[1], y + 31, 20); });
-      if (fase === 'voa') cabine(c, W, H, t, y, sa);
+      if (fase === 'voa') cabine(c, W, H, y);
     }
     if (fase === 'partido') { estragado(c, W, H, sa); return; }
     K.pinta(c); comando(c, W, H, t, sa); painel(c, W, H, t, sa);
@@ -825,7 +979,7 @@ levanta([]);
       K.letra(c, av.nome, x + cw / 2, y + ch - 20, 20, av.tipo === 'grande' ? '#fff' : av.cor2 === '#ffffff' ? '#bfe0ff' : '#fff', cw - 14);
     });
   }
-  S.api = function () { return { fase: fase, mis: mis, piloto: piloto, mira: p && naMira(), bichos: BICHOS.map(function (b) { return { e: b.e, o: ondeBicho(b) }; }), p: p, pot: pot, feitos: feitos, dano: dano, agua: agua, aguaT: aguaT, faltam: faltam, estrelas: estrelas, partidas: partidas, tiros: tiros, chamas: chamas, alvos: alvos, postas: postas, aperta: aperta, pancada: pancada, cor: AVIOES[qual].cor, alvo: p && alvo(), noChao: noChao,
+  S.api = function () { return { fase: fase, mis: mis, piloto: piloto, cc: cc, camW: camW, presa: cc && presaPerto(), vira: function (e) { piloto = e; }, caca: comecaCaca, ca: ca, entra: entraCasa, mira: p && naMira(), bichos: BICHOS.map(function (b) { return { e: b.e, o: ondeBicho(b) }; }), p: p, pot: pot, feitos: feitos, dano: dano, agua: agua, aguaT: aguaT, faltam: faltam, estrelas: estrelas, partidas: partidas, tiros: tiros, chamas: chamas, alvos: alvos, postas: postas, aperta: aperta, pancada: pancada, cor: AVIOES[qual].cor, alvo: p && alvo(), noChao: noChao,
     escolhe: escolhe, poe: function (o) { Object.assign(p, o); if (o.y > CHAO) noChao = false; }, motor: function (v) { pot = v; }, vista: function (v) { vista = v; }, missao: function (i) { mis = i; preparaMissao(); }, larga: function () { caixas.push({ x: p.x, y: p.y, z: p.z, vx: 0, vz: 0, t: 0 }); } }; };
   G.scenes.aviaocomando = S;
 })();
