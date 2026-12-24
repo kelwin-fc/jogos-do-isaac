@@ -71,7 +71,7 @@
     if (G.ze) G.ze.entra(name);
     G.audio.semMusica = name === 'historias';
     G.audio.tema = name;   // cada jogo tem a sua música (o Star Wars e o Halloween põem a deles no enter)
-    document.body.classList.remove('scene-flight', 'scene-jungle', 'scene-parachute', 'scene-castle', 'scene-futebol', 'scene-escape', 'scene-carros', 'scene-barbie', 'scene-ninja', 'scene-morcegos', 'scene-damas', 'scene-viuvas', 'scene-pista', 'scene-egito', 'scene-dragao', 'scene-classico', 'scene-paifilho', 'scene-robocarro', 'robocarro-especial-espera', 'scene-mar', 'mar-orca-espera', 'scene-casamarvel', 'casa-especial-espera', 'scene-chita', 'chita-salto-espera', 'scene-lobinhos', 'lobos-salto-espera', 'scene-pokebola', 'pokebola-super-espera', 'scene-bulbasaur', 'bulba-chicote-espera', 'scene-mina', 'scene-bowling', 'scene-cobras', 'scene-legos', 'scene-marvel', 'scene-mauzoes', 'scene-pokemon', 'scene-ash', 'ash-campo-espera', 'scene-robos', 'robos-super', 'scene-starwars', 'scene-halloween', 'scene-rei', 'rei-corneta-espera', 'scene-ninjaslego', 'nl-super-espera', 'scene-dragaorobo', 'dr-ia-espera', 'dr-carro', 'sw-dentro', 'sw-forca-espera', 'sw-pe', 'walking', 'picking', 'cacador', 'marvel-porta', 'marvel-dentro', 'scene-corridamarvel', 'cm-porta', 'cm-dentro', 'cm-horn-espera', 'cm-turbo-vazio', 'scene-historias', 'scene-cacadores', 'scene-ninjavermelho', 'scene-venom', 'vn-super-espera', 'vn-esconde', 'vn-festa', 'nv-porta', 'nv-carro', 'nv-giro-espera', 'nv-descansa', 'cc-recarga', 'cc-apito-espera', 'cc-descansa', 'cc-mira', 'cc-agua', 'scene-drone', 'dn-album', 'dn-rec', 'dn-carrega', 'dn-volta', 'dn-acao', 'dn-trans', 'dn-carro', 'dn-robo', 'dn-mota', 'dn-jet', 'scene-leopardos', 'lp-leo', 'lp-carro', 'lp-ninja', 'lp-gigante', 'lp-mota', 'lp-mar', 'lp-dragao-espera', 'lp-fogo', 'lp-descansa', 'lp-festa', 'lp-trans', 'scene-aranha', 'ar-pessoa', 'ar-descansa', 'ar-festa', 'scene-formula1', 'f1-turbo-vazio', 'f1-turbo', 'f1-podio', 'marvel-campo-espera', 'marvel-estranho', 'ash-dentro', 'scene-lutador', 'lt-loja', 'lt-descansa', 'lt-festa', 'lt-giro', 'lt-giro-espera', 'scene-laika', 'lk-latido-espera', 'lk-estacao', 'lk-casa', 'scene-morcegonegro', 'mn-pe', 'mn-festa', 'mn-mar', 'mn-boca', 'mn-moto', 'scene-navebranca', 'scene-policias', 'scene-comando', 'scene-quatromaos', 'scene-ginastica', 'scene-lagarto', 'scene-falcao', 'scene-superteias', 'scene-quatroemfila', 'scene-megatroca', 'scene-aviaocomando', 'scene-robogigante', 'scene-robobola', 'scene-carrosvoadores', 'scene-aranhaverde', 'scene-zumbido', 'scene-lutadragoes', 'scene-viagem', 'scene-pipocas', 'scene-luaencolhida', 'scene-cacaouro', 'scene-mercado', 'scene-navefoguetoes', 'scene-motas', 'mn-poder');
+    document.body.classList.remove('scene-flight', 'scene-jungle', 'scene-parachute', 'scene-castle', 'scene-futebol', 'scene-escape', 'scene-carros', 'scene-barbie', 'scene-ninja', 'scene-morcegos', 'scene-damas', 'scene-viuvas', 'scene-pista', 'scene-egito', 'scene-dragao', 'scene-classico', 'scene-paifilho', 'scene-robocarro', 'robocarro-especial-espera', 'scene-mar', 'mar-orca-espera', 'scene-casamarvel', 'casa-especial-espera', 'scene-chita', 'chita-salto-espera', 'scene-lobinhos', 'lobos-salto-espera', 'scene-pokebola', 'pokebola-super-espera', 'scene-bulbasaur', 'bulba-chicote-espera', 'scene-mina', 'scene-bowling', 'scene-cobras', 'scene-legos', 'scene-marvel', 'scene-mauzoes', 'scene-pokemon', 'scene-ash', 'ash-campo-espera', 'scene-robos', 'robos-super', 'scene-starwars', 'scene-halloween', 'scene-rei', 'rei-corneta-espera', 'scene-ninjaslego', 'nl-super-espera', 'scene-dragaorobo', 'dr-ia-espera', 'dr-carro', 'sw-dentro', 'sw-forca-espera', 'sw-pe', 'walking', 'picking', 'cacador', 'marvel-porta', 'marvel-dentro', 'scene-corridamarvel', 'cm-porta', 'cm-dentro', 'cm-horn-espera', 'cm-turbo-vazio', 'scene-historias', 'scene-cacadores', 'scene-ninjavermelho', 'scene-venom', 'vn-super-espera', 'vn-esconde', 'vn-festa', 'nv-porta', 'nv-carro', 'nv-giro-espera', 'nv-descansa', 'cc-recarga', 'cc-apito-espera', 'cc-descansa', 'cc-mira', 'cc-agua', 'scene-drone', 'dn-album', 'dn-rec', 'dn-carrega', 'dn-volta', 'dn-acao', 'dn-trans', 'dn-carro', 'dn-robo', 'dn-mota', 'dn-jet', 'scene-leopardos', 'lp-leo', 'lp-carro', 'lp-ninja', 'lp-gigante', 'lp-mota', 'lp-mar', 'lp-dragao-espera', 'lp-fogo', 'lp-descansa', 'lp-festa', 'lp-trans', 'scene-aranha', 'ar-pessoa', 'ar-descansa', 'ar-festa', 'scene-formula1', 'f1-turbo-vazio', 'f1-turbo', 'f1-podio', 'marvel-campo-espera', 'marvel-estranho', 'ash-dentro', 'scene-lutador', 'lt-loja', 'lt-descansa', 'lt-festa', 'lt-giro', 'lt-giro-espera', 'scene-laika', 'lk-latido-espera', 'lk-estacao', 'lk-casa', 'scene-morcegonegro', 'mn-pe', 'mn-festa', 'mn-mar', 'mn-boca', 'mn-moto', 'scene-navebranca', 'scene-policias', 'scene-comando', 'scene-mundo', 'scene-quatromaos', 'scene-ginastica', 'scene-lagarto', 'scene-falcao', 'scene-superteias', 'scene-quatroemfila', 'scene-megatroca', 'scene-aviaocomando', 'scene-robogigante', 'scene-robobola', 'scene-carrosvoadores', 'scene-aranhaverde', 'scene-zumbido', 'scene-lutadragoes', 'scene-viagem', 'scene-pipocas', 'scene-luaencolhida', 'scene-cacaouro', 'scene-mercado', 'scene-navefoguetoes', 'scene-motas', 'mn-poder');
     document.body.classList.add('scene-' + name);
     if (name === 'halloween') document.body.classList.add('scene-starwars');   // os mesmos botões do Star Wars
     const motorDragao = name === 'dragao' || name === 'classico' || name === 'paifilho';   // os dois jogos do motor do Dragão
@@ -95,11 +95,21 @@
   };
 
   G.goMenu = function () {
+    // quem entrou no jogo por uma casa do Mundo do Isaac volta para o mundo, não para o menu
+    if (G.mundoJogo && cur !== G.scenes.mundo) {
+      const j = G.mundoJogo;
+      G.mundoJogo = null;
+      G.mundoVolta = { id: j.id, seg: (performance.now() - j.t0) / 1000, estrelas: G.state.stars - j.s0 };
+      if (G.audio.engineSet) G.audio.engineSet(0);
+      if (G.audio.cala) G.audio.cala();
+      G.setScene('mundo');
+      return;
+    }
     cur = null;
     G.audio.tema = null;
     G.audio.semMusica = false;
     if (G.ze) G.ze.entra(null);
-    document.body.classList.remove('scene-flight', 'scene-jungle', 'scene-parachute', 'scene-castle', 'scene-futebol', 'scene-escape', 'scene-carros', 'scene-barbie', 'scene-ninja', 'scene-morcegos', 'scene-damas', 'scene-viuvas', 'scene-pista', 'scene-egito', 'scene-dragao', 'scene-classico', 'scene-paifilho', 'scene-robocarro', 'robocarro-especial-espera', 'scene-mar', 'mar-orca-espera', 'scene-casamarvel', 'casa-especial-espera', 'scene-chita', 'chita-salto-espera', 'scene-lobinhos', 'lobos-salto-espera', 'scene-pokebola', 'pokebola-super-espera', 'scene-bulbasaur', 'bulba-chicote-espera', 'scene-mina', 'scene-bowling', 'scene-cobras', 'scene-legos', 'scene-marvel', 'scene-mauzoes', 'scene-pokemon', 'scene-ash', 'ash-campo-espera', 'scene-robos', 'robos-super', 'scene-starwars', 'scene-halloween', 'scene-rei', 'rei-corneta-espera', 'scene-ninjaslego', 'nl-super-espera', 'scene-dragaorobo', 'dr-ia-espera', 'dr-carro', 'sw-dentro', 'sw-forca-espera', 'sw-pe', 'walking', 'picking', 'cacador', 'marvel-porta', 'marvel-dentro', 'scene-corridamarvel', 'cm-porta', 'cm-dentro', 'cm-horn-espera', 'cm-turbo-vazio', 'scene-historias', 'scene-cacadores', 'scene-ninjavermelho', 'scene-venom', 'vn-super-espera', 'vn-esconde', 'vn-festa', 'nv-porta', 'nv-carro', 'nv-giro-espera', 'nv-descansa', 'cc-recarga', 'cc-apito-espera', 'cc-descansa', 'cc-mira', 'cc-agua', 'scene-drone', 'dn-album', 'dn-rec', 'dn-carrega', 'dn-volta', 'dn-acao', 'dn-trans', 'dn-carro', 'dn-robo', 'dn-mota', 'dn-jet', 'scene-leopardos', 'lp-leo', 'lp-carro', 'lp-ninja', 'lp-gigante', 'lp-mota', 'lp-mar', 'lp-dragao-espera', 'lp-fogo', 'lp-descansa', 'lp-festa', 'lp-trans', 'scene-aranha', 'ar-pessoa', 'ar-descansa', 'ar-festa', 'scene-formula1', 'f1-turbo-vazio', 'f1-turbo', 'f1-podio', 'marvel-campo-espera', 'marvel-estranho', 'ash-dentro', 'scene-lutador', 'lt-loja', 'lt-descansa', 'lt-festa', 'lt-giro', 'lt-giro-espera', 'scene-laika', 'lk-latido-espera', 'lk-estacao', 'lk-casa', 'scene-morcegonegro', 'mn-pe', 'mn-festa', 'mn-mar', 'mn-boca', 'mn-moto', 'scene-navebranca', 'scene-policias', 'scene-comando', 'scene-quatromaos', 'scene-ginastica', 'scene-lagarto', 'scene-falcao', 'scene-superteias', 'scene-quatroemfila', 'scene-megatroca', 'scene-aviaocomando', 'scene-robogigante', 'scene-robobola', 'scene-carrosvoadores', 'scene-aranhaverde', 'scene-zumbido', 'scene-lutadragoes', 'scene-viagem', 'scene-pipocas', 'scene-luaencolhida', 'scene-cacaouro', 'scene-mercado', 'scene-navefoguetoes', 'scene-motas', 'mn-poder');
+    document.body.classList.remove('scene-flight', 'scene-jungle', 'scene-parachute', 'scene-castle', 'scene-futebol', 'scene-escape', 'scene-carros', 'scene-barbie', 'scene-ninja', 'scene-morcegos', 'scene-damas', 'scene-viuvas', 'scene-pista', 'scene-egito', 'scene-dragao', 'scene-classico', 'scene-paifilho', 'scene-robocarro', 'robocarro-especial-espera', 'scene-mar', 'mar-orca-espera', 'scene-casamarvel', 'casa-especial-espera', 'scene-chita', 'chita-salto-espera', 'scene-lobinhos', 'lobos-salto-espera', 'scene-pokebola', 'pokebola-super-espera', 'scene-bulbasaur', 'bulba-chicote-espera', 'scene-mina', 'scene-bowling', 'scene-cobras', 'scene-legos', 'scene-marvel', 'scene-mauzoes', 'scene-pokemon', 'scene-ash', 'ash-campo-espera', 'scene-robos', 'robos-super', 'scene-starwars', 'scene-halloween', 'scene-rei', 'rei-corneta-espera', 'scene-ninjaslego', 'nl-super-espera', 'scene-dragaorobo', 'dr-ia-espera', 'dr-carro', 'sw-dentro', 'sw-forca-espera', 'sw-pe', 'walking', 'picking', 'cacador', 'marvel-porta', 'marvel-dentro', 'scene-corridamarvel', 'cm-porta', 'cm-dentro', 'cm-horn-espera', 'cm-turbo-vazio', 'scene-historias', 'scene-cacadores', 'scene-ninjavermelho', 'scene-venom', 'vn-super-espera', 'vn-esconde', 'vn-festa', 'nv-porta', 'nv-carro', 'nv-giro-espera', 'nv-descansa', 'cc-recarga', 'cc-apito-espera', 'cc-descansa', 'cc-mira', 'cc-agua', 'scene-drone', 'dn-album', 'dn-rec', 'dn-carrega', 'dn-volta', 'dn-acao', 'dn-trans', 'dn-carro', 'dn-robo', 'dn-mota', 'dn-jet', 'scene-leopardos', 'lp-leo', 'lp-carro', 'lp-ninja', 'lp-gigante', 'lp-mota', 'lp-mar', 'lp-dragao-espera', 'lp-fogo', 'lp-descansa', 'lp-festa', 'lp-trans', 'scene-aranha', 'ar-pessoa', 'ar-descansa', 'ar-festa', 'scene-formula1', 'f1-turbo-vazio', 'f1-turbo', 'f1-podio', 'marvel-campo-espera', 'marvel-estranho', 'ash-dentro', 'scene-lutador', 'lt-loja', 'lt-descansa', 'lt-festa', 'lt-giro', 'lt-giro-espera', 'scene-laika', 'lk-latido-espera', 'lk-estacao', 'lk-casa', 'scene-morcegonegro', 'mn-pe', 'mn-festa', 'mn-mar', 'mn-boca', 'mn-moto', 'scene-navebranca', 'scene-policias', 'scene-comando', 'scene-mundo', 'scene-quatromaos', 'scene-ginastica', 'scene-lagarto', 'scene-falcao', 'scene-superteias', 'scene-quatroemfila', 'scene-megatroca', 'scene-aviaocomando', 'scene-robogigante', 'scene-robobola', 'scene-carrosvoadores', 'scene-aranhaverde', 'scene-zumbido', 'scene-lutadragoes', 'scene-viagem', 'scene-pipocas', 'scene-luaencolhida', 'scene-cacaouro', 'scene-mercado', 'scene-navefoguetoes', 'scene-motas', 'mn-poder');
     document.body.classList.add('splash-on');
     if (G.audio.engineSet) G.audio.engineSet(0);
     if (G.audio.cala) G.audio.cala();   // a voz (Legos, Marvel) não fica a falar no menu
@@ -418,6 +428,7 @@
     { id: 'brincar', nome: 'BRINCAR', ic: '🧸', cor: 'linear-gradient(#ff7fbf, #c2185b)',
       jogos: ['btnPlayQuatro', 'btnPlayBowling', 'btnPlayLegos', 'btnPlayBarbie', 'btnPlayDamas'] }
   ];
+  G.CATEGORIAS = CATEGORIAS;   // o Mundo do Isaac faz uma casa por cada jogo destas listas
   (function () {
     const jogosEl = menuEl.querySelector('.jogos');
     const todos = Array.prototype.slice.call(jogosEl.querySelectorAll('.play'));
@@ -444,6 +455,15 @@
       splashEl.scrollTop = 0;
       G.fitSplash();
     }
+    // o jogo gigante, que junta todos os outros, fica no topo da capa
+    const mundo = document.createElement('button');
+    mundo.id = 'btnPlayMundo';
+    mundo.className = 'play cat';
+    mundo.style.background = 'linear-gradient(120deg, #ff595e, #ffca3a, #8ac926, #1982c4, #6a4c93)';
+    mundo.style.flex = '0 0 100%';
+    mundo.innerHTML = '<span class="ic">🌍</span><span class="nm">O MUNDO DO ISAAC</span><span class="mini">🚗🐉🚀💎</span>';
+    mundo.addEventListener('click', function () { G.mundoJogo = null; startGame('mundo'); });
+    catsEl.appendChild(mundo);
     CATEGORIAS.forEach(function (cat, i) {
       const b = document.createElement('button');
       b.className = 'play cat';
@@ -458,7 +478,24 @@
       catsEl.appendChild(b);
     });
     voltar.addEventListener('click', function () { if (G.audio.sfx) G.audio.sfx('pop'); abre(null); });
-    abre(null);
+    /* Pedido do Isaac (2026-12-24): "os jogos que eu tenho se escondam todos [...] para juntar tudo".
+       A capa mostra só o Mundo do Isaac, que os tem lá dentro. O botão pequenino em baixo é para
+       os crescidos: mostra outra vez a lista de sempre (fica guardado no telemóvel). */
+    const troca = document.createElement('button');
+    troca.id = 'btnCapa';
+    troca.className = 'capa-troca';
+    function capa(so) {
+      document.body.classList.toggle('so-mundo', so);
+      troca.textContent = so ? '📋 Ver a lista de jogos' : '🌍 Só o Mundo do Isaac';
+      abre(null);
+    }
+    troca.addEventListener('click', function () {
+      const so = !document.body.classList.contains('so-mundo');
+      localStorage.setItem('isaacCapa', so ? 'mundo' : 'todos');
+      capa(so);
+    });
+    catsEl.appendChild(troca);
+    capa(localStorage.getItem('isaacCapa') !== 'todos');
   })();
 
   document.getElementById('btnEstilo').addEventListener('click', function () {

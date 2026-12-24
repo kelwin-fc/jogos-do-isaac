@@ -1245,3 +1245,12 @@ body.scene-morcegonegro.mn-mar #btnDoor { right: calc(132px + env(safe-area-inse
 #btnPlayCarrosVoadores { background: linear-gradient(#ffd60a, #1e6fd9); }
 #btnPlayAranhaVerde { background: linear-gradient(#7CFC00, #1f8f39); }
 #btnPlayPolicias { background: linear-gradient(#4361ee, #5a189a); }
+
+/* ---------- capa só com o Mundo do Isaac: os outros jogos ficam escondidos lá dentro ---------- */
+body.so-mundo #splash .categorias .play.cat:not(#btnPlayMundo) { display: none; }
+body.so-mundo #splash #btnPlayMundo { font-size: min(8vw, 6.4vh, 50px); padding: min(6vh, 50px) 14px; }
+body.so-mundo #splash #btnPlayMundo .ic { font-size: 3em; }
+.capa-troca {
+  flex: 0 0 auto; margin: 6px auto 0; padding: 10px 18px; border: 0; border-radius: 99px;
+  background: rgba(255, 255, 255, 0.28); color: #fff; font: bold 15px "Trebuchet MS", sans-serif; cursor: pointer;
+}
