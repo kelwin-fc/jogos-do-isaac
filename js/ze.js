@@ -6,7 +6,7 @@
 (function () {
   window.G = window.G || {};
 
-  const FORA = { legos: true, marvel: true, historias: true, comando: true, robogigante: true, robobola: true, viagem: true, quatroemfila: true, mundo: true };   // jogos onde o Zé não aparece (Marvel: pedido do Isaac, 2026-11-18; na viagem com a mãe vão "só os dois"; no Quatro em Fila ele é o adversário)
+  const FORA = { legos: true, marvel: true, historias: true, comando: true, robogigante: true, robobola: true, viagem: true, quatroemfila: true, mundo: true, painatal: true };   // jogos onde o Zé não aparece (Marvel: pedido do Isaac, 2026-11-18; na viagem com a mãe vão "só os dois"; no Quatro em Fila ele é o adversário; na Noite de Natal ninguém pode ser visto)
   const OLA = ['Olá! Sou o Zé, vou contigo!', 'Vou já, Isaac! Espera por mim!', 'O Zé também quer jogar!'];
   const BOAS = ['Boa, Isaac e Zé!', 'Que boa!', 'Vou já!', 'Que boa, Zé!', 'Boa, Isaac!', 'Uau! Que boa!', 'Vou já, vou já!', 'Isso! Boa!', 'Somos os maiores!'];
   const ESPERA = 14;                        // segundos, no mínimo, entre duas falas do Zé
@@ -40,6 +40,8 @@
     setTimeout(function () { if (Z.cena === nome) diz(OLA[Math.floor(Math.random() * OLA.length)]); }, 1800);
   };
 
+  const MENINO = { alt: 94, cab: 1.45, forte: 0.05, pele: '#f2c6a0', cabelo: '#5a3417', corte: 'menino', iris: '#5a3a1e', camisola: '#2a9d8f', camisolaB: '#1f776c', manga: 'curta', calca: '#3a5a9c', calcao: true, sapato: '#e63946',
+    peito: function (c) { c.fillStyle = '#fff'; c.font = 'bold 15px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Z', 2, -95); } };
   Z.desenha = function (c, dt, t) {
     Z.tempo += dt;
     if (!Z.cena || FORA[Z.cena]) return;
@@ -51,37 +53,10 @@
     c.save();
     c.translate(bx, by); c.scale(k, k);
     const acena = Z.falaT > 0 ? Math.sin(t * 9) * 0.5 : 0;
-    // corpo: t-shirt verde e calções azuis
-    c.fillStyle = '#2a9d8f'; c.strokeStyle = '#1d6f65'; c.lineWidth = 2;
-    c.beginPath(); c.roundRect ? c.roundRect(-16, 4, 32, 30, 8) : c.rect(-16, 4, 32, 30); c.fill(); c.stroke();
-    c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('Z', 0, 19);
-    c.fillStyle = '#3a5a9c'; c.fillRect(-14, 32, 12, 12); c.fillRect(2, 32, 12, 12);
-    c.fillStyle = '#f2c6a0'; c.fillRect(-12, 44, 8, 8); c.fillRect(4, 44, 8, 8);
-    c.fillStyle = '#e63946'; c.fillRect(-14, 51, 12, 5); c.fillRect(2, 51, 12, 5);
-    // braço a acenar
-    c.save(); c.translate(14, 8); c.rotate(-1.9 + acena);
-    c.fillStyle = '#2a9d8f'; c.fillRect(0, -5, 12, 10);
-    c.fillStyle = '#f2c6a0'; c.fillRect(11, -4, 12, 8); c.beginPath(); c.arc(25, 0, 6, 0, Math.PI * 2); c.fill();
-    c.restore();
-    // cabeça
-    c.fillStyle = '#f2c6a0'; c.strokeStyle = '#c99872';
-    c.beginPath(); c.arc(0, -12, 17, 0, Math.PI * 2); c.fill(); c.stroke();
-    // cabelo castanho
-    c.fillStyle = '#6b3f1d';
-    c.beginPath(); c.arc(0, -16, 17, Math.PI * 1.05, Math.PI * 1.95); c.fill();
-    c.beginPath(); c.ellipse(-4, -27, 11, 5, -0.2, 0, Math.PI * 2); c.fill();
-    // olhos e sorriso
-    const pisca = (t % 4) < 0.12;
-    c.fillStyle = '#222';
-    if (pisca) { c.fillRect(-8, -13, 6, 2); c.fillRect(3, -13, 6, 2); }
-    else { c.beginPath(); c.arc(-5, -12, 2.6, 0, Math.PI * 2); c.arc(6, -12, 2.6, 0, Math.PI * 2); c.fill(); }
-    c.strokeStyle = '#7a2e1d'; c.lineWidth = 2;
-    c.beginPath();
-    if (Z.falaT > 0 && Math.sin(t * 16) > 0) c.ellipse(1, -3, 5, 4, 0, 0, Math.PI * 2);
-    else c.arc(1, -6, 6, 0.2, Math.PI - 0.2);
-    c.stroke();
-    c.fillStyle = 'rgba(255,120,120,.45)'; c.beginPath(); c.arc(-10, -6, 3, 0, Math.PI * 2); c.arc(12, -6, 3, 0, Math.PI * 2); c.fill();
+    // um menino a sério (js/humano.js): t-shirt verde com o Z, calções azuis e sapatilhas vermelhas
+    c.translate(0, 56);
+    MENINO.humor = Z.falaT > 0 && Math.sin(t * 16) > 0 ? 'feliz' : Z.falaT > 0 ? 'neutro' : 'feliz';
+    G.humano(c, { pa: -0.06, da: 0.06, pb: 0.1, db: 0.05, bA: Z.falaT > 0 ? -1.0 + acena * 0.4 : 1.4, eA: Z.falaT > 0 ? 0.6 + acena : 0.4, bB: 1.75, eB: 0.3, cabeca: Math.sin(t * 1.7) * 0.05, t: t }, MENINO);
     c.restore();
     // o nome por baixo e o balão quando fala
     if (Z.x > 0.6) {

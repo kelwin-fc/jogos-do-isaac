@@ -1137,8 +1137,8 @@
         c.fillRect(0, p.sy, W, q.sy - p.sy + 1);
         const rw = 170;
         quad(c, p.sx, p.sy, rw * 1.15 * p.s, q.sx, q.sy, rw * 1.15 * q.s, zz.solo === 'terra' ? (riscas ? '#9c6644' : '#7f5539') : (riscas ? '#e63946' : '#ffffff'));
-        quad(c, p.sx, p.sy, rw * p.s, q.sx, q.sy, rw * q.s, ra ? (riscas ? '#c68b59' : '#a47148') : zz.solo === 'terra' ? (riscas ? '#b08968' : '#a07a5a') : (riscas ? '#495057' : '#444b52'));
-        if (zz.solo === 'asfalto' && riscas && !ra) quad(c, p.sx, p.sy, 5 * p.s, q.sx, q.sy, 5 * q.s, '#ffffff');
+        quad(c, p.sx, p.sy - 1, rw * p.s, q.sx, q.sy, rw * q.s, ra ? (riscas ? '#c68b59' : '#a47148') : zz.solo === 'terra' ? (riscas ? '#b08968' : '#a07a5a') : (riscas ? '#495057' : '#444b52'));
+        if (zz.solo === 'asfalto' && riscas && !ra) quad(c, p.sx, p.sy - 1, 5 * p.s, q.sx, q.sy, 5 * q.s, '#ffffff');
       }
       if (balde[i - 1]) balde[i - 1].forEach(function (f) { f(pts[i - 1], pts[i]); });
     }
@@ -1157,7 +1157,7 @@
   }
   function quad(c, x1, y1, w1, x2, y2, w2, cor) {
     c.fillStyle = cor;
-    c.beginPath(); c.moveTo(x1 - w1, y1); c.lineTo(x1 + w1, y1); c.lineTo(x2 + w2, y2 + 0.5); c.lineTo(x2 - w2, y2 + 0.5); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x1 - w1, y1); c.lineTo(x1 + w1, y1); c.lineTo(x2 + w2, y2 + 0.5); c.lineTo(x2 - w2, y2 + 0.5); c.closePath(); G.real.raso = true; c.fill(); G.real.raso = false;
   }
   function noCaminho(p, q, u) { return { x: p.sx + u * p.s, y: p.sy, s: p.s }; }
   function objetoTras(c, o, p, q, t) {

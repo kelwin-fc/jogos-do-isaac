@@ -74,11 +74,12 @@
 
   /* "E também podemos partir as estrelas a disparar": acima dos 260 metros há estrelas grandes a flutuar
      à frente do avião. Uma bola de fogo parte-as em estrelinhas; nascem sempre mais. */
+  // "as estrelas não podem ser coloridas, têm que ser amarelinhas" (Isaac, 2026-12-24)
   let estrelas = [], cacos = [], partidas = 0;
   function atualizaEstrelas(dt) {
     if (p.y > 160) while (estrelas.length < 12) {
       const w = p.yaw + rnd(-0.75, 0.75), d = rnd(90, 230);
-      estrelas.push({ x: p.x + Math.sin(w) * d, y: clamp(p.y + rnd(-26, 34), 170, teto() + 12), z: p.z + Math.cos(w) * d, r: rnd(3, 4.6), f: rnd(0, 6), cor: K.CONF[Math.floor(rnd(0, 6)) % 6], t: 0 });
+      estrelas.push({ x: p.x + Math.sin(w) * d, y: clamp(p.y + rnd(-26, 34), 170, teto() + 12), z: p.z + Math.cos(w) * d, r: rnd(3, 4.6), f: rnd(0, 6), cor: K.esc(['#ffd60a', '#ffdd33', '#ffe566']), t: 0 });
     } else if (p.y < 120) estrelas = [];
     estrelas = estrelas.filter(function (e) {
       e.t += dt; const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
@@ -134,9 +135,13 @@
   let bosque = true;
   const PINHAL = [], BICHOS = [], EMO = ['🦌', '🐇', '🦊', '🐻', '🦔', '🐿️', '🦉', '🐗', '🐺'];
   function livre(x, z, r) { return !(Math.abs(x) < 24 + r && Math.abs(z) < 128 + r) && Math.hypot(x - LAGO.x, z - LAGO.z) > LAGO.r + 7 + r && Math.hypot(x - 34, z + 34) > 16 + r; }
+  /* "Uma árvore alta, tão alta, já se viam estrelas": a Árvore das Estrelas, ao lado da pista. Vê-se de todo o
+     lado (é ela que mostra o caminho), e quem chega lá acima ganha estrelas. No tronco só se dá um encontrão. */
+  const GIGA = { x: -62, z: 125, h: 300 }; let gigaJa = false;
   while (PINHAL.length < 950) {
     const a = rs() * TAU, d = 26 + Math.sqrt(rs()) * 420, x = Math.sin(a) * d, z = Math.cos(a) * d;
     if (!livre(x, z, 0) || CASAS.slice(0, 4).some(function (h) { return Math.hypot(x - h.x - 16, z - h.z) < 20; })) continue;
+    if (Math.hypot(x - GIGA.x, z - GIGA.z) < 14) continue;
     if (Math.abs(Math.hypot(x + 130, z - 60) - 130) < 11) continue;      // o caminho das argolas fica livre
     PINHAL.push({ x: x, z: z, h: 7 + rs() * 7, pin: rs() < 0.6, k: rs() });
   }
@@ -180,7 +185,7 @@
     const o = cc; soltaBichos(); fase = 'voa'; Object.assign(p, { x: o.x, y: 34, z: o.z, yaw: o.w, pitch: 0.2, roll: 0, v: 24, vy: 0, turbo: 0 }); noChao = false; pot = Math.max(pot, 0.6); camW = o.w; saltoCd = 1; tiroCd = 0.6;
     K.sfx('whoosh'); K.diz('De volta ao avião! Adeus, amigos!', true);
   }
-  function semArvore(o, r) { for (const a of arvores()) { const x = o.x - a.x, z = o.z - a.z; if (Math.abs(x) < r && Math.abs(z) < r) { const d = Math.hypot(x, z); if (d < r && d > 0.01) { o.x = a.x + x / d * r; o.z = a.z + z / d * r; } } } }
+  function semArvore(o, r) { if (bosque) { const x = o.x - GIGA.x, z = o.z - GIGA.z, d = Math.hypot(x, z); if (d < 7 && d > 0.01) { o.x = GIGA.x + x / d * 7; o.z = GIGA.z + z / d * 7; } } for (const a of arvores()) { const x = o.x - a.x, z = o.z - a.z; if (Math.abs(x) < r && Math.abs(z) < r) { const d = Math.hypot(x, z); if (d < r && d > 0.01) { o.x = a.x + x / d * r; o.z = a.z + z / d * r; } } } }
   function dentro(o) {
     const d = Math.hypot(o.x, o.z); if (d > 330) { o.x *= 330 / d; o.z *= 330 / d; }
     const x = o.x - LAGO.x, z = o.z - LAGO.z, l = Math.hypot(x, z), m = LAGO.r + 7; if (l < m) { const k = m / Math.max(0.1, l); o.x = LAGO.x + x * k; o.z = LAGO.z + z * k; }
@@ -290,6 +295,28 @@
     if (dorme) { c.fillStyle = 'rgba(10,15,50,' + (0.6 * clamp(ca.ft, 0, 1) * clamp(5 - ca.ft, 0, 1)) + ')'; c.fillRect(0, 0, W, H); }
     K.pinta(c); K.botao(c, 'sairCasa', W / 2, H - sa.b - 46, 34, '🚪', { cor: '#6b4226', nome: 'SAIR' });
   }
+  function vigiaGiga() {
+    if (!bosque || noChao) return; const x = p.x - GIGA.x, z = p.z - GIGA.z, d = Math.hypot(x, z) || 0.01;
+    if (d < 7 && p.y < GIGA.h - 4) { p.x = GIGA.x + x / d * 7.5; p.z = GIGA.z + z / d * 7.5; const fora = Math.atan2(x, z), dif = giro(fora - p.yaw); p.yaw += dif * 0.75; p.v *= 0.7; if (saltoCd <= 0) { saltoCd = 0.6; K.sfx('boing'); K.diz('Boing! O tronco é muito grosso!'); } }
+    if (p.y < 60) gigaJa = false;
+    else if (!gigaJa && d < 34 && p.y > GIGA.h - 30 && p.y < GIGA.h + 45) { gigaJa = true; G.addStars(3); K.sfx('tada'); K.chuva(60); K.banner('🌳⭐ A ÁRVORE DAS ESTRELAS!', 2400); K.diz('Chegaste ao cimo da árvore mais alta! Ela toca nas estrelas!', true); }
+  }
+  // tronco em troços e copas em andares; cada troço projeta-se sozinho, por isso serve ao pé, ao longe e lá de cima
+  function giga(c, t) {
+    let a = null; const passo = 10;
+    for (let y = 0; y <= GIGA.h; y += passo) {
+      const q = ponto(GIGA.x, y, GIGA.z), r = q && q.k * (5.2 * (1 - y / GIGA.h * 0.8) + (y ? 0 : 2.5)), b = q && { x: q.x, y: q.y, r: r };
+      if (a && b) { c.fillStyle = '#7a5230'; c.beginPath(); c.moveTo(a.x - a.r, a.y); c.lineTo(b.x - b.r, b.y); c.lineTo(b.x + b.r, b.y); c.lineTo(a.x + a.r, a.y); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,220,160,.16)'; c.beginPath(); c.moveTo(a.x - a.r * 0.6, a.y); c.lineTo(b.x - b.r * 0.6, b.y); c.lineTo(b.x - b.r * 0.1, b.y); c.lineTo(a.x - a.r * 0.1, a.y); c.closePath(); c.fill(); }
+      a = b;
+    }
+    for (let i = 0; i < 9; i++) {
+      const y = 70 + i * 28, r = 19 - i * 1.5, cor = ['#2d7d46', '#38985a', '#2a8c55'][i % 3]; const q = ponto(GIGA.x, y, GIGA.z); if (!q) continue; const u = q.k * r;
+      if (u > G.H * 1.6) c.globalAlpha = 0.35;      // mesmo ao pé, a copa fica transparente para não tapar tudo
+      [[-0.95, 0.2, 0.62], [0.95, 0.2, 0.62], [-0.45, -0.18, 0.7], [0.45, -0.18, 0.7], [0, 0.12, 0.75]].forEach(function (b) { K.circ(c, q.x + b[0] * u, q.y + b[1] * u, b[2] * u, cor); }); K.circ(c, q.x - u * 0.35, q.y - u * 0.36, u * 0.3, 'rgba(255,255,255,.1)'); c.globalAlpha = 1;
+      for (let j = 0; j < 5; j++) { const w = j * 1.26 + i, l = Math.min(22, q.k * 0.9) * (0.75 + 0.35 * Math.sin(t * 4 + i * 2 + j)); if (l > 1.2) G.gfx.star(c, q.x + Math.cos(w) * u * 1.05, q.y + Math.sin(w) * u * 0.5, l, j % 2 ? '#ffd166' : '#fff3b0', t + j); }
+    }
+    const q = ponto(GIGA.x, GIGA.h + 12, GIGA.z); if (q) { const l = clamp(q.k * 9, 9, 120); K.circ(c, q.x, q.y, l * 1.5, 'rgba(255,240,170,.25)'); G.gfx.star(c, q.x, q.y, l, '#ffd166', Math.sin(t) * 0.2); }
+  }
   function presaPerto() { let r = null, m = 1e9; for (const b of BICHOS) if (PRESA[b.e] && !b.laco) { const o = ondeBicho(b), d = Math.hypot(o.x - cc.x, o.z - cc.z); if (d < m) { m = d; r = { b: b, o: o, d: d }; } } return r; }
   function painelCaca(c, W, H, t, sa) {
     const deit = W > H, r = deit ? clamp(H * 0.16, 46, 76) : clamp(W * 0.145, 46, 84), y = H - sa.b - r - 18, a = presaPerto();
@@ -398,7 +425,7 @@
       if (a[2] >= 1) o.push(a);
       if ((a[2] >= 1) !== (b[2] >= 1)) { const k = (1 - a[2]) / (b[2] - a[2]); o.push([lerp(a[0], b[0], k), lerp(a[1], b[1], k), 1]); }
     }
-    if (o.length > 2) K.poli(c, o.map(ecra), cor);
+    if (o.length > 2) { G.real.raso = true; K.poli(c, o.map(ecra), cor); G.real.raso = false; }
   }
   function chaoRet(c, x0, z0, x1, z1, cor) { plano(c, [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]], cor); }
   function roda(q, o) {      // do avião para o mundo
@@ -646,6 +673,7 @@ levanta([]);
       const toca = arvores().find(function (a) { return p.y < a.h && Math.hypot(a.x - p.x, a.z - p.z) < 2.6; }) || casas().find(function (h) { return p.y < 11 && Math.abs(h.x - p.x) < 7 && Math.abs(h.z - p.z) < 7; });
       if (toca) { saltoCd = 1; noChao = false; p.y = Math.max(p.y, toca.h || 11) + 0.6; p.pitch = 0.4; p.v = Math.max(16, p.v * 0.8); pot = Math.max(pot, 0.5); K.sfx('boing'); K.explode(cam.cx, cam.cy, 14, ['#52b788', '#95d5b2', '#2d6a4f'], 220); if (pancada(toca.teto ? 'Bateste numa casa!' : 'Bateste numa árvore!')) { K.acaba(); return; } }
     }
+    vigiaGiga();
     if (pir) { pir.t += dt / (pir.loop ? 1.3 : 0.9); if (pir.t >= 1) { pir = null; G.addStars(1); } }
     if (fumo && !noChao && (fumoT -= dt) < 0) { fumoT = 0.07; const q = roda([0, 0, -3], p); rasto.push({ x: q[0], y: q[1], z: q[2], t: 0, cor: K.CONF[Math.floor(tempo * 2) % 6] }); }
     if (MISSOES[mis].id === 'drones') moveDrones();
@@ -695,7 +723,7 @@ levanta([]);
       const forca = clamp((ceu - 0.08) * 2.6, 0, 1);
       for (let i = 0; i < 320; i++) {
         const a = ang(i * 2.399); if (Math.abs(a) > 1.2) continue; const x = cam.cx + Math.tan(a) * cam.f, y = hor - cam.f * (0.12 + (i * 0.37 % 1) * 0.95), pisca = 0.55 + 0.45 * Math.sin(t * (2 + i % 3) + i);
-        c.globalAlpha = forca * pisca; if (i % 5 === 0) G.gfx.star(c, x, y, 5 + (i % 4) * 1.6, i % 2 ? '#fff3b0' : '#ffffff', i); else K.circ(c, x, y, 1.6 + (i % 3) * 0.8, '#fff');
+        c.globalAlpha = forca * pisca; if (i % 5 === 0) G.gfx.star(c, x, y, 5 + (i % 4) * 1.6, i % 2 ? '#ffe566' : '#ffd60a', i); else K.circ(c, x, y, 1.6 + (i % 3) * 0.8, '#ffeb85');
       }
       const n = Math.floor(t / 3.5), u = (t / 3.5 - n) * 3.5; if (u < 0.9) { const x = W * (0.15 + (n * 0.37 % 1) * 0.6) + u * W * 0.3, y = H * (0.06 + (n * 0.61 % 1) * 0.16) + u * H * 0.12, g2 = c.createLinearGradient(x, y, x - W * 0.16, y - H * 0.064); g2.addColorStop(0, '#fff'); g2.addColorStop(1, 'rgba(255,255,255,0)'); c.globalAlpha = forca * Math.sin(u / 0.9 * Math.PI); c.strokeStyle = g2; c.lineWidth = 4; c.beginPath(); c.moveTo(x, y); c.lineTo(x - W * 0.16, y - H * 0.064); c.stroke(); G.gfx.star(c, x, y, 9, '#fff3b0', t * 4); }
       c.globalAlpha = 1;
@@ -786,6 +814,7 @@ levanta([]);
       for (const b of BICHOS) { const o = ondeBicho(b); mete(o.x, 0, o.z, function (q) { const s = fase === 'caca' ? Math.max(q.k * (TAM[b.e] || 2.4), Math.min(9, q.k * 5)) : Math.max(q.k * 3.6, Math.min(12, q.k * 9)); selo(c, b.e, q.x, q.y - s * 0.45 - Math.abs(Math.sin(t * 4 + b.f)) * s * 0.12 - Math.sin((b.salto || 0) * Math.PI) * s * 1.6, Math.min(150, s)); if (b.laco) selo(c, '🎀', q.x, q.y - s * 1.02, Math.min(60, s * 0.42)); else if (b.foge > 0 && s > 10) K.letra(c, '!', q.x, q.y - s * 1.15, Math.min(34, s * 0.6), '#ffbe0b'); }, 260); }
       if (fase !== 'escolha' && MISSOES[mis].id === 'cartas') for (const a of alvos) if (a.bicho) mete(a.x, 0, a.z, function (q) { const s = Math.min(170, q.k * 6); if (s > 5) selo(c, a.bicho, q.x, q.y - s * 0.45 - Math.abs(Math.sin(t * (a.ok ? 7 : 3))) * s * 0.2, s); if (a.ok && s > 12) selo(c, '💚', q.x, q.y - s * 1.3, s * 0.4); });
     }
+    if (bosque) { const v = olha([GIGA.x, cam.y, GIGA.z]); l.push({ z: v[2], f: function () { giga(c, t); } }); }
     for (const n of NUVENS) mete(n.x, n.y, n.z, function (q) { G.gfx.cloud(c, q.x, q.y, Math.min(260, n.s * q.k), clamp((q.z - 12) / 40, 0, 0.85)); }, 520);
     if (cam.y > 45) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {      // as nuvens altas andam sempre à volta do avião
       const a = Math.floor(cam.x / 130) + i, b = Math.floor(cam.z / 130) + j, h = Math.abs(Math.sin(a * 12.9 + b * 78.2) * 43758) % 1;

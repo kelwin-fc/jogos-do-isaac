@@ -29,6 +29,8 @@
      desce) ou com as setas. ⏩ ⏪ mais depressa e mais devagar, 🚀 foguetões grandes, 🎥 vista de
      fora para ver a nave grande toda, 🚪 sair para a nave pequena. Rente à água os salpicos são
      maiores e molham o vidro.
+   - NAVES MAIORES (pedido por voz, 2026-12-24: "aquelas naves foram mais grandes"): todas cresceram e as
+     zonas são mais compridas. A zona de toque da nossa cresceu menos do que o desenho, para ser justo.
    - Os botões são desenhados no canvas e ficam dentro da zona segura do iPhone. */
 (function () {
   window.G = window.G || {};
@@ -37,7 +39,7 @@
   const S = {};
 
   /* ---------- afinação ---------- */
-  const L = 8000;            // o comprimento de cada zona (uns 45 segundos a voar)
+  const L = 11000;           // o comprimento de cada zona (cerca de um minuto a voar)
   const STEP = 40;           // de quantos em quantos se guarda a altura do chão
   const FUNDO = 600;         // o fundo do mundo (y para baixo)
   const AGUA_Y = 545;        // a superfície da água
@@ -360,11 +362,11 @@
     return null;
   }
   // a nave pequena está ao pé da nave grande?
-  function grandePerto() { return modo === 'voar' && grande && dist(nave.x, nave.y, grande.x, grande.y) < 200; }
+  function grandePerto() { return modo === 'voar' && grande && dist(nave.x, nave.y, grande.x, grande.y) < 270; }
   // a nave que levamos toca neste ponto? (a grande é comprida, por isso conta como uma elipse)
   function tocaNave(x, y, e) {
-    if (modo === 'grande') { const dx = (x - nave.x) / (108 + e), dy = (y - nave.y) / (42 + e); return dx * dx + dy * dy < 1; }
-    return dist(x, y, nave.x, nave.y) < 32 + e;
+    if (modo === 'grande') { const dx = (x - nave.x) / (135 + e), dy = (y - nave.y) / (52 + e); return dx * dx + dy * dy < 1; }
+    return dist(x, y, nave.x, nave.y) < 37 + e;
   }
   // a nave está pousada (ou quase) na plataforma da coisa tapada?
   function basePerto() {
@@ -529,8 +531,8 @@
     if (!grande) return;
     grande.t += dt;
     const vem = nave.vx < 90;
-    const tx = nave.x - (vem ? 110 : 270);
-    const ty = clamp(nave.y - (vem ? 95 : 140), topoVoo() + 50, pouso(tx) - 70);
+    const tx = nave.x - (vem ? 130 : 340);
+    const ty = clamp(nave.y - (vem ? 120 : 185), topoVoo() + 50, pouso(tx) - 70);
     grande.vx += ((tx - grande.x) * 2 - grande.vx) * Math.min(1, dt * 2);
     grande.vy += ((ty - grande.y) * 2 - grande.vy) * Math.min(1, dt * 2);
     grande.x += grande.vx * dt; grande.y += grande.vy * dt + Math.sin(grande.t * 1.4) * 8 * dt;
@@ -561,7 +563,7 @@
     const tubos = nave.nivel >= 3 ? [-26, -9, 9, 26] : [-20, 0, 20];
     tubos.forEach(function (dy, i) {
       const spread = nave.nivel >= 3 ? (i - 1.5) * 40 : 0;
-      fogN.push({ x: nave.x + 110, y: nave.y + dy, vx: vx, vy: nave.vy * 0.3 + spread, age: 0, life: DIF.FOG_T, dono: 'nos', grande: true, dano: 2 });
+      fogN.push({ x: nave.x + 165, y: nave.y + dy, vx: vx, vy: nave.vy * 0.3 + spread, age: 0, life: DIF.FOG_T, dono: 'nos', grande: true, dano: 2 });
     });
     sfx('canhao');
   }
@@ -573,7 +575,7 @@
     const tubos = nave.nivel >= 3 ? [-14, 0, 14] : nave.nivel >= 1 ? [-11, 11] : [8];
     tubos.forEach(function (dy, i) {
       const spread = nave.nivel >= 3 ? (i - 1) * 50 : 0;
-      fogN.push({ x: nave.x + 40, y: nave.y + dy, vx: vx, vy: nave.vy * 0.3 + spread, age: 0, life: DIF.FOG_T, dono: 'nos' });
+      fogN.push({ x: nave.x + 56, y: nave.y + dy, vx: vx, vy: nave.vy * 0.3 + spread, age: 0, life: DIF.FOG_T, dono: 'nos' });
     });
     sfx('pew');
   }
@@ -738,8 +740,8 @@
   function atualizaAmigas(dt) {
     amigas.forEach(function (a, i) {
       a.t += dt;
-      const tx = nave.x - 95 - (i % 2) * 40 - Math.floor(i / 2) * 60 - (modo === 'grande' ? 110 : 0);
-      const ty = clamp(nave.y + (i === 0 ? -75 : i === 1 ? 75 : -150), topoVoo(), chao(tx) - 50);
+      const tx = nave.x - 135 - (i % 2) * 50 - Math.floor(i / 2) * 80 - (modo === 'grande' ? 150 : 0);
+      const ty = clamp(nave.y + (i === 0 ? -95 : i === 1 ? 95 : -185), topoVoo(), chao(tx) - 50);
       a.vx += ((tx - a.x) * 3 - a.vx) * Math.min(1, dt * 3);
       a.vy += ((ty - a.y) * 3 - a.vy) * Math.min(1, dt * 3);
       a.x += a.vx * dt; a.y += a.vy * dt + Math.sin(a.t * 2.5 + i) * 10 * dt;
@@ -770,17 +772,17 @@
       if (f.y > pouso(f.x) - 4) { f.age = 99; if (eAgua(f.x)) splash(f.x, 0.4); else puff(f.x, f.y); }
       // nos maus
       inimigas.forEach(function (e) {
-        if (f.age < 99 && e.estado === 'ma' && dist(f.x, f.y, e.x, e.y) < (f.grande ? 58 : 46)) {
+        if (f.age < 99 && e.estado === 'ma' && dist(f.x, f.y, e.x, e.y) < (f.grande ? 74 : 62)) {
           f.age = 99; e.hp -= (f.dano || 1); e.flash = 0.15; puff(f.x, f.y); sfx('pop');
           if (e.hp <= 0) estraga(e);
         }
       });
-      if (f.age < 99 && chefe && chefe.estado === 'mau' && Math.abs(f.x - chefe.x) < 120 && Math.abs(f.y - chefe.y) < (f.grande ? 75 : 60)) {
+      if (f.age < 99 && chefe && chefe.estado === 'mau' && Math.abs(f.x - chefe.x) < 160 && Math.abs(f.y - chefe.y) < (f.grande ? 100 : 82)) {
         f.age = 99; chefe.hp -= (f.dano || 1); chefe.flash = 0.12; puff(f.x, f.y); sfx('pop');
         if (chefe.hp <= 0) {
           chefe.estado = 'estragada'; chefe.vy = 0; stats.estragadas++;
           G.shake = 0.7; sfx('trovao');
-          texto('ESTRAGADA!', chefe.x, chefe.y - 90, '#ffb703');
+          texto('ESTRAGADA!', chefe.x, chefe.y - 125, '#ffb703');
           pilotos.push({ x: chefe.x, y: chefe.y - 50, vx: -30, vy: -160, aberto: false, age: 0, chao: false, cor: '#3d405b', capitao: true });
           diz('O navio do Capitão Fumaça ficou estragado!', true);
         }
@@ -1109,7 +1111,7 @@
     c.save(); c.translate(grande.x, grande.y);
     c.rotate(G2 ? clamp(nave.tilt, -0.25, 0.25) : Math.sin(grande.t * 1.5) * 0.03);
     if (G2 && nave.inv > 0 && conserto <= 0 && Math.floor(t * 12) % 2 === 0) c.globalAlpha = 0.45;
-    c.scale(2.3, 2.3);
+    c.scale(3.4, 3.4);
     chama(c, t, G2 && nave.vx > 220 ? 1 : 0);
     corpoNave(c, '#ff8c2a', '#14b8a6');
     // as janelinhas redondas ao longo do corpo
@@ -1133,15 +1135,15 @@
     if (G2 && nave.escudo) {
       c.strokeStyle = 'rgba(160,220,255,' + (0.6 + Math.sin(t * 5) * 0.2) + ')'; c.lineWidth = 4;
       c.fillStyle = 'rgba(190,230,255,0.15)';
-      c.beginPath(); c.ellipse(grande.x, grande.y - 4, 150, 70, 0, 0, TAU); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(grande.x, grande.y - 6, 225, 104, 0, 0, TAU); c.fill(); c.stroke();
     }
-    if (G2 && conserto > 0) { c.font = '40px sans-serif'; c.textAlign = 'center'; c.fillText('🔧', grande.x + Math.sin(t * 8) * 30, grande.y - 70); }
+    if (G2 && conserto > 0) { c.font = '40px sans-serif'; c.textAlign = 'center'; c.fillText('🔧', grande.x + Math.sin(t * 8) * 30, grande.y - 105); }
     // quando a nave pequena está perto, mostra a porta
-    if (!G2 && modo === 'voar' && dist(nave.x, nave.y, grande.x, grande.y) < 320) {
+    if (!G2 && modo === 'voar' && dist(nave.x, nave.y, grande.x, grande.y) < 440) {
       const bob = Math.sin(t * 5) * 6, perto = grandePerto();
       c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,0.5)';
       const txt = perto ? '🚪 ENTRAR' : '⬅ NAVE GRANDE';
-      c.strokeText(txt, grande.x, grande.y - 62 + bob); c.fillStyle = perto ? '#ffd60a' : '#ffffff'; c.fillText(txt, grande.x, grande.y - 62 + bob);
+      c.strokeText(txt, grande.x, grande.y - 100 + bob); c.fillStyle = perto ? '#ffd60a' : '#ffffff'; c.fillText(txt, grande.x, grande.y - 100 + bob);
     }
   }
 
@@ -1409,7 +1411,7 @@
   }
   function desenhaNossa(c, t) {
     if (nave.inv > 0 && conserto <= 0 && Math.floor(t * 12) % 2 === 0) return;
-    c.save(); c.translate(nave.x, nave.y); c.rotate(clamp(nave.tilt, -0.35, 0.35));
+    c.save(); c.translate(nave.x, nave.y); c.rotate(clamp(nave.tilt, -0.35, 0.35)); c.scale(1.35, 1.35);
     chama(c, t, nave.vx > 250 ? 1 : 0);
     corpoNave(c, '#ff8c2a', '#14b8a6');
     // a bolha de vidro com o piloto
@@ -1430,7 +1432,7 @@
     if (nave.escudo) {
       c.strokeStyle = 'rgba(160,220,255,' + (0.6 + Math.sin(t * 5) * 0.2) + ')'; c.lineWidth = 3;
       c.fillStyle = 'rgba(190,230,255,0.15)';
-      c.beginPath(); c.ellipse(nave.x, nave.y - 2, 66, 42, 0, 0, TAU); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(nave.x, nave.y - 2, 90, 57, 0, 0, TAU); c.fill(); c.stroke();
     }
     if (conserto > 0) {
       c.font = '30px sans-serif'; c.textAlign = 'center';
@@ -1442,7 +1444,7 @@
   const CORES_AMIGAS = [['#8ac926', '#1982c4'], ['#ffca3a', '#ff595e'], ['#4cc9f0', '#f72585'], ['#ff99c8', '#6a4c93']];
   function naveMa(c, e, t) {
     c.save(); c.translate(e.x, e.y);
-    c.scale(-1, 1);                       // viradas para a esquerda
+    c.scale(-1.4, 1.4);                   // viradas para a esquerda
     c.rotate(e.estado === 'ma' ? Math.sin(e.t * 2 + e.fase) * 0.06 : -e.ang);
     if (e.estado === 'ma') chama(c, t, 0);
     const cor = e.flash > 0 ? '#ffffff' : (e.estado === 'ma' ? CORES_MAS[e.cor] : '#55505f');
@@ -1461,13 +1463,13 @@
     c.restore();
     // a barra da vida (em corações pequeninos)
     if (e.estado === 'ma' && e.hp < e.hpMax) {
-      const w = 60; c.fillStyle = 'rgba(0,0,0,0.35)'; rr(c, e.x - w / 2, e.y - 44, w, 7, 3); c.fill();
-      c.fillStyle = '#ffd60a'; rr(c, e.x - w / 2, e.y - 44, w * e.hp / e.hpMax, 7, 3); c.fill();
+      const w = 60; c.fillStyle = 'rgba(0,0,0,0.35)'; rr(c, e.x - w / 2, e.y - 60, w, 7, 3); c.fill();
+      c.fillStyle = '#ffd60a'; rr(c, e.x - w / 2, e.y - 60, w * e.hp / e.hpMax, 7, 3); c.fill();
     }
   }
   function naveAmiga(c, a, t) {
     const cs = CORES_AMIGAS[a.cor % CORES_AMIGAS.length];
-    c.save(); c.translate(a.x, a.y); c.scale(0.8, 0.8); c.rotate(clamp(a.vy / 700, -0.3, 0.3));
+    c.save(); c.translate(a.x, a.y); c.scale(1.12, 1.12); c.rotate(clamp(a.vy / 700, -0.3, 0.3));
     chama(c, t, 0);
     corpoNave(c, cs[0], cs[1]);
     c.fillStyle = 'rgba(189,232,255,0.9)'; c.beginPath(); c.ellipse(10, -13, 18, 12, 0, Math.PI, 0); c.fill();
@@ -1475,11 +1477,11 @@
     circ(c, 14, -16, 1.4, '#2b2d42');
     c.strokeStyle = '#2b2d42'; c.lineWidth = 1.4; c.beginPath(); c.arc(13, -13, 2.6, 0.2, Math.PI - 0.3); c.stroke();
     c.restore();
-    c.font = '14px sans-serif'; c.textAlign = 'center'; c.fillText('💚', a.x - 30, a.y - 22);
+    c.font = '14px sans-serif'; c.textAlign = 'center'; c.fillText('💚', a.x - 42, a.y - 32);
   }
   function naveChefe(c, b, t) {
     c.save(); c.translate(b.x, b.y);
-    c.scale(-2.3, 2.3); c.rotate(b.estado === 'mau' ? Math.sin(b.t) * 0.04 : -b.ang);
+    c.scale(-3.2, 3.2); c.rotate(b.estado === 'mau' ? Math.sin(b.t) * 0.04 : -b.ang);
     if (b.estado === 'mau') chama(c, t, 1);
     const cor = b.flash > 0 ? '#ffffff' : (b.estado === 'amigo' ? '#8ac926' : b.estado === 'mau' ? '#4a4458' : '#55505f');
     corpoNave(c, cor, b.estado === 'amigo' ? '#1982c4' : '#e63946', { nariz: '#2b2d42' });

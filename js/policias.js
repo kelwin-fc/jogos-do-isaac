@@ -1862,7 +1862,7 @@
     out.forEach(function (q, i) { const p = projP(q); if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); });
     c.closePath(); c.fillStyle = cor; c.fill();
   }
-  function quadChao(c, x0, y0, x1, y1, cor, z) { z = z || 0; poli3D(c, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], cor); }
+  function quadChao(c, x0, y0, x1, y1, cor, z) { z = z || 0; G.real.raso = !z; poli3D(c, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], cor); G.real.raso = false; }
 
   function desenha3D(c, t) {
     const W = G.W, H = G.H;
