@@ -98,6 +98,7 @@
       case 'golo': [523, 659, 784, 1047, 1319].forEach(function (f, i) { beep(f, 0.3, 'triangle', 0.2, 0, i * 0.1); }); puff(1.8, 0.16); break;
       // Legos da Nicole: o clique do tijolo, o pato e o apito do comboio
       case 'clic': beep(2100, 0.035, 'square', 0.1); beep(1050, 0.06, 'triangle', 0.2, -300, 0.03); break;
+      case 'latido': beep(560, 0.09, 'sawtooth', 0.13, -240); beep(620, 0.11, 'sawtooth', 0.13, -280, 0.17); break;
       case 'quack': beep(520, 0.14, 'sawtooth', 0.12, -160); beep(500, 0.16, 'sawtooth', 0.12, -180, 0.2); break;
       case 'piui': beep(880, 0.35, 'triangle', 0.16, 60); beep(1175, 0.5, 'triangle', 0.14, 40, 0.3); puff(0.5, 0.1, 0.1); break;
       // Marvel: poderes dos heróis, o Lego a desmontar e a montar, e a porta da prisão

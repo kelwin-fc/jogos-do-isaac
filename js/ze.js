@@ -6,7 +6,7 @@
 (function () {
   window.G = window.G || {};
 
-  const FORA = { legos: true, marvel: true, historias: true, comando: true, robogigante: true, robobola: true, viagem: true, quatroemfila: true, mundo: true, painatal: true };   // jogos onde o Zé não aparece (Marvel: pedido do Isaac, 2026-11-18; na viagem com a mãe vão "só os dois"; no Quatro em Fila ele é o adversário; na Noite de Natal ninguém pode ser visto)
+  const FORA = { salvadores: true, caezinhos: true, legos: true, marvel: true, historias: true, comando: true, robogigante: true, robobola: true, viagem: true, quatroemfila: true, mundo: true, painatal: true, relampago: true };   // jogos onde o Zé não aparece (Marvel: pedido do Isaac, 2026-11-18; na viagem com a mãe vão "só os dois"; no Quatro em Fila ele é o adversário; na Noite de Natal ninguém pode ser visto; no Relâmpago Verde é ele que traz a sandes)
   const OLA = ['Olá! Sou o Zé, vou contigo!', 'Vou já, Isaac! Espera por mim!', 'O Zé também quer jogar!'];
   const BOAS = ['Boa, Isaac e Zé!', 'Que boa!', 'Vou já!', 'Que boa, Zé!', 'Boa, Isaac!', 'Uau! Que boa!', 'Vou já, vou já!', 'Isso! Boa!', 'Somos os maiores!'];
   const ESPERA = 14;                        // segundos, no mínimo, entre duas falas do Zé

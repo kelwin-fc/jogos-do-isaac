@@ -6,6 +6,9 @@
    🔄 troca para qualquer dinossauro (pedido do Isaac: "podemos trocar para qualquer dinossauro, que tem as coisas
    que ele tem"); os poderes de cada um estão em DINOS. Para o abraço volta-se sempre a ser o bebé.
    Quem cai é apanhado pela Ptera, que o leva à última pegada. Há 3 irmãos em ovos escondidos. Ninguém se magoa.
+   MODO FÁCIL (G0.facil), para a Nicole, irmã do Isaac, 2 anos e meio (pedido dele, 2026-12-24: "esse jogo dos
+   dinossauros vai ser um jogo para a Nicole, por isso tem que ser fácil"): basta tocar no ecrã para andar, há pontes
+   em todos os lagos, o Rex nunca acorda e nada corre mal. O modo difícil ficou para o Isaac.
    Cada aventura é um bocadinho mais difícil. Os desenhos dos dinossauros estão em js/dinos.js. */
 (function () {
   G.scenes = G.scenes || {};
@@ -32,7 +35,8 @@
   ];
   let G0, fase, ft, tempo, p, segs, plats, bagas, pegadas, ovos, geis, lamas, rexes, amigos, blocos, dec, quedas, mae, cam, v, irmaos, rasto, zonaAt, zT, seguro, resg, resposta, chamaT, corI, pedras, pedraT, medalhas, agua, tent;
 
-  S.enter = function () { const g = K.le(GUARDA, {}) || {}; G0 = { n: Math.max(1, g.n || 1), cor: clamp(g.cor || 0, 0, 4) }; corI = G0.cor; K.reset(); tempo = 0; nova(); fase = 'cor'; ft = 0; K.diz('Escolhe a cor do teu dinossauro bebé!', true); };
+  S.enter = function () { const g = K.le(GUARDA, {}) || {}; G0 = { n: Math.max(1, g.n || 1), cor: clamp(g.cor || 0, 0, 4), facil: g.facil !== false }; corI = G0.cor; K.reset(); tempo = 0; nova(); fase = 'cor'; ft = 0; K.diz('Escolhe a cor do teu dinossauro bebé!', true); };
+  function nasce(facil) { G0.cor = corI; if (G0.facil !== facil || !p) { G0.facil = facil; nova(); } K.guarda(GUARDA, G0); fase = 'nasce'; ft = 0; K.sfx('quebra'); K.diz('Olá, mundo! Onde está a mamã?', true, 1.7); }
   S.exit = function () { K.guarda(GUARDA, G0); };
 
   /* ---------------- o mundo ---------------- */
@@ -46,6 +50,11 @@
     const ovo = function (px, py) { ovos.push({ x: px, y: py, ok: false }); };
     const larga = function (a) { return a + 32 * d; };
     const cabeca = function (alto) { const am = { t: 'brachio', x: x - 330, y: y, hx: x - 78, st: 'come', baixo: y - 26, alto: y - alto - 18 }; am.pl = P('cabeca', am.hx, am.alto - 60, 92, { am: am }); amigos.push(am); };
+    if (G0.facil) {      // o caminho da Nicole: quase plano, com pontes, sem saltos obrigatórios
+      const ponte = function (l) { P('ponte', x + l / 2, y + 4, l + 8); B(l, true); fila(x - l + 14, 3, y - 30); };
+      for (z = 0; z < 5; z++) { T(620); passo(x - 330); fila(x - 520, 5, y - 34); ponte(150); T(560, z % 2 ? 14 : -14); if (z === 1 || z === 2 || z === 4) ovo(x - 250, y); else fila(x - 330, 5, y - 34); if (z === 3) rexes.push({ x0: x - 330, x1: x - 40, y: y, b: 0, st: 'dorme', t: 0, ac: 0, ini: x - 400 }); }
+      z = 4; T(700); mae = { x: x - 260, y: y }; T(500);
+    } else {
     // 1. a floresta
     T(760); passo(420); fila(520, 4, y - 40); B(larga(115)); T(430); T(320, -84); fila(x - 250, 4, y - 44); B(larga(130)); T(360, 50); passo(x - 180);
     { const x0 = x; B(560, true); P('folha', x0 + 120, y - 34, 104); P('folha', x0 + 285, y - 104, 100); P('folha', x0 + 450, y - 40, 104); fila(x0 + 80, 3, y - 78); P('folha', x0 + 400, y - 212, 90); ovo(x0 + 400, y - 212); }
@@ -68,17 +77,20 @@
     z = 4; B(larga(120)); T(420, 20); passo(x - 280); for (let i = 0; i < 3; i++) { T(230, -100); if (i === 1) B(larga(105)); }
     passo(x - 120); { const x0 = x; B(780, true); P('ptera', x0 + 200, y - 30, 104, { x0: x0 + 110, x1: x0 + 350, vel: 100 + 50 * d }); P('ptera', x0 + 580, y - 60, 104, { x0: x0 + 450, x1: x0 + 680, vel: 110 + 50 * d, a: 1 }); fila(x0 + 330, 3, y - 130); P('galho', x0 + 390, y - 215, 88); ovo(x0 + 390, y - 215); }
     T(520, -60); passo(x - 380); cabeca(300); T(1000, -300); mae = { x: x - 420, y: y }; T(500);
+    }
     v = { fim: x }; quedas = 0; medalhas = 0; tent = 0; p = { x: 150, y: 0, vx: 0, vy: 0, dir: 1, f: 0, chao: true, tonto: 0, coy: 0, buf: 0, pl: null, boca: 0, comi: 0 }; seguro = { x: 150, y: 0 }; resg = null; resposta = null; chamaT = 0; cam = null; zonaAt = -1; zT = 0; pedraT = 2;
   }
   let ult = 0;
   function seg(x) { if (!segs[ult] || x < segs[ult].x0 || x >= segs[ult].x1) { ult = 0; let a = 0, b = segs.length - 1; while (a <= b) { const m = (a + b) >> 1; if (x < segs[m].x0) b = m - 1; else if (x >= segs[m].x1) a = m + 1; else { ult = m; return segs[m]; } } return null; } return segs[ult]; }
   function alturaS(s, x) { const e = Math.min(1, Math.min(x - s.x0, s.x1 - x) / 110); return s.y + Math.sin(x * 0.013 + s.i) * 7 * Math.max(0, e); }
-  function chao(x) { const s = seg(x); return s ? alturaS(s, x) : null; }
+  function chao(x) { const s = seg(x); return s ? alturaS(s, x) : G0.facil ? ponteY(x) : null; }
+  // modo fácil: a ponte é chão a sério, de uma margem à outra, para nunca haver buracos
+  function ponteY(x) { for (const b of agua) if (x >= b.x0 && x < b.x1) { const a = seg(b.x0 - 1), d = seg(b.x1 + 1); return lerp(a ? a.y : b.y, d ? d.y : b.y, (x - b.x0) / (b.x1 - b.x0)); } return null; }
   function zona(x) { const s = seg(x); if (s) return s.z; for (let i = 0; i < segs.length; i++) if (segs[i].x0 > x) return segs[i].z; return 4; }
 
   /* ---------------- jogar ---------------- */
   function rexPerto() { for (const r of rexes) if (p.x > r.x0 - 90 && p.x < r.x1 + 40 && Math.abs(p.y - r.y) < 260) return r; return null; }
-  function vento() { if (p.x < mae.x - 4000 || zona(p.x) !== 4 || p.x > mae.x - 700) return 0; const q = tempo % 5.2; return q < 1 ? 0.15 : q < 2.7 ? 1 : 0; }
+  function vento() { if (G0.facil || p.x < mae.x - 4000 || zona(p.x) !== 4 || p.x > mae.x - 700) return 0; const q = tempo % 5.2; return q < 1 ? 0.15 : q < 2.7 ? 1 : 0; }
   function resgata(txt) {
     if (resg) return; quedas++; p.mesmo = Math.abs((p.caiu || -9e9) - p.x) < 260 ? p.mesmo + 1 : 1; p.caiu = p.x;     // 3 vezes no mesmo sítio: uma dica
     if (p.mesmo % 3 === 0) { txt = Q().asas ? 'Bate as asas outra vez no ar!' : 'Experimenta trocar de dinossauro! Os voadores batem as asas.'; p.dica = 6; } const perdi = Math.min(3, p.comi); p.comi -= perdi; resg = { t: 0, x: p.x, y: p.y }; p.vx = p.vy = 0; p.pl = null; K.sfx('whoosh'); K.diz(txt || K.esc(['A Ptera apanhou-te!', 'Eu levo-te, bebé!', 'Upa! Outra vez!']), true); K.banner('🪽 A PTERA APANHOU-TE!', 1300);
@@ -120,6 +132,14 @@
       if (a.bl.cai) a.bl.cai = Math.min(1, a.bl.cai + dt * 2.4);
     }
   }
+  // modo fácil: um toque em qualquer sítio e o dinossauro anda para lá; tocar nele fá-lo saltar
+  function tocaFacil(dt, e) {
+    p.anda = Math.max(0, (p.anda || 0) - dt); p.quieto = p.anda > 0 || Math.abs(e.x) > 0.2 ? 0 : (p.quieto || 0) + dt;
+    for (const q of K.taps) { const dx = q.x - px(p.x), alt = py(p.y) - q.y; if (Math.abs(dx) < 48 && alt > -20 && alt < 120) { p.pula = true; K.sfx('boing'); } else { p.lado = dx > 0 ? 1 : -1; p.anda = dx > 0 ? 1.9 : 0.7; if (Q().asas) p.pula = true; K.sfx('pop'); } }
+    if (p.anda > 0 && Math.abs(e.x) < 0.2) { e.x = p.lado; e.y = 0; }
+    if (p.quieto > 5) { p.quieto = -4; K.diz(K.esc(['Toca aqui, para andar!', 'A mamã está para ali! Toca!', 'Vamos procurar a mamã!']), true); p.mao = 3; } p.mao = Math.max(0, (p.mao || 0) - dt);
+  }
+  const NUM = ['Uma', 'Duas', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito', 'Nove', 'Dez'];
   function joga(dt) {
     chamaT = Math.max(0, chamaT - dt); p.boca = Math.max(0, p.boca - dt); p.tonto = Math.max(0, p.tonto - dt); if (resposta) { const a = resposta.t; resposta.t += dt; if (a < 0 && resposta.t >= 0) { K.sfx('roar'); } if (resposta.t > 2.6) resposta = null; }
     plataformas(dt);
@@ -127,8 +147,8 @@
       resg.t += dt / 1.7; const u = clamp(resg.t, 0, 1), e = u * u * (3 - 2 * u); p.x = lerp(resg.x, seguro.x, e); p.y = lerp(resg.y, seguro.y, e) - Math.sin(u * Math.PI) * 240; p.f += dt * 6; if (u >= 1) { resg = null; p.y = seguro.y; p.chao = true; p.vy = 0; p.pl = null; for (const r of rexes) r.b = 0; } return;
     }
     if (K.tocou('troca')) troca(); for (let i = 0; i < DINOS.length; i++) if (K.tocou('dino' + i) && i !== (p.d || 0)) troca(i);
-    if (K.tocou('chama')) chamar(); const d = Q(), quer = K.tocou('salta'); p.mudou = Math.max(0, (p.mudou || 0) - dt);
-    const e = K.eixo('mov'), rx = rexPerto(), v5 = vento(), pontas = K.segura('pontas') || (e.y > 0.75 && Math.abs(e.x) < 0.65); let ax = Math.abs(e.x) > 0.18 ? clamp(e.x * 1.3, -1, 1) : 0; if (p.tonto > 0) ax = 0;
+    if (K.tocou('chama')) chamar(); const d = Q(), quer = K.tocou('salta') || p.pula; p.pula = false; p.mudou = Math.max(0, (p.mudou || 0) - dt);
+    const e = K.eixo('mov'); if (G0.facil) tocaFacil(dt, e); const rx = rexPerto(), v5 = vento(), pontas = K.segura('pontas') || (e.y > 0.75 && Math.abs(e.x) < 0.65); let ax = Math.abs(e.x) > 0.18 ? clamp(e.x * 1.3, -1, 1) : 0; if (p.tonto > 0) ax = 0;
     let vm = pontas ? PONTAS : VEL * d.vel; p.lama = false; for (const l of lamas) if (p.chao && !p.pl && p.x > l.x0 && p.x < l.x1) if (!d.patas) { vm *= 0.5; p.lama = true; }
     p.pontas = pontas; const alvo = ax * vm - (v5 === 1 && !(pontas && p.chao) ? (d.asas ? 230 : 150) : 0); p.vx = lerp(p.vx, alvo, Math.min(1, dt * (p.chao ? 10 : 5))); if (Math.abs(ax) > 0.1) p.dir = ax > 0 ? 1 : -1;
     p.buf = quer ? 0.13 : Math.max(0, p.buf - dt); p.coy = p.chao ? 0.1 : Math.max(0, p.coy - dt);
@@ -146,7 +166,7 @@
       const g = chao(p.x), g1 = chao(p.x - 12), g2 = chao(p.x + 12); let a = g; if (a === null) a = g1 !== null && g1 > p.y - 26 ? g1 : g2 !== null && g2 > p.y - 26 ? g2 : null;
       if (a === null && d.agua) for (const b of agua) if (b.z !== 2 && p.x > b.x0 - 1 && p.x < b.x1 + 1) a = b.y + 116;
       if (a !== null && y0 <= a + deg && p.y >= a - (antes ? 14 : 0)) { p.y = a; p.pl = null; ch = 'terra'; }
-      for (const q of plats) if (Math.abs(p.x - q.x) < q.w / 2 + 10 && y0 <= q.y - Math.min(0, q.dy) + 8 && p.y >= q.y - (antes && p.pl === q ? 10 : 0) - 1 && (ch === null || q.y < p.y)) { p.y = q.y; p.pl = q; ch = 'plat'; }
+      for (const q of plats) if (!(G0.facil && q.t === 'ponte') && Math.abs(p.x - q.x) < q.w / 2 + 10 && y0 <= q.y - Math.min(0, q.dy) + 8 && p.y >= q.y - (antes && p.pl === q ? 10 : 0) - 1 && (ch === null || q.y < p.y)) { p.y = q.y; p.pl = q; ch = 'plat'; }
     }
     if (p.pl && Math.abs(p.x - p.pl.x) > p.pl.w / 2 + 12) p.pl = null;
     if (ch) { if (!antes && vq > 320) { p.amassa = 0.16; K.sfx('pop'); if (rx && rx.st === 'dorme') rx.b += 0.26 * (d.rex ? 1 : d.peso) / (1 + 0.45 * (rx.vezes || 0)); } p.chao = true; p.vy = 0; } else { p.chao = false; if (p.vy > 0) p.pl = null; }
@@ -157,16 +177,17 @@
     // géiseres
     for (const g of geis) { const q = (tempo + g.t0) % g.per; g.on = q > g.per - 1.0; g.av = q > g.per - 1.7; if (g.on && Math.abs(p.x - g.x) < 40 && p.y > g.y - 70 && p.y < g.y + 10 && p.vy > -200) { p.vy = -g.f; p.chao = false; p.pl = null; K.sfx('whoosh'); K.diz('Uiiiii! Que quentinho!'); } }
     // pedrinhas do vulcão: a sombra avisa
-    if (zona(p.x) === 2) { pedraT -= dt; if (pedraT <= 0) { pedraT = rnd(1.1, 2) - Math.min(0.6, G0.n * 0.08); const x = p.x + p.vx * 0.9 + rnd(-120, 170), y = chao(x); if (y !== null) pedras.push({ x: x, y: y, t: 1.35, a: rnd(0, 6) }); } }
+    if (zona(p.x) === 2 && !G0.facil) { pedraT -= dt; if (pedraT <= 0) { pedraT = rnd(1.1, 2) - Math.min(0.6, G0.n * 0.08); const x = p.x + p.vx * 0.9 + rnd(-120, 170), y = chao(x); if (y !== null) pedras.push({ x: x, y: y, t: 1.35, a: rnd(0, 6) }); } }
     pedras = pedras.filter(function (q) { q.t -= dt; q.a += dt * 5; if (q.t > 0) return true; K.explode(px(q.x), py(q.y), 8, ['#d9a066', '#8a5a44', '#ffd8a0'], 160); K.sfx('clong'); if (Math.abs(p.x - q.x) < 36 && p.y > q.y - 70) { if (d.duro) K.diz('Nem senti!'); else encontrao('Au! Foi só uma pedrinha.'); } return false; });
     // o Rex que dorme
     for (const r of rexes) {
+      if (G0.facil) { if (r === rx && !r.av) { r.av = true; K.diz('Chiu! O Rex está a fazer ó-ó.', true); K.banner('😴 O REX FAZ Ó-Ó', 2400); } r.b = 0; continue; }
       r.t += dt; r.ac = lerp(r.ac, r.st === 'acorda' ? 1 : 0, Math.min(1, dt * 4));
       if (r.st === 'dorme') { if (r === rx) { if (!r.av) { r.av = true; K.diz('Chiu! O Rex está a dormir. Vai em pontinhas dos pés.', true); K.banner('🤫 PONTINHAS! O REX DORME', 2400); } r.b += (Math.abs(p.vx) > 125 ? (0.6 + 0.05 * Math.min(6, G0.n)) * (Q().rex ? 1 : Q().peso) / (1 + 0.45 * (r.vezes || 0)) : -0.22) * dt; } else r.b -= dt * 0.3; r.b = clamp(r.b, 0, 1); if (r.b >= 1) { r.st = 'acorda'; r.t = 0; K.sfx('roar'); G.shake = 0.5; K.banner('🦖 QUEM ESTÁ AÍ? VAMOS BRINCAR!', 1900); K.diz('Olá, bebé! Vamos brincar!', true, 0.6); } }
       else if (r.t > 1.5 && r.t < 9) { r.t = 10; r.vezes = (r.vezes || 0) + 1; if (rx === r) { seguro = { x: r.ini, y: chao(r.ini) }; resgata('O Rex fez-te cócegas! Tenta em pontinhas.'); } } else if (r.t > 12.2) { r.st = 'dorme'; r.b = 0; r.t = 0; }
     }
     // apanhar coisas
-    for (const b of bagas) if (!b.ok && Math.abs(b.x - p.x) < d.iman && b.y > p.y - Math.max(76, d.alt * 1.1) && b.y < p.y + 14) { b.ok = true; p.comi++; K.sfx('nham'); p.boca = Math.max(p.boca, 0.18); K.explode(px(b.x), py(b.y), 5, ['#e0456b', '#ffd0dc'], 110); if (p.comi % 25 === 0) { G.addStars(1); K.banner('🍓 ' + p.comi + ' BAGAS!', 1000); } }
+    for (const b of bagas) if (!b.ok && Math.abs(b.x - p.x) < d.iman && b.y > p.y - Math.max(76, d.alt * 1.1) && b.y < p.y + 14) { b.ok = true; p.comi++; if (G0.facil) K.diz(NUM[(p.comi - 1) % 10] + (p.comi % 10 === 1 ? ' baga!' : '!'), true, 1.3); K.sfx('nham'); p.boca = Math.max(p.boca, 0.18); K.explode(px(b.x), py(b.y), 5, ['#e0456b', '#ffd0dc'], 110); if (p.comi % 25 === 0) { G.addStars(1); K.banner('🍓 ' + p.comi + ' BAGAS!', 1000); } }
     for (const o of ovos) if (!o.ok && Math.abs(o.x - p.x) < 40 && Math.abs(o.y - p.y) < 50) { o.ok = true; medalhas++; irmaos.push({ cor: CORES[(corI + medalhas) % 5][0], n: medalhas }); K.sfx('quebra'); setTimeout(function () { K.sfx('tada'); }, 250); K.explode(px(o.x), py(o.y - 20), 26, ['#fff6dc', '#e8d8a8', '#ffd166'], 240); G.addStars(2); K.banner('🥚 UM IRMÃO! ' + medalhas + ' DE 3', 1800); K.diz(K.esc(['Nasceu um irmãozinho! Ele vem connosco.', 'Olá, mano! Anda procurar a mamã!']), true); }
     for (const q of pegadas) if (!q.ok && p.x > q.x - 20 && Math.abs(p.y - q.y) < 130) { q.ok = true; seguro = { x: q.x, y: chao(q.x) }; K.sfx('magia'); K.explode(px(q.x), py(q.y - 10), 10, ['#ffe08a', '#fff'], 130); if (Math.random() < 0.4) K.diz(K.esc(['Uma pegada da mamã!', 'A mamã passou por aqui!', 'Cheira a mamã!'])); }
     // ajuda: se ficou parado contra a parede ao pé de um amigo
@@ -184,10 +205,10 @@
     if (fase === 'cor') {
       for (let i = 0; i < 5; i++) if (K.tocou('cor' + i)) { corI = i; K.sfx('pop'); K.diz(CORES[i][1] + '!'); }
       if (G.input.justPressed('left')) corI = (corI + 4) % 5; if (G.input.justPressed('right')) corI = (corI + 1) % 5;
-      if (K.tocou('vai') || (ft > 0.5 && (K.tocou('salta') || K.tocou('chama')))) { G0.cor = corI; K.guarda(GUARDA, G0); fase = 'nasce'; ft = 0; K.sfx('quebra'); K.diz('Olá, mundo! Onde está a mamã?', true, 1.7); }
-    } else if (fase === 'nasce') { if (ft > 1.7) { fase = 'joga'; ft = 0; K.banner('👣 SEGUE AS PEGADAS DA MAMÃ', 2600); } }
+      if ((ft > 0.5 && (K.tocou('salta') || K.tocou('chama')))) nasce(G0.facil); else if (K.tocou('facil')) nasce(true); else if (K.tocou('dificil')) nasce(false);
+    } else if (fase === 'nasce') { if (ft > 1.7) { fase = 'joga'; ft = 0; K.banner(G0.facil ? '👆 TOCA PARA ANDAR!' : '👣 SEGUE AS PEGADAS DA MAMÃ', 2600); if (G0.facil) K.diz('Toca no ecrã, para o dinossauro andar!', true); } }
     else if (fase === 'joga') joga(dt);
-    else if (fase === 'abraco') { plataformas(dt); if (ft < 0.9) { p.x = lerp(p.x, mae.x - 62, dt * 3); p.f += dt * 9; } if (Math.random() < dt * 9) K.part(px(mae.x - 40 + rnd(-90, 90)), py(mae.y - 90), { txt: K.esc(['💚', '💛', '❤️']), r: rnd(16, 30), vy: -80, vx: rnd(-20, 20), d: 1.6 }); if (ft > 5) { fase = 'fim'; ft = 0; K.chuva(110); K.sfx('tada'); G0.n++; K.guarda(GUARDA, G0); } }
+    else if (fase === 'abraco') { plataformas(dt); if (ft < 0.9) { p.x = lerp(p.x, mae.x - 62, dt * 3); p.f += dt * 9; } if (Math.random() < dt * 9) K.part(px(mae.x - 40 + rnd(-90, 90)), py(mae.y - 90), { txt: K.esc(['💚', '💛', '❤️']), r: rnd(16, 30), vy: -80, vx: rnd(-20, 20), d: 1.6 }); if (ft > 5) { fase = 'fim'; ft = 0; K.chuva(110); K.sfx('tada'); if (!G0.facil) G0.n++; K.guarda(GUARDA, G0); } }
     else if (fase === 'fim' && ft > 1 && (K.tocou('outra') || K.tocou('salta') || toque)) { nova(); fase = 'nasce'; ft = 0; K.sfx('quebra'); }
     zT = Math.max(0, zT - dt);
     // a câmara: mostra mais do que vem à frente
@@ -250,6 +271,12 @@
   }
   function desPlat(c, q, t) {
     const w = q.w, x = q.x, y = q.y;
+    if (q.t === 'ponte' && G0.facil) {
+      const a = x - w / 2, n = 9, l = w / n; c.strokeStyle = '#6b4a2b'; c.lineWidth = 7; for (const e of [0.02, 0.5, 0.98]) { const X = a + w * e, Y = chao(clamp(X, a + 5, a + w - 5)) || y; c.beginPath(); c.moveTo(X, Y + 10); c.lineTo(X, Y - 46); c.stroke(); }
+      c.strokeStyle = '#d9b583'; c.lineWidth = 5; for (let i = 0; i < 2; i++) { const X = a + w * (0.02 + 0.48 * i), Y = chao(clamp(X, a + 5, a + w - 5)) || y; c.beginPath(); c.moveTo(X, Y - 42); c.quadraticCurveTo(X + w * 0.24, Y - 22, X + w * 0.48, (chao(clamp(X + w * 0.48, a + 5, a + w - 5)) || y) - 42); c.stroke(); }
+      for (let i = 0; i < n; i++) { const Y = chao(a + (i + 0.5) * l) || y; c.fillStyle = i % 2 ? '#b98a55' : '#a67644'; K.rr(c, a + i * l + 1, Y - 2, l - 2, 16, 4); c.fill(); }
+      return;
+    }
     if (q.t === 'folha') { c.strokeStyle = '#4d7a35'; c.lineWidth = 8; c.beginPath(); c.moveTo(x, y + 8); c.quadraticCurveTo(x + 14, y + 90, x - 4, y + 330); c.stroke(); const g = c.createLinearGradient(0, y - 6, 0, y + 24); g.addColorStop(0, '#8fcf58'); g.addColorStop(1, '#2f6d34'); c.fillStyle = g; c.beginPath(); c.moveTo(x - w / 2 - 14, y - 7); c.quadraticCurveTo(x, y + 6, x + w / 2 + 14, y - 7); c.quadraticCurveTo(x + w * 0.3, y + 26, x, y + 22); c.quadraticCurveTo(x - w * 0.3, y + 26, x - w / 2 - 14, y - 7); c.fill(); c.strokeStyle = '#d3f0a0'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - w / 2 - 8, y - 4); c.quadraticCurveTo(x, y + 9, x + w / 2 + 8, y - 4); c.stroke(); }
     else if (q.t === 'tronco' || q.t === 'jangada') { const n = q.t === 'jangada' ? 3 : 1; for (let i = 0; i < n; i++) { const g = c.createLinearGradient(0, y - 2 + i * 7, 0, y + 24 + i * 7); g.addColorStop(0, '#a67c4e'); g.addColorStop(1, '#4d351f'); c.fillStyle = g; K.rr(c, x - w / 2 + i * 5, y - 2 + i * 7, w - i * 10, 22, 11); c.fill(); } c.fillStyle = '#d9b583'; c.beginPath(); c.ellipse(x + w / 2 - 6, y + 9, 6, 10, 0, 0, TAU); c.fill(); c.strokeStyle = '#8a6238'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(x + w / 2 - 6, y + 9, 3, 5.4, 0, 0, TAU); c.stroke(); if (q.af > 0.3) { c.strokeStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.ellipse(x, y + 18, w / 2 + 10 * q.af, 6, 0, 0, TAU); c.stroke(); } }
     else if (q.t === 'ptera') { c.save(); c.translate(x, y + 14); c.scale((q.s || 1) * 1.15, 1.15); D.ptera(c, { t: t + x * 0.001 }); c.restore(); }
@@ -316,24 +343,24 @@
     if (fase === 'cor') {
       const m = Math.min(W, 620), cy = dt ? H * 0.3 : H * 0.26; K.letra(c, 'O DINOSSAURO BEBÉ', W / 2, tp + (dt ? 26 : 74), Math.min(44, W * 0.075), '#ffe08a', W - 150); K.letra(c, 'De que cor é o teu dinossauro?', W / 2, tp + (dt ? 60 : 112), 20, '#fff', W - 40);
       c.save(); c.translate(W / 2 - 8, cy + (dt ? H * 0.31 : 170)); const s = dt ? H / 330 : 1.25; c.scale(s, s); D.maia(c, { f: 0, k: 0, t: t, cor: cor, bebe: true, boca: Math.sin(t * 2) > 0.8 ? 1 : 0 }); c.restore();
-      const q = Math.min(34, m / 13), by = dt ? H * 0.76 : H * 0.62; CORES.forEach(function (k, i) { const x = W / 2 + (i - 2) * q * 2.5 - (dt ? q * 2 : 0); K.zona('cor' + i, x - q, by - q, q * 2, q * 2); K.circ(c, x, by, q * (i === corI ? 1 : 0.8), k[0], i === corI ? '#fff' : 'rgba(255,255,255,.6)', i === corI ? 5 : 2); });
-      K.botao(c, 'vai', dt ? W / 2 + q * 6 : W / 2, dt ? by : by + q * 3.4, q * 1.35, '▶️', { cor: '#2f9e44', brilha: true, nome: 'NASCER' }); if (G0.n > 1) K.letra(c, 'Aventura ' + G0.n, W / 2, H - sa.b - 18, 16, '#fff'); return;
+      const q = Math.min(34, m / 13), by = dt ? H * 0.76 : H * 0.62; CORES.forEach(function (k, i) { const x = W / 2 + (i - 2) * q * 2.4 - (dt ? q * 3.4 : 0); K.zona('cor' + i, x - q, by - q, q * 2, q * 2); K.circ(c, x, by, q * (i === corI ? 1 : 0.8), k[0], i === corI ? '#fff' : 'rgba(255,255,255,.6)', i === corI ? 5 : 2); });
+      const b2 = dt ? by : by + q * 3.6, x2 = dt ? W / 2 + q * 5.6 : W / 2 - q * 2.1; K.botao(c, 'facil', x2, b2, q * 1.45, '👧', { cor: '#2f9e44', brilha: G0.facil, nome: 'FÁCIL' }); K.botao(c, 'dificil', x2 + q * (dt ? 3.7 : 4.2), b2, q * 1.45, '👦', { cor: '#d64545', brilha: !G0.facil, nome: G0.n > 1 ? 'DIFÍCIL ' + G0.n : 'DIFÍCIL' }); return;
     }
     if (fase === 'fim') {
-      const m = Math.min(W - 40, 470), h = 236, x = W / 2 - m / 2, y = H / 2 - h / 2; K.caixa(c, x, y, m, h, 22, 'rgba(25,45,35,.9)', '#ffe08a', 4); K.letra(c, '💚 ENCONTRASTE A MAMÃ!', W / 2, y + 36, 28, '#ffe08a', m - 40); const est = 1 + (medalhas >= 2 ? 1 : 0) + (quedas <= 4 ? 1 : 0); for (let i = 0; i < 3; i++) G.gfx.star(c, W / 2 + (i - 1) * 62, y + 84, 25, i < est ? '#ffd60a' : 'rgba(255,255,255,.2)', 0);
-      K.letra(c, '🍓 ' + p.comi + '    🥚 ' + medalhas + ' de 3 irmãos    🪽 ' + quedas, W / 2, y + 132, 19, '#fff', m - 30); K.caixa(c, W / 2 - 130, y + 162, 260, 52, 26, '#2f9e44', '#fff', 3); K.zona('outra', W / 2 - 130, y + 162, 260, 52); K.letra(c, '▶️ AVENTURA ' + G0.n, W / 2, y + 189, 21, '#fff', 230); return;
+      const m = Math.min(W - 40, 470), h = 236, x = W / 2 - m / 2, y = H / 2 - h / 2; K.caixa(c, x, y, m, h, 22, 'rgba(25,45,35,.9)', '#ffe08a', 4); K.letra(c, '💚 ENCONTRASTE A MAMÃ!', W / 2, y + 36, 28, '#ffe08a', m - 40); const est = 1 + (medalhas >= 2 ? 1 : 0) + (quedas <= 4 ? 1 : 0) + (G0.facil ? 2 : 0); for (let i = 0; i < 3; i++) G.gfx.star(c, W / 2 + (i - 1) * 62, y + 84, 25, i < est ? '#ffd60a' : 'rgba(255,255,255,.2)', 0);
+      K.letra(c, '🍓 ' + p.comi + '    🥚 ' + medalhas + ' de 3 irmãos' + (G0.facil ? '' : '    🪽 ' + quedas), W / 2, y + 132, 19, '#fff', m - 30); K.caixa(c, W / 2 - 130, y + 162, 260, 52, 26, '#2f9e44', '#fff', 3); K.zona('outra', W / 2 - 130, y + 162, 260, 52); K.letra(c, G0.facil ? '▶️ OUTRA VEZ' : '▶️ AVENTURA ' + G0.n, W / 2, y + 189, 21, '#fff', 230); return;
     }
     // o caminho até à mãe
     const bw = Math.min(dt ? W * 0.42 : W - 170, 420); K.caixa(c, le, tp, bw, 38, 19, 'rgba(20,35,30,.62)'); c.fillStyle = 'rgba(255,255,255,.3)'; K.rr(c, le + 20, tp + 15, bw - 62, 8, 4); c.fill(); const u = clamp(p.x / mae.x, 0, 1); c.fillStyle = '#8fdc6a'; K.rr(c, le + 20, tp + 15, Math.max(8, (bw - 62) * u), 8, 4); c.fill(); K.circ(c, le + 20 + (bw - 62) * u, tp + 19, 9, cor, '#fff', 2); K.emoji(c, '🦕', le + bw - 22, tp + 19, 25);
     K.letra(c, '🍓 ' + p.comi, le + 6, tp + 58, 20, '#fff', 90, 'left'); K.letra(c, '🥚 ' + medalhas + '/3', le + 86, tp + 58, 20, '#fff', 90, 'left');
     if (resposta && resposta.t > 0) { const a = Math.min(1, (2.6 - resposta.t) * 2), y = H * 0.36; c.globalAlpha = a; K.letra(c, 'GRRÚÚÚ! ➡️', W - sa.r - 92, y, 26 + Math.sin(t * 20) * 2, '#ffe08a', 170); K.letra(c, 'a mamã está a ' + resposta.d + ' m', W - sa.r - 92, y + 28, 15, '#fff', 175); c.globalAlpha = 1; }
     if (fase !== 'joga') return;
-    const by = H - sa.b - r - 14, rx = W - sa.r - r - 14; K.stick(c, 'mov', sa.l + r * 1.15 + 14, by - 4, r * 1.12, '#6fbf5a'); K.botao(c, 'salta', rx, by, r, '⬆️', { cor: '#2f9e44', nome: 'SALTA' });
-    p.dica = Math.max(0, (p.dica || 0) - 1 / 60); const nx = DINOS[((p.d || 0) + 1) % DINOS.length]; K.botao(c, 'troca', rx - r * 2.05, by - r * 1.55, r * 0.7, '', { cor: '#1fa3a3', brilha: p.dica > 0, nome: '🔄 TROCA' }); { const u = r * 1.24; c.drawImage(retrato(DINOS.indexOf(nx), cor), rx - r * 2.05 - u / 2, by - r * 1.6 - u / 2, u, u); }
+    const by = H - sa.b - r - 14, rx = W - sa.r - r - 14; if (!G0.facil) K.stick(c, 'mov', sa.l + r * 1.15 + 14, by - 4, r * 1.12, '#6fbf5a'); else if (p.mao > 0) K.emoji(c, '👆', px(p.x) + W * 0.2 + Math.sin(t * 6) * 8, py(p.y) - 40, 56); K.botao(c, 'salta', rx, by, r, '⬆️', { cor: '#2f9e44', nome: 'SALTA' });
+    p.dica = Math.max(0, (p.dica || 0) - 1 / 60); if (!G0.facil) { const nx = DINOS[((p.d || 0) + 1) % DINOS.length]; K.botao(c, 'troca', rx - r * 2.05, by - r * 1.55, r * 0.7, '', { cor: '#1fa3a3', brilha: p.dica > 0, nome: '🔄 TROCA' }); { const u = r * 1.24; c.drawImage(retrato(DINOS.indexOf(nx), cor), rx - r * 2.05 - u / 2, by - r * 1.6 - u / 2, u, u); } }
     // a fila dos cinco: toca-se no que se quer
-    { const s = dt ? 21 : 23, x0 = dt ? le + 200 : le + 24, y0 = dt ? tp + 66 : tp + 98; DINOS.forEach(function (d, i) { const x = x0 + i * s * 2.25, eu = i === (p.d || 0); K.zona('dino' + i, x - s * 1.1, y0 - s * 1.1, s * 2.2, s * 2.2); K.circ(c, x, y0, s, eu ? '#ffe08a' : 'rgba(255,255,255,.72)', eu ? '#ff9f43' : '#fff', eu ? 4 : 2); c.drawImage(retrato(i, cor), x - s * 0.9, y0 - s * 0.9, s * 1.8, s * 1.8); }); } if (Q().asas) for (let i = 0; i < Q().asas; i++) K.circ(c, rx + (i - (Q().asas - 1) / 2) * r * 0.36, by - r * 1.16, r * 0.12, i < p.asa ? '#ffe08a' : 'rgba(255,255,255,.25)', '#fff', 1.5);
+    { const s = G0.facil ? 26 : dt ? 21 : 23, x0 = dt ? le + 200 : le + 24, y0 = dt ? tp + 66 : tp + 98; DINOS.forEach(function (d, i) { const x = x0 + i * s * 2.25, eu = i === (p.d || 0); K.zona('dino' + i, x - s * 1.1, y0 - s * 1.1, s * 2.2, s * 2.2); K.circ(c, x, y0, s, eu ? '#ffe08a' : 'rgba(255,255,255,.72)', eu ? '#ff9f43' : '#fff', eu ? 4 : 2); c.drawImage(retrato(i, cor), x - s * 0.9, y0 - s * 0.9, s * 1.8, s * 1.8); }); } if (Q().asas) for (let i = 0; i < Q().asas; i++) K.circ(c, rx + (i - (Q().asas - 1) / 2) * r * 0.36, by - r * 1.16, r * 0.12, i < p.asa ? '#ffe08a' : 'rgba(255,255,255,.25)', '#fff', 1.5);
     const am = amigos.some(function (a) { return a.st === 'come' && Math.abs(a.x + 220 - p.x) < 260 && Math.abs(a.y - p.y) < 200; }); K.botao(c, 'chama', rx - r * 2.05, by + r * 0.24, r * 0.76, '📣', { cor: '#ff9f43', brilha: am, apagado: chamaT > 0, nome: 'MAMÃ!' });
-    const ry = rexPerto(), z4 = zona(p.x) === 4 && p.x < mae.x - 700; if (ry || z4) K.botao(c, 'pontas', rx - r * 0.1, by - r * 2.2, r * 0.72, ry ? '🤫' : '🐾', { cor: '#7c5cff', brilha: ry ? ry.b > 0.3 : vento() > 0, nome: ry ? 'PONTINHAS' : 'AGARRA' });
+    const ry = rexPerto(), z4 = zona(p.x) === 4 && p.x < mae.x - 700; if (!G0.facil && (ry || z4)) K.botao(c, 'pontas', rx - r * 0.1, by - r * 2.2, r * 0.72, ry ? '🤫' : '🐾', { cor: '#7c5cff', brilha: ry ? ry.b > 0.3 : vento() > 0, nome: ry ? 'PONTINHAS' : 'AGARRA' });
   }
   S.api = function () { return { fase: fase, p: p, segs: segs, plats: plats, agua: agua, geis: geis, amigos: amigos, blocos: blocos, rexes: rexes, ovos: ovos, pegadas: pegadas, mae: mae, quedas: quedas, bagas: bagas, G0: G0, tempo: tempo, vento: vento(), zona: zona(p.x), chao: chao, lamas: lamas, troca: troca, vai: function (x, y) { p.x = x; p.y = y == null ? chao(x) : y; p.vx = p.vy = 0; p.chao = true; p.pl = null; if (cam) { cam.x = x + 110; cam.y = p.y - 95; } } }; };
   G.scenes.dinobebe = S;
