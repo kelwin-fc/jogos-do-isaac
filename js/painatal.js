@@ -260,7 +260,9 @@
   S.exit = function () { guarda(); };
   S.update = function (dt) {
     tempo += dt; ft += dt; K.comeca(dt);
-    if (fase === 'menu') { const pai = K.tocou('pai') || K.tocou('acao') && ft > 0.5, ca = K.tocou('cama') || G.input.justPressed('right'); if (pai || ca) { noite = D.n; res = { est: 0, vistos: 0, estr: 0, cham: 0 }; modo = pai ? 'pai' : 'cama'; if (pai) fazTreno(0); else fazCama(); } }
+    // "já podemos ver os presentes?": do menu vai-se logo à manhã de Natal, sem esperar pela noite toda
+    if (fase === 'menu' && K.tocou('abrir')) { noite = D.n; res = { est: 0, vistos: 0, estr: 0, cham: 0 }; modo = 'cama'; fazBrinca(); }
+    else if (fase === 'menu') { const pai = K.tocou('pai') || K.tocou('acao') && ft > 0.5, ca = K.tocou('cama') || G.input.justPressed('right'); if (pai || ca) { noite = D.n; res = { est: 0, vistos: 0, estr: 0, cham: 0 }; modo = pai ? 'pai' : 'cama'; if (pai) fazTreno(0); else fazCama(); } }
     else if (fase === 'treno') jogaTreno(dt); else if (fase === 'casa') jogaCasa(dt); else if (fase === 'cama') jogaCama(dt); else if (fase === 'brinca') jogaBrinca(dt);
     else if (fase === 'manha' && ft > 1.6 && (K.tocou('outra') || K.tocou('acao'))) { noite = D.n; res = { est: 0, vistos: 0, estr: 0, cham: 0 }; if (modo === 'pai') fazTreno(0); else fazCama(); }
     else if (fase === 'manha' && ft > 1.6 && K.tocou('muda')) { fase = 'menu'; ft = 0; }
@@ -272,6 +274,7 @@
   function dMenu(c, t, sa, W, H) {
     ceuNoite(c, W, H, t, 0.2); treno(c, ((t * 90) % (W + 700)) - 400, H * 0.3 + Math.sin(t) * 10, Math.min(1, H / 520) * 0.8, t, true); c.fillStyle = lin(c, 0, H * 0.8, 0, H, '#f4f8ff', '#b9cbe8'); c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 20) c.lineTo(x, H * 0.86 + Math.sin(x * 0.01) * 14); c.lineTo(W, H); c.fill(); nevar(c, W, H, t); K.letra(c, '🎄 A NOITE DE NATAL 🎄', W / 2, sa.t + 42, Math.min(42, W * 0.07), '#ffe08a', W - 140);
     const d = deit(), w = d ? Math.min(300, W * 0.36) : Math.min(320, W - 50), h = d ? H * 0.58 : H * 0.29, y0 = d ? H * 0.32 : H * 0.24; [['pai', '🎅 SOU O PAI NATAL', 'Não deixes que te vejam!', '#a31f2c'], ['cama', '🛏️ SOU O ISAAC', 'Espreita e vê o Pai Natal!', '#23508f']].forEach(function (q, i) { const x = d ? W / 2 + (i ? 14 : -w - 14) : W / 2 - w / 2, y = d ? y0 : y0 + i * (h + 18); K.caixa(c, x, y, w, h, 22, q[3], '#ffffff', 4); K.zona(q[0], x, y, w, h); K.letra(c, q[1], x + w / 2, y + 24, 21, '#fff', w - 20); K.letra(c, q[2], x + w / 2, y + h - 20, 15, '#ffe9b0', w - 20); c.save(); c.beginPath(); c.rect(x + 6, y + 40, w - 12, h - 76); c.clip(); const s = (h - 84) / 150; if (i) { c.translate(x + w / 2, y + h - 42); c.scale(s * 1.7, s * 1.7); cama(c, { x: 0, y: 0, i: 0, st: 'dorme', dir: 1, ok: true }, t); } else { c.translate(x + w / 2, y + h - 40); c.scale(s, s); G.humano(c, { pa: -0.1, da: 0.1, pb: 0.15, db: 0.1, bA: -0.9 + Math.sin(t * 5) * 0.25, eA: 0.5, bB: 1.5, eB: 0.5, t: t }, PAIS); prenda(c, 52, 0, 1.2, 0); prenda(c, -56, 0, 1, 1); } c.restore(); });
+    { const pw = Math.min(330, W - 40), ph = Math.min(46, y0 - sa.t - 72), py = y0 - ph - 8; K.caixa(c, W / 2 - pw / 2, py, pw, ph, ph / 2, '#2f9e44', '#ffe08a', 3 + Math.sin(t * 5)); K.zona('abrir', W / 2 - pw / 2, py, pw, ph); K.letra(c, '🎁 ABRIR OS PRESENTES', W / 2, py + ph / 2 + 1, Math.min(21, ph * 0.52), '#fff', pw - 24); }
     K.letra(c, 'Noite ' + D.n, W / 2, H - sa.b - 14, 15, '#24406f'); K.pinta(c);
   }
   function dTreno(c, t, sa, W, H) {

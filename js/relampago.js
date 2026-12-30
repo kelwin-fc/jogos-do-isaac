@@ -16,7 +16,7 @@
    - "Se atacarmos ninjas, conseguimos transformar-nos em esses ninjas": cada ninja derrotado passa a ser uma forma nossa
      (🔄 TROCAR), com o poder dele no lugar do Super Raio. O nosso leva sempre a faixa e o raio verdes, para se distinguir.
    - "Conseguimos separar-nos quando nós quisermos": 👥 SEPARAR / ⚡ JUNTAR em qualquer altura e com qualquer forma.
-   - Ninguém se magoa: os ninjas dão uma cambalhota, tiram o capuz e ficam amigos. Sem energia, o Zé traz uma
+   - Ninguém se magoa: os ninjas dão uma cambalhota, tiram o capuz e ficam amigos, deitados na rua a descansar e a acenar. Sem energia, o Zé traz uma
      sandes e a vaga recomeça. Cada terra é mais difícil. */
 (function () {
   G.scenes = G.scenes || {};
@@ -43,7 +43,7 @@
     irmaoB: { nome: 'IRMÃO BRANCO', ic: '🌀', poder: 'DOIS LADOS', cd: 1.8, cor: '#d1495b', fala: 'Sou o irmão branco! Disparo para os dois lados!' }
   };
   let meus = [];
-  let D, fase, ft, tempo, p, nin, bolas, caixas, toldos, casas, vaga, cam, hist, combo, comboT, levou, ze, abana, T, vista, lento, chefe, prendas, sala, vidas;
+  let D, fase, ft, tempo, p, nin, bolas, caixas, toldos, casas, vaga, cam, hist, combo, comboT, levou, ze, abana, T, vista, lento, chefe, prendas, sala, vidas, caidos;
 
   function peitoRaio(c) { c.save(); c.translate(3, -98); c.scale(1.05, 1.05); c.fillStyle = '#b8ff5a'; c.strokeStyle = '#0c5a2d'; c.lineWidth = 1; c.beginPath(); c.moveTo(4, -9); c.lineTo(-4, 2); c.lineTo(1, 2); c.lineTo(-3, 11); c.lineTo(7, -1); c.lineTo(2, -1); c.lineTo(6, -9); c.closePath(); c.fill(); c.stroke(); c.restore(); }
   // a máscara tapa a cabeça toda; por cima, uns óculos verdes grandes de corredor
@@ -60,7 +60,7 @@
   S.enter = function () { const g = K.le(GUARDA, {}) || {}; D = { n: Math.max(1, g.n || 1), amigos: g.amigos || 0, formas: (Array.isArray(g.formas) ? g.formas : []).filter(function (k) { return FORMAS[k]; }), forma: null }; if (D.formas.indexOf(g.forma) >= 0) D.forma = g.forma; K.reset(); tempo = 0; nova(); K.diz('Relâmpago Verde! Corre muito depressa, para derrotar os ninjas!', true); };
   S.exit = function () { K.guarda(GUARDA, D); };
   function nova() {
-    const n = D.n; T = TERRAS[(n - 1) % TERRAS.length]; casas = []; caixas = []; toldos = []; vaga = 0; levou = 0; cam = null; hist = []; K.parts = [];
+    const n = D.n; T = TERRAS[(n - 1) % TERRAS.length]; casas = []; caixas = []; toldos = []; vaga = 0; levou = 0; cam = null; hist = []; nin = []; caidos = []; K.parts = [];
     for (let x = 0; x < L; x += 300) casas.push({ x: x + 150, im: null, cor: K.esc(T.casas), h: rnd(250, 430), s: Math.floor(rnd(0, 1e6)) });
     casas.forEach(function (q, i) { q.w = 300; q.topo = q.h + 24; if (i % 3 === 1) { q.porta = true; q.tipo = (Math.floor(i / 3) + n) % 4; q.deu = false; } }); prendas = casas.filter(function (q, i) { return i % 2 === 0; }).map(function (q, i) { return { x: q.x + rnd(-80, 80), y: -q.topo - 44, t: i % 3 === 2 ? '💚' : '⚡', ok: false }; }); sala = null; vidas = null;
     const nc = Math.min(8, 2 + n); for (let i = 0; i < nc; i++) caixas.push({ x: mete(500 + (i + rnd(0.2, 0.8)) * (L - 700) / nc), t: 0 });
@@ -72,7 +72,8 @@
   function lugar(a, b) { let x = 0; for (let i = 0; i < 30; i++) { x = mete(p.x + rnd(a, b) * (Math.random() < 0.5 ? -1 : 1)); const y = x; if (!caixas.some(function (q) { return Math.abs(q.x - y) < 90; }) && !nin.some(function (q) { return Math.abs(q.x - y) < 150; })) break; } return x; }
   function ninja(t, x, o) { return Object.assign({ t: t, x: x, y: 0, vy: 0, dir: rel(x) > 0 ? -1 : 1, st: 'anda', c: rnd(0.8, 2.2), f: 0, alto: true, alvo: x, gira: 0, vx: 0, inv: 0, volta: 0 }, o || {}); }
   function faz() {
-    const n = D.n; bolas = []; meus = []; nin = []; chefe = vaga === 3;
+    // "quando os ninjas caem, ficam aí no chão": os derrotados ficam deitados na rua até a terra acabar
+    const n = D.n; caidos = caidos.concat(nin.filter(function (e) { return e.st === 'amigo'; })).slice(-60); bolas = []; meus = []; nin = []; chefe = vaga === 3;
     if (chefe) {
       const vd = Math.min(3, 1 + Math.ceil(n / 3)), vs = vidas || [vd, vd]; nin.push(ninja('irmaoA', mete(p.x + 900), { vida: vs[0], vidaM: vd, irmao: true })); nin.push(ninja('irmaoB', mete(p.x - 900), { vida: vs[1], vidaM: vd, irmao: true, c: 2.6 }));
       K.banner('🥷🥷 OS DOIS NINJAS!', 2200); K.diz('Cuidado! Os dois ninjas! Tens de cansar os dois!', true); K.sfx('canhao'); return;
@@ -201,13 +202,14 @@
   }
   function acerta(e, longe) {
     const s = Math.sign(p.v) || p.dir; combo = comboT > 0 ? combo + 1 : 1; comboT = 2; p.soco = longe ? 0 : 0.22; abana = 0.35; K.sfx('smash'); estrelas(e.x, e.y - 70, 14); p.sup = Math.min(1, p.sup + 0.12 + combo * 0.05); if (combo > 1) { K.banner('⚡ ' + combo + ' SEGUIDOS!', 900); K.sfx('star'); }
-    if (e.copia) {      // uma cópia desfaz-se em fumo; a última já não se consegue juntar a ninguém
-      const g = e.dono; if (nin.some(function (q) { return q !== e && q.copia && q.dono === g && !q.fim; })) { fumo(e.x); e.fim = true; K.sfx('pop'); return; }
-      if (g.irmao) { fumo(e.x); e.fim = true; g.st = 'anda'; g.x = e.x; g.y = 0; g.vy = 0; g.c = 1.1; g.inv = 0.9; g.dir = e.dir; K.banner('🥷 AGORA É O VERDADEIRO!', 1200); return; }
+    e.vx = (p.v || p.dir * 300) * 0.75; e.vy = -520; e.gira = 0; e.s = s;
+    if (e.copia) {      // cada cópia também cai e fica deitada; a última já não se consegue juntar a ninguém
+      const g = e.dono; if (grupo(g).length > 1) { e.st = 'voa'; K.sfx('pop'); return; }
+      if (g.irmao) { fumo(e.x); e.st = 'voa'; g.st = 'anda'; g.x = e.x; g.y = 0; g.vy = 0; g.c = 1.1; g.inv = 0.9; g.dir = e.dir; K.banner('🥷 AGORA É O VERDADEIRO!', 1200); return; }
       g.fim = true; e.copia = false;
     } else if (e.irmao) { e.vida--; if (e.vida > 0) { divide(e); return; } }
     else if (e.t === 'multi') { divide(e); return; }
-    e.vx = (p.v || p.dir * 300) * 0.75; e.vy = -520; e.gira = 0; e.s = s; if (e.irmao) { e.st = 'voa'; return; }
+    if (e.irmao) { e.st = 'voa'; return; }
     e.st = 'voa'; D.amigos++; G.addStars(1); K.diz(K.esc(['Paf!', 'Apanhado!', 'Uau, que rápido!', 'Zás!'])); ganha(e.t);
   }
 
@@ -235,8 +237,8 @@
         if (e.y >= 0 && e.vy > 0) { e.y = 0; e.vy = 0; e.gira = 0; e.cima = null; po(e.x, 0); if (e.irmao) { e.st = 'ko'; e.c = Math.max(8, 16 - n); K.banner('😵 AGORA O OUTRO!', 1300); } else { e.st = 'amigo'; e.c = 0; } }
         continue;
       }
-      if (e.st === 'amigo') { e.c += dt; e.dir = d > 0 ? -1 : 1; continue; }
-      if (e.st === 'ko') { e.c -= dt; if (nin.every(function (q) { return !q.irmao || q.st === 'ko'; })) { for (const q of nin) { q.st = 'amigo'; q.amigo = true; q.c = 0; D.amigos++; ganha(q.t); } continue; } if (e.c <= 0) { e.vida = 1; e.st = 'anda'; e.c = 1; e.inv = 0.6; K.banner('🥷 LEVANTOU-SE!', 1200); K.diz('Ele levantou-se! Outra vez!', true); } continue; }
+      if (e.st === 'amigo') { e.c += dt; continue; }
+      if (e.st === 'ko') { e.c -= dt; if (nin.every(function (q) { return !q.irmao || q.st === 'ko'; })) { for (const q of nin) if (q.irmao) { q.st = 'amigo'; q.amigo = true; q.c = 0; D.amigos++; ganha(q.t); } continue; } if (e.c <= 0) { e.vida = 1; e.st = 'anda'; e.c = 1; e.inv = 0.6; K.banner('🥷 LEVANTOU-SE!', 1200); K.diz('Ele levantou-se! Outra vez!', true); } continue; }
       // virar-se demora: é assim que se apanha o do escudo pelas costas
       const lado = d > 0 ? -1 : 1; if (lado !== e.dir) { e.volta += dt; if (e.volta > (e.t === 'escudo' ? 1.9 : 0.3)) { e.dir = lado; e.volta = 0; if (e.st === 'mira') { e.st = 'anda'; e.c = 0.4; } } } else e.volta = 0;
       // o salto
@@ -268,7 +270,7 @@
   function mancha(b) { for (let i = 0; i < 9; i++) mundo(b.x, b.y, { vx: rnd(-160, 160), vy: rnd(-220, 20), g: 700, d: 0.6, r: rnd(3, 8), cor: b.alto ? '#39a7ff' : '#ff9f43' }); }
 
   S.update = function (dt) {
-    K.comeca(dt); tempo += dt; ft += dt; abana = Math.max(0, abana - dt); comboT = Math.max(0, comboT - dt); for (let i = fais.length - 1; i >= 0; i--) { const q = fais[i]; q.t += dt; if (q.t > q.d) { fais.splice(i, 1); continue; } q.vy += (q.g || 0) * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += (q.va || 0) * dt; }
+    K.comeca(dt); tempo += dt; ft += dt; for (const e of caidos) e.c += dt; abana = Math.max(0, abana - dt); comboT = Math.max(0, comboT - dt); for (let i = fais.length - 1; i >= 0; i--) { const q = fais[i]; q.t += dt; if (q.t > q.d) { fais.splice(i, 1); continue; } q.vy += (q.g || 0) * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += (q.va || 0) * dt; }
     if (fase === 'joga') {
       heroi(dt); lento = lerp(lento, p.st > 0 ? 0.32 : 1, Math.min(1, dt * 9)); ninjas(dt * lento); tinta(dt * lento); lasers(dt);
       if (fase === 'joga' && !vivos().length && !nin.some(function (e) { return e.st === 'voa'; })) { fase = 'pausa'; ft = 0; K.sfx('tada'); p.en = Math.min(5, p.en + 1); K.diz(chefe ? 'Conseguiste! Os dois ninjas são nossos amigos!' : K.esc(['Boa! Vêm aí mais!', 'Que rápido! Mais ninjas!']), true); }
@@ -301,19 +303,30 @@
     const s = { alt: 132, forte: 0.7, pele: ['#e8b48c', '#c98d62', '#8a5a3c'][e.t.length % 3], camisola: cor, manga: 'comprida', calca: cor, bota: e.t === 'irmaoB' ? '#9aa3b5' : '#11131a', sapato: '#11131a', luva: '#11131a', cabelo: '#1c1512', corte: 'curto', humor: amigo ? 'feliz' : 'zangado', peito: function (c) { c.strokeStyle = fx; c.lineWidth = 3; c.beginPath(); c.moveTo(-10, -111); c.lineTo(8, -82); c.stroke(); } };
     if (!amigo) { s.cabeca = capuz(cor, fx); s.mao = pistola(e.alto ? '#39a7ff' : '#ff9f43'); } return (estilos[k] = s);
   }
+  // os deitados podem ser muitos: cada pose desenha-se uma vez e depois só se copia (k = -1 quieto, 0 a 4 a acenar)
+  const DT = {};
+  function deitado(tipo, k) {
+    const q = tipo + k; if (DT[q]) return DT[q]; const im = document.createElement('canvas'), z = 2.5; im.width = 200 * z; im.height = 140 * z; const c = im.getContext('2d'); c.scale(z, z); c.translate(162, 100); c.rotate(-HP);
+    G.humano(c, poseDeitado(k < 0 ? null : -1.5 + (k - 2) * 0.15, 0, 0), estilo({ t: tipo }, true)); return (DT[q] = im);
+  }
+  function poseDeitado(ac, cab, t) { return { pa: -0.75, da: 1.25, pb: 0.06, db: 0.1, bA: ac === null ? 0.5 : ac, eA: ac === null ? 0.3 : -0.2, bB: -0.45, eB: 0.2, cabeca: cab, chao: false, t: t }; }
   function desNinja(c, e, x, t) {
-    c.save(); c.translate(x, e.y); c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(0, -e.y + (e.cima && e.st !== 'voa' ? -e.cima.h : 0) + 3, 30, 6, 0, 0, TAU); c.fill();
+    const chao = e.st === 'amigo' ? Math.floor(e.x) % 4 * 9 : 0;      // uns mais perto, outros mais longe, para não ficarem em cima uns dos outros
+    c.save(); c.translate(x, e.y + chao); c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(0, -e.y + (e.cima && e.st !== 'voa' ? -e.cima.h : 0) + 3, e.st === 'amigo' || e.st === 'ko' ? 64 : 30, 6, 0, 0, TAU); c.fill();
     if (e.st === 'voa') { c.translate(0, -66); c.rotate(e.gira); c.translate(0, 66); }
     c.scale(e.dir, 1); let ps;
-    if (e.st === 'voa') ps = { pa: -0.9, da: 1.2, pb: 0.5, db: 0.9, bA: -0.7, eA: 0.3, bB: -2.2, eB: 0.3, chao: false, t: t };
-    else if (e.st === 'amigo') { const j = Math.abs(Math.sin(e.c * 6)); c.translate(0, -j * 16); ps = { pa: -0.15, da: 0.25 * j, pb: 0.15, db: 0.25 * j, bA: -1.1 - 0.25 * j, eA: -0.3, bB: -1.7 - 0.2 * j, eB: 0.2, chao: false, t: t }; }
-    else if (e.st === 'ko') { c.translate(0, 0); ps = { pa: -0.5, da: 1, pb: 0.3, db: 1.1, bA: 1.2, eA: 0.2, bB: 1.6, eB: 0.2, incl: 0.45, cabeca: 0.3, t: t }; }
+    if (e.st === 'amigo' && e.c > 0.5) { const u = e.c, ace = u > 1 && (u + e.x % 5) % 5 < 1.6; c.drawImage(deitado(e.t, ace ? Math.round(2 + Math.sin(u * 9) * 2) : -1), -100, -115, 200, 140); }
+    else if (e.st === 'voa') ps = { pa: -0.9, da: 1.2, pb: 0.5, db: 0.9, bA: -0.7, eA: 0.3, bB: -2.2, eB: 0.3, chao: false, t: t };
+    else if (e.st === 'amigo' || e.st === 'ko') {      // deitado de costas, com um ressalto ao cair; o que já é amigo acena de vez em quando
+      const u = e.st === 'amigo' ? e.c : 9, res = u < 0.5 ? Math.abs(Math.sin(u / 0.5 * TAU)) * 22 * (1 - u / 0.5) : 0;
+      c.translate(62, -15 - res); c.rotate(-HP); ps = poseDeitado(null, 0, t);
+    }
     else if (e.vy) ps = { pa: -0.9, da: 1.3, pb: 0.3, db: 1.2, bA: 0, eA: 0, bB: 2, eB: -0.4, chao: false, t: t };
     else { ps = e.anda && e.st === 'anda' ? G.humano.passo(e.f * (e.t === 'rapido' ? 12 : 6), 0.4) : { pa: -0.32, da: 0.4, pb: 0.35, db: 0.25 }; ps.t = t; const baixa = e.st === 'mira' && !e.alto; ps.bA = e.st === 'mira' ? (e.cima ? 0.35 : baixa ? 0.5 : 0) : 0.75; ps.eA = 0; ps.bB = e.st === 'mira' ? 0.3 : 1.4; ps.eB = -0.4; if (baixa) { ps.pa = -0.9; ps.da = 1.3; ps.pb = 0.6; ps.db = 1; } }
-    if (e.inv > 0 && Math.sin(tempo * 40) > 0) c.globalAlpha = 0.5; G.humano(c, ps, estilo(e, e.st === 'amigo'));
+    if (e.inv > 0 && Math.sin(tempo * 40) > 0) c.globalAlpha = 0.5; if (ps) G.humano(c, ps, estilo(e, e.st === 'amigo'));
     if (e.t === 'escudo' && e.st !== 'amigo' && e.st !== 'voa') { const g = c.createLinearGradient(28, 0, 44, 0); g.addColorStop(0, '#f2c14e'); g.addColorStop(1, '#a86f16'); c.fillStyle = g; c.strokeStyle = '#5f3d0a'; c.lineWidth = 3; K.rr(c, 30, -112, 13, 98, 6); c.fill(); c.stroke(); } c.restore();
-    if (e.st === 'ko') { K.emoji(c, '💫', x + Math.cos(t * 5) * 20, e.y - 132, 24); K.letra(c, String(Math.ceil(e.c)), x, e.y - 160, 22, '#ffe08a'); }
-    if (e.st === 'amigo' && e.c < 3) K.letra(c, ['Desculpa!', 'És rápido!', 'Amigos?'][Math.floor(e.x) % 3], x, e.y - 164, 19, '#fff');
+    if (e.st === 'ko') { K.emoji(c, '💫', x - e.dir * 58 + Math.cos(t * 5) * 18, e.y - 50, 24); K.letra(c, String(Math.ceil(e.c)), x, e.y - 84, 24, '#ffe08a'); }
+    if (e.st === 'amigo') { K.emoji(c, '💫', x - e.dir * 58 + Math.cos(t * 4 + e.x) * 16, e.y + chao - 46, 18); if (e.c < 2.5) K.letra(c, ['Desculpa!', 'És rápido!', 'Amigos?'][Math.floor(e.x) % 3], x, e.y - 80, 19, '#fff'); }
     if (e.irmao && e.st !== 'amigo' && e.st !== 'ko') for (let i = 0; i < e.vidaM; i++) K.circ(c, x + (i - (e.vidaM - 1) / 2) * 15, e.y - 156, 6, i < e.vida ? '#ff5d6c' : 'rgba(255,255,255,.3)', '#fff', 1.5);
   }
   // o raio vermelho: três fios aos ziguezagues que saem do herói enquanto ele corre
@@ -355,6 +368,7 @@
     for (const q of caixas) if (q.t <= 0 && vis(q.x)) { const x = X(q.x); c.fillStyle = '#b98a55'; c.fillRect(x - 28, -46, 56, 46); c.strokeStyle = '#6b4a2b'; c.lineWidth = 5; c.strokeRect(x - 26, -44, 52, 42); c.beginPath(); c.moveTo(x - 26, -44); c.lineTo(x + 26, -2); c.stroke(); }
     // a mira: vê-se por onde vem a bola
     for (const e of nin) if (e.st === 'mira' && vis(e.x)) { const x = X(e.x) + e.dir * 46, u = 1 - e.c / e.cM, cor = e.alto ? '57,167,255' : '255,159,67', y = e.y - (e.cima ? 60 : e.alto ? 92 : 26); c.strokeStyle = 'rgba(' + cor + ',' + (0.25 + 0.6 * u) + ')'; c.lineWidth = 3 + 4 * u; c.setLineDash([16, 10]); c.beginPath(); c.moveTo(x, y); if (e.cima) c.lineTo(p.x - cx, p.y - 60); else c.lineTo(x + e.dir * 620, y); c.stroke(); c.setLineDash([]); K.letra(c, '!', X(e.x), e.y - 150, 34, e.alto ? '#8fd0ff' : '#ffc78a'); }
+    caidos.sort(function (a, b) { return Math.floor(a.x) % 4 - Math.floor(b.x) % 4; }); for (const e of caidos) if (vis(e.x)) desNinja(c, e, X(e.x), t);
     for (const e of nin) if (e.st !== 'fora' && vis(e.x)) desNinja(c, e, X(e.x), t);
     if (ze) { c.save(); c.translate(ze.x - cx, 0); const anda = ze.x < p.x - 75, ps = anda ? G.humano.passo(tempo * 11, 0.9) : { pa: -0.15, da: 0.1, pb: 0.15, db: 0.1, bA: 0.1, eA: 0, bB: 1.6, eB: 0 }; ps.t = t; G.humano(c, ps, { alt: 104, cab: 1.3, forte: 0.3, pele: '#e8b48c', camisola: '#2a9d6f', manga: 'curta', calca: '#2f4b7a', sapato: '#d14b4b', cabelo: '#5a3417', corte: 'menino', humor: 'feliz' }); c.restore(); if (!anda) K.emoji(c, '🥪', p.x - cx - 26, -74, 30); }
     raio(c, function (x) { return x - cx; }, t); desHeroi(c, p.x - cx, t);
@@ -407,6 +421,6 @@
     else { K.botao(c, 'super', rx - r * 0.35, by - r * 2.05, r * 0.8, '⚡', { cor: '#e63946', apagado: p.sup < 1 && p.st <= 0, brilha: p.sup >= 1, nome: 'SUPER' }); c.strokeStyle = '#ffe08a'; c.lineWidth = 5; c.beginPath(); c.arc(rx - r * 0.35, by - r * 2.05, r * 0.86, -HP, -HP + TAU * (p.st > 0 ? p.st / 2.6 : p.sup)); c.stroke(); }
     if (D.formas.length) { const x = dt ? rx - r * 3.85 : sa.l + r + 10, y = dt ? by + r * 0.24 : by - r * 2.35; K.botao(c, 'troca', x, y, r * 0.76, D.forma ? '🥷' : '🔄', { cor: '#b8ff5a', brilha: p.novo > 0, nome: 'TROCAR' }); if (p.novo > 0) K.emoji(c, '👇', x, y - r * 1.35 + Math.sin(tempo * 8) * 6, 34); }
   }
-  S.api = function () { return { D: D, p: p, nin: nin, bolas: bolas, caixas: caixas, toldos: toldos, casas: casas, prendas: prendas, sala: sala, meus: meus, troca: troca, ganha: ganha, fase: fase, vaga: vaga, chefe: chefe, levou: levou, rel: rel, vivos: vivos, vista: vista, salta: function (n, v) { D.n = n; nova(); if (v) { vaga = v; faz(); } } }; };
+  S.api = function () { return { D: D, p: p, nin: nin, caidos: caidos, bolas: bolas, caixas: caixas, toldos: toldos, casas: casas, prendas: prendas, sala: sala, meus: meus, troca: troca, ganha: ganha, fase: fase, vaga: vaga, chefe: chefe, levou: levou, rel: rel, vivos: vivos, vista: vista, salta: function (n, v) { D.n = n; nova(); if (v) { vaga = v; faz(); } } }; };
   G.scenes.relampago = S;
 })();
