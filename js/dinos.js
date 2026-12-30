@@ -6,7 +6,8 @@
      G.dino.rexpe(c, o)     o mesmo Tiranossauro de pé, a andar (f, k, boca, baixa)
      G.dino.brachio(c, o)   Braquiossauro: a cabeça vai a (o.hx, o.hy)
      G.dino.trice(c, o)     Triceratops        G.dino.ptera(c, o)   Pteranodonte, a bater as asas
-     G.dino.cacador(c, tipo, o)  os lutadores d'O Carnotauro: tipo carno, trex, espino ou raptor      G.dino.anquilo(c, o)
+     G.dino.cacador(c, tipo, o)  os lutadores d'O Carnotauro: tipo carno, trex, espino, raptor, paqui, alo ou giga
+     G.dino.anquilo(c, o)        G.dino.estego(c, o)
    Todos virados para a direita e com os pés em (0,0); quem chama faz translate/scale. */
 (function () {
   const TAU = Math.PI * 2, memo = {};
@@ -124,7 +125,8 @@
   /* ---------- OS LUTADORES d'O Carnotauro (js/carnotauro.js) ----------
      Um só corpo de caçador em duas patas para quatro modelos (M): as medidas mudam, a pose é a mesma.
      o = { f, k, t, boca 0..1, inc -1..1 (inclina o corpo: 1 cabeça em baixo), est 0..1 (estica o pescoço),
-           cauda -1..1 (levanta ou baixa a cauda), deita 0..1, dorme, cor } */
+           cauda -1..1 (levanta ou baixa a cauda), deita 0..1, dorme, cor,
+           costas(c): desenha o que leva às costas, com (0,0) em cima do lombo } */
   function dentes(c, x0, y0, x1, y1, n, h) {
     c.fillStyle = '#fffaf0';
     for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, m = (a + b) / 2, hh = h * (0.7 + 0.45 * ((i * 7) % 3) / 2); c.beginPath(); c.moveTo(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a); c.lineTo(x0 + (x1 - x0) * m - 0.8, y0 + (y1 - y0) * m + hh); c.lineTo(x0 + (x1 - x0) * b, y0 + (y1 - y0) * b); c.fill(); }
@@ -163,7 +165,23 @@
     queixo(c, cor, o.boca || 0, 0, 4, 32, 4.5); c.fillStyle = tom(cor, 0.55); for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(-2 - i * 3, -10 + i * 2); c.lineTo(-17 - i * 2, -18 + i * 6); c.lineTo(-7 - i * 2, -4 + i * 2); c.fill(); }
     c.fillStyle = grad(c, -13, 7, cor); c.beginPath(); c.moveTo(-13, 0); c.bezierCurveTo(-13, -12, -2, -15, 7, -12); c.bezierCurveTo(16, -8, 24, -8, 32, -5); c.bezierCurveTo(37, -2, 36, 3, 32, 3.4); c.bezierCurveTo(20, 3, 10, 6, 0, 7); c.bezierCurveTo(-8, 8, -13, 5, -13, 0); c.closePath(); c.fill(); dentes(c, 10, 4.6, 32, 3.2, 7, 3); olho(c, 5, -6, 3.2, '#ffd23f', o.dorme || (o.t || 0) % 3.9 < 0.11, cor);
   }
+  function cabPaqui(c, cor, o) {      // o Paquicefalossauro: um capacete de osso com bicos à volta
+    queixo(c, cor, (o.boca || 0) * 0.7, 2, 8, 30, 6); c.fillStyle = grad(c, -14, 12, cor); c.beginPath(); c.moveTo(-14, 2); c.bezierCurveTo(-15, -14, -2, -18, 10, -14); c.bezierCurveTo(22, -9, 32, -5, 35, 2); c.quadraticCurveTo(36, 9, 28, 9); c.quadraticCurveTo(8, 12, -6, 11); c.quadraticCurveTo(-14, 10, -14, 2); c.closePath(); c.fill();
+    const g = c.createLinearGradient(0, -36, 0, -8); g.addColorStop(0, '#f2dcae'); g.addColorStop(1, '#b98d55'); c.fillStyle = g; c.beginPath(); c.moveTo(-15, -6); c.bezierCurveTo(-22, -36, 18, -42, 21, -10); c.quadraticCurveTo(4, -15, -15, -6); c.fill(); c.fillStyle = '#e8cf9c'; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(-15 + i * 1.2, -7 + i * 4, 3.2, 0, TAU); c.fill(); } for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(24 + i * 4, -8 + i * 2.6, 2.2, 0, TAU); c.fill(); }
+    c.fillStyle = '#1d1712'; c.beginPath(); c.ellipse(31, -1, 1.6, 1, 0.4, 0, TAU); c.fill(); olho(c, 8, -5, 4, '#d9862b', o.dorme || (o.t || 0) % 4.2 < 0.11, cor);
+  }
+  function cabAlo(c, cor, o) {      // o Alossauro e o Giganotossauro: focinho comprido e cristas por cima dos olhos
+    queixo(c, cor, o.boca || 0, 2, 10, 66, 10); c.fillStyle = grad(c, -28, 14, cor); c.beginPath(); c.moveTo(-22, 0); c.bezierCurveTo(-24, -24, 0, -30, 20, -24); c.bezierCurveTo(42, -22, 62, -19, 73, -9); c.bezierCurveTo(78, -1, 75, 7, 70, 8); c.bezierCurveTo(46, 7, 18, 12, 0, 15); c.bezierCurveTo(-13, 17, -22, 12, -22, 0); c.closePath(); c.fill(); dentes(c, 20, 9.4, 70, 7.6, 10, 7);
+    c.fillStyle = o.crista || '#d9552f'; c.beginPath(); c.moveTo(4, -24); c.quadraticCurveTo(10, -42, 27, -23); c.closePath(); c.fill(); c.beginPath(); c.moveTo(28, -23); c.quadraticCurveTo(46, -27, 64, -15); c.quadraticCurveTo(46, -18, 28, -19); c.fill();
+    c.fillStyle = 'rgba(30,18,10,.2)'; c.beginPath(); c.ellipse(41, -7, 12, 6, 0.1, 0, TAU); c.fill(); c.fillStyle = '#1d1712'; c.beginPath(); c.ellipse(67, -8, 2.6, 1.6, 0.6, 0, TAU); c.fill(); olho(c, 15, -14, 4.4, '#f0b429', o.dorme || (o.t || 0) % 4.6 < 0.11, cor);
+  }
   const MODELOS = {
+    paqui: { alt: 74, w: 15, cor: '#7f8f52', barriga: '#efe6c0', riscas: '#48562a', cab: cabPaqui, hs: 1.1, braco: 15,
+      esp: [[-150, -12, 2], [-112, -14, 6.5], [-74, -11, 12.5], [-36, -6, 19], [0, -4, 21], [28, -10, 18.5], [46, -28, 12.5], [55, -46, 10], [61, -54, 9.4]] },
+    alo: { alt: 86, w: 19, cor: '#9a7a3c', barriga: '#f0dfb4', riscas: '#54381a', cab: cabAlo, hs: 0.92, braco: 22, bossas: true,
+      esp: [[-190, -14, 2], [-146, -16, 8], [-100, -13, 16], [-52, -8, 24], [-4, -4, 29], [32, -9, 27], [56, -27, 21], [70, -48, 17], [79, -59, 15.5]] },
+    giga: { alt: 95, w: 24, cor: '#7a3f4e', barriga: '#ecd3b8', riscas: '#3d1a28', cab: cabAlo, hs: 1.18, braco: 21, bossas: true,
+      esp: [[-204, -14, 2], [-158, -17, 9], [-106, -14, 20], [-52, -8, 30], [0, -4, 36], [38, -10, 34], [62, -30, 27], [77, -51, 22], [86, -61, 20]] },
     carno: { alt: 86, w: 20, cor: '#a34a30', barriga: '#f0d6b0', riscas: '#5e2417', cab: cabCarno, hs: 1.02, braco: 9, bossas: true,
       esp: [[-184, -14, 2], [-142, -16, 8.5], [-98, -13, 17], [-52, -8, 24.5], [-6, -4, 27], [30, -8, 25], [54, -25, 21], [67, -46, 17.5], [76, -58, 16]] },
     trex: { alt: 94, w: 25, cor: '#66603f', barriga: '#dccfa0', riscas: '#33301c', cab: cabRex, hs: 1, braco: 17, bossas: true,
@@ -195,11 +213,25 @@
       const p = new Path2D(); p.moveTo(cima[0][0], cima[0][1] + 6); macia(p, v, false); for (let i = 6; i >= 0; i--) p.lineTo(cima[i][0], cima[i][1] + 8); p.closePath(); const g = c.createLinearGradient(0, -h - 100, 0, -h); g.addColorStop(0, '#e8955a'); g.addColorStop(0.55, M.vela); g.addColorStop(1, tom(cor, 0.8)); c.fillStyle = g; c.fill(p); c.strokeStyle = 'rgba(70,28,14,.5)'; c.lineWidth = 2.6; v.forEach(function (q, i) { if (i && i < 6) { c.beginPath(); c.moveTo(cima[i][0], cima[i][1]); c.lineTo(q[0], q[1] + 5); c.stroke(); } });
     }
     if (M.penas) { c.fillStyle = tom(cor, 0.52); for (let i = 0; i < 7; i++) { const u = i / 7, a = pts[0], b = pts[2], x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; c.beginPath(); c.moveTo(x + 14, y); c.lineTo(x - 14, y - 11); c.lineTo(x - 16, y + 11); c.fill(); } }
-    corpo(c, pts, cor, M.barriga, M.riscas);
+    corpo(c, pts, cor, o.barriga || M.barriga, o.riscas || M.riscas); if (o.costas) { const a = pts[4], b = pts[3]; c.save(); c.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - (a[2] + b[2]) / 2); c.rotate(Math.atan2(a[1] - a[2] - b[1] + b[2], a[0] - b[0])); o.costas(c); c.restore(); }      // o que leva às costas
     if (M.bossas) { c.fillStyle = tom(cor, 0.62); for (let i = 1; i < n - 1; i++) for (let j = 0; j < 3; j++) { const u = j / 3, a = pts[i], b = pts[i + 1], r = a[2] + (b[2] - a[2]) * u, x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l; c.beginPath(); c.arc(x + nx * r * 0.98, y + ny * r * 0.98, 2 + r * 0.05, 0, TAU); c.fill(); if (r > 14) { c.globalAlpha *= 0.5; c.beginPath(); c.arc(x + nx * r * 0.3 + 5, y + ny * r * 0.3, 2.2, 0, TAU); c.fill(); c.globalAlpha /= 0.5; } } }
     c.save(); c.translate(P[0] + 3, P[1] - 2); c.rotate(inc * 0.42 - d * 0.42 - (o.boca || 0) * 0.16 + (o.cab || 0)); c.scale(M.hs, M.hs); M.cab(c, cor, o); c.restore();
     braco(0, 0, cor, 0); perna(c, -6, y1, L(y1), f, k, cor, M.w); if (M.penas) { c.strokeStyle = '#1c1610'; c.lineWidth = 2.4; c.beginPath(); c.arc(9 + Math.sin(f) * 14 * k, -8, 5, Math.PI, TAU); c.stroke(); }
     c.restore();
+  }
+  // o Estegossauro: duas filas de placas e quatro espinhos na cauda (o.cauda: -1 no ar, 1 no chão)
+  function estego(c, o) {
+    const cor = o.cor || '#6f8a5c', esc = tom(cor, 0.68), f = o.f || 0, k = o.k || 0, t = o.t || 0, d = o.deita || 0, q = o.cauda === undefined ? 0 : o.cauda, osso = '#efe2bd'; c.save(); c.translate(0, d * 26);
+    const l = function (x, y, g, fa, cr) { const s = Math.sin(f + fa) * 13 * k, p = -7 - d * 20; tubo(c, x, y, x - 3 + s * 0.5, y * 0.5, g, g * 0.68, cr); tubo(c, x - 3 + s * 0.5, y * 0.5, x + s, p, g * 0.68, g * 0.6, cr); c.fillStyle = cr; c.beginPath(); c.ellipse(x + s + 2, p + 2, g * 0.85, 6, 0, 0, TAU); c.fill(); };
+    l(-32, -66, 21, 0, esc); l(58, -42, 14, Math.PI, esc);
+    const x3 = -196, y3 = -52 + q * (q < 0 ? 72 : 36) + Math.sin(t * 1.4) * 3 * (1 - Math.abs(q)), P = [[x3, y3, 3], [-162, (y3 - 58) / 2 - 2, 7], [-122, -66 + q * 8, 12], [-84, -78, 20], [-40, -88, 32], [4, -84, 36], [44, -66, 29], [74, -48, 18], [98, -36 + (o.inc || 0) * 8, 11], [114, -30 + (o.inc || 0) * 12, 9]];
+    const placa = function (x, y, s, a, cr) { c.save(); c.translate(x, y); c.rotate(a); const g = c.createLinearGradient(0, -s * 1.5, 0, 0); g.addColorStop(0, '#e2894a'); g.addColorStop(1, cr); c.fillStyle = g; c.beginPath(); c.moveTo(-s * 0.36, 6); c.quadraticCurveTo(-s * 0.8, -s * 0.7, 0, -s * 1.5); c.quadraticCurveTo(s * 0.8, -s * 0.7, s * 0.36, 6); c.closePath(); c.fill(); c.strokeStyle = 'rgba(80,35,15,.4)'; c.lineWidth = 1.6; c.stroke(); c.restore(); };
+    const fila = function (u, cr, m) { for (let i = 0; i < 9; i++) { const w = i + u, j = Math.min(8, 1 + Math.floor(w * 0.88)), v = w * 0.88 - Math.floor(w * 0.88), a = P[j], b = P[Math.min(9, j + 1)], x = a[0] + (b[0] - a[0]) * v, y = a[1] + (b[1] - a[1]) * v - (a[2] + (b[2] - a[2]) * v) * 0.86, s = 9 + 20 * Math.exp(-Math.pow((x + 22) / 62, 2)); placa(x, y, s * m, Math.atan2(b[1] - a[1], b[0] - a[0]) * 0.7, cr); } };
+    fila(0.45, '#7c4527', 0.95); c.fillStyle = tom(osso, 0.75); [[2, 0], [16, 0]].forEach(function (z) { c.beginPath(); c.moveTo(x3 + z[0] - 4, y3); c.lineTo(x3 + z[0] - 20, y3 - 30); c.lineTo(x3 + z[0] + 5, y3); c.fill(); });
+    corpo(c, P, cor, '#eadfb8', tom(cor, 0.6)); fila(0, '#94532d', 1);
+    c.fillStyle = osso; [[0, 1], [14, 1]].forEach(function (z) { c.beginPath(); c.moveTo(x3 + z[0] - 4, y3 - 2); c.lineTo(x3 + z[0] - 32, y3 - 22); c.lineTo(x3 + z[0] + 4, y3 + 4); c.fill(); });
+    l(-48, -68, 24, Math.PI, cor); l(44, -44, 15.5, 0, cor);
+    c.save(); c.translate(118, -31 + (o.inc || 0) * 12); c.rotate((o.inc || 0) * 0.4 + Math.sin(t * 1.5) * 0.04); queixo(c, cor, (o.boca || 0) * 0.6, 2, 5, 24, 4.5); c.fillStyle = grad(c, -12, 9, cor); c.beginPath(); c.moveTo(-11, 3); c.bezierCurveTo(-11, -11, 2, -13, 11, -9); c.bezierCurveTo(22, -6, 32, -4, 32, 2); c.quadraticCurveTo(30, 7, 22, 7); c.quadraticCurveTo(4, 10, -11, 3); c.closePath(); c.fill(); c.fillStyle = tom(cor, 0.5); c.beginPath(); c.moveTo(24, -5); c.quadraticCurveTo(34, -3, 31, 5); c.lineTo(25, 6); c.closePath(); c.fill(); olho(c, 7, -3, 2.8, '#7a4a1c', o.dorme || t % 4.4 < 0.11, cor); c.restore(); c.restore();
   }
   function clamp01(v) { return Math.max(0, Math.min(1, v)); }
   // o Anquilossauro: um tanque baixo, com placas de osso e uma maça na ponta da cauda (o.cauda: -1 no ar, 1 no chão)
@@ -218,5 +250,5 @@
     c.fillStyle = osso; [[-9, -10, -23, -20], [-9, 5, -20, 16]].forEach(function (z) { c.beginPath(); c.moveTo(z[0] - 3, z[1] - 4); c.lineTo(z[2], z[3]); c.lineTo(z[0] + 7, z[1] + 4); c.fill(); }); for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(-3 + i * 8, -14 + i * i * 0.9, 5, 3, 0.2, 0, TAU); c.fill(); }
     c.fillStyle = '#1d1712'; c.beginPath(); c.ellipse(34, -1, 1.8, 1.2, 0.4, 0, TAU); c.fill(); olho(c, 13, -4, 3.4, '#8a5a22', o.dorme || t % 4.5 < 0.11, cor); c.restore(); c.restore();
   }
-  G.dino = { cacador: cacador, anquilo: anquilo, maia: maia, rex: rex, rexpe: rexpe, brachio: brachio, trice: trice, ptera: ptera, tom: tom, tubo: tubo };
+  G.dino = { cacador: cacador, estego: estego, anquilo: anquilo, maia: maia, rex: rex, rexpe: rexpe, brachio: brachio, trice: trice, ptera: ptera, tom: tom, tubo: tubo };
 })();
