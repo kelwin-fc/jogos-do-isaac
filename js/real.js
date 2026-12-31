@@ -41,7 +41,8 @@
     const grande = w > W * 0.45, tq = c.getTransform(), cartao = grande && (Math.abs(tq.e) < 1 || cantos) && px > W * 0.012 && px + w < W * 0.988, q = cartao ? null : R.material(c.fillStyle, w / dpr, h / dpr, grande, reto || cantos && !grande, (py + h / 2) / H, redondo && !reto && ops === 1); if (!q) return; R.graos++;
     const t = c.getTransform(), l = Math.hypot(t.a, t.b) || 1, u = dpr * q.u, alfa = c.globalAlpha, estilo = c.fillStyle, par = grande && !reto && Math.abs(t.e) < 1 && py < H * 0.62 ? 0.3 : 1, ox = grande ? t.e - (Math.abs(t.e) < 1 ? R.camX * dpr * par : 0) : px + w / 2, oy = grande ? t.f - (Math.abs(t.f) < 1 ? R.camY * dpr * par : 0) : py + h / 2;
     if (grande && Math.abs(t.b) < 0.01) P.setTransform.call(c, u, 0, 0, u, ox, oy); else P.setTransform.call(c, t.a / l * u, t.b / l * u, -t.b / l * u, t.a / l * u, ox, oy); c.globalAlpha = alfa * q.f; c.fillStyle = R.padrao(c, q.m); pinta(t); P.setTransform.call(c, t); c.globalAlpha = alfa; c.fillStyle = estilo;
-    if (grande && reto && q.m === 'relva' && py > H * 0.25 && h > 26 * dpr && Math.abs(t.b) < 0.01) R.franja(c, px, py, w, estilo, ox, dpr, alfa);
+    if (grande && reto && q.m === 'relva' && py > H * 0.25 && h > 26 * dpr && Math.abs(t.b) < 0.01) { R.franja(c, px, py, w, estilo, ox, dpr, alfa); if (ox) R.tufos(c, px, py, w, h, estilo, ox, dpr, alfa); }
+    if (grande && q.m === 'agua' && !R.espelhou && R.aguaLisa && py > H * 0.24 && h > 24 * dpr && Math.abs(t.b) < 0.01) { R.espelhou = true; c.save(); if (!reto) P.clip.call(c); R.espelha(c, px, py, w, h, 0.42); c.restore(); }
   }
   function encheCaminho() { P.fill.call(c); }
   function grao() { veste(x0, y0, x1 - x0, y1 - y0, false, encheCaminho); }
@@ -55,6 +56,8 @@
     const f = c.fillStyle, w = x1 - x0, h = y1 - y0; if (typeof f !== 'string' || w < 40 * dpr || w < h * 1.25 || (y0 + y1) / 2 > H * 0.74 || c.globalCompositeOperation !== 'source-over') return false; const a = f === '#ffffff' ? 1 : f.slice(0, 19) === 'rgba(255, 255, 255,' ? parseFloat(f.slice(19)) : 0; if (a < 0.4) return false;
     const t = c.getTransform(), X = (x0 + x1) / 2, Y = (y0 + y1) / 2 + h * 0.1, q = c.globalAlpha; P.setTransform.call(c, 1, 0, 0, 1, 0, 0); nuvemReal(c, X, Y, w / 2.7, q * a); P.setTransform.call(c, t); c.globalAlpha = q; return true;
   }
+  // um disco amarelo muito claro, lá em cima, é o sol
+  function solDeCor() { const f = c.fillStyle; if (typeof f !== 'string' || f.charCodeAt(0) !== 35) return false; const q = R.hsl(f); return q.l > 0.72 && q.s > 0.45 && q.h > 32 && q.h < 62; }
   function opaca() { const f = c.fillStyle; return typeof f === 'string' && f.charCodeAt(0) === 35 && c.globalCompositeOperation === 'source-over' && !c.shadowBlur; }
 
   // desenha noutra folha com a mesma luz
@@ -87,7 +90,7 @@
       if (R.real && !R.painel && !R.plastico && ops === 1 && redondo && R.folhagem && R.copa(c, x0, y0, x1, y1, dpr)) { pintado = true; return; }
       if (R.real && !R.painel && !R.plastico && ops > 2 && circs.length === ops && circs.every(function (q) { return R.copa(c, q[0], q[1], q[2], q[3], dpr); })) { pintado = true; return; }      // várias bolas verdes juntas são uma árvore
       if (R.real && !R.painel && !R.plastico && ops > 2 && circs.length === ops && nuvemDeBolas()) { pintado = true; return; }
-      P.fill.call(c); if (!R.activa) return; pintado = true; if (!ops) return; const op = opaca(); if (!R.raso && op) ilumina(1); if (R.real && !R.painel && !R.plastico && (op || c.fillStyle.cor) && c.globalCompositeOperation === 'source-over') grao();
+      P.fill.call(c); if (!R.activa) return; pintado = true; if (R.real && !R.painel && c.canvas === R.tela0) { if (c.shadowBlur > 0) R.acende(x0, y0, x1, y1, c.shadowColor); else if (ops === 1 && redondo && !R.sol && y1 < H * 0.5 && x1 - x0 > 34 * dpr && x1 - x0 < 130 * dpr && solDeCor()) R.sol = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }; } if (!ops) return; const op = opaca(); if (!R.raso && op) ilumina(1); if (R.real && !R.painel && !R.plastico && (op || c.fillStyle.cor) && c.globalCompositeOperation === 'source-over') grao();
     });
     // as passagens de cor guardam a cor do meio, para se saber de que material são
     ['createLinearGradient', 'createRadialGradient'].forEach(function (n) { const o = P[n]; troca(n, function (a, b, d, e, f, h) { const g = n === 'createLinearGradient' ? o.call(c, a, b, d, e) : o.call(c, a, b, d, e, f, h); if (R.real && !R.painel) { const cs = []; g.addColorStop = function (p, cor) { CanvasGradient.prototype.addColorStop.call(g, p, cor); cs.push(cor); g.cor = cs.every(function (q) { return q.charCodeAt(0) === 35 || q.slice(0, 4) === 'rgb('; }) ? cs[cs.length >> 1] : null; g.cores = cs; }; } return g; }); });
@@ -112,6 +115,7 @@
 
   // o sol: um disco quente com o brilho à volta, sem cara
   function solReal(k, x, y, r) {
+    if (R.real && k === c) { const t = k.getTransform(); R.sol = { x: t.a * x + t.e, y: t.d * y + t.f }; }
     if (!brilho) { brilho = document.createElement('canvas'); brilho.width = brilho.height = 256; const b = brilho.getContext('2d'), g = b.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, '#fffef6'); g.addColorStop(0.2, '#fff8d8'); g.addColorStop(0.235, 'rgba(255,238,170,.72)'); g.addColorStop(0.45, 'rgba(255,220,130,.24)'); g.addColorStop(1, 'rgba(255,205,110,0)'); b.fillStyle = g; b.fillRect(0, 0, 256, 256); }
     k.drawImage(brilho, x - r * 4.6, y - r * 4.6, r * 9.2, r * 9.2);
   }

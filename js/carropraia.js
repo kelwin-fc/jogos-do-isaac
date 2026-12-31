@@ -294,7 +294,7 @@
   /* ---------- desenhar a praia ---------- */
   function mar(c, W, H, hor, areia, t) {
     const k = clamp((relogio / limite - 0.45) / 0.6, 0, 1), g = c.createLinearGradient(0, 0, 0, hor); g.addColorStop(0, mix([80, 170, 240], [90, 60, 140], k)); g.addColorStop(1, mix([215, 243, 255], [255, 180, 120], k)); c.fillStyle = g; c.fillRect(0, 0, W, hor + 2); G.gfx.sun(c, W * 0.78, hor * lerp(0.4, 0.86, k), Math.min(W, H) * 0.06, t); G.gfx.cloud(c, W * 0.25 + Math.sin(t * 0.1) * 20, hor * 0.45, 30, 0.85);
-    c.fillStyle = '#2f9bd6'; c.fillRect(0, hor, W, areia - hor + 14); for (let i = 0; i < 5; i++) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2 + i * 0.6; c.beginPath(); const y = lerp(hor + 6, areia - 8, i / 5); for (let x = 0; x <= W + 16; x += 16) c.lineTo(x, y + Math.sin(x * 0.03 + t * (1 + i * 0.2) + i * 2) * 3); c.stroke(); }
+    c.fillStyle = '#2f9bd6'; c.fillRect(0, hor, W, areia - hor + 14); if (G.real && G.real.espelho) G.real.espelho(c, hor, 0, W, areia + 14, 0.5); for (let i = 0; i < 5; i++) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2 + i * 0.6; c.beginPath(); const y = lerp(hor + 6, areia - 8, i / 5); for (let x = 0; x <= W + 16; x += 16) c.lineTo(x, y + Math.sin(x * 0.03 + t * (1 + i * 0.2) + i * 2) * 3); c.stroke(); }
     c.fillStyle = '#f2dfa3'; c.beginPath(); c.moveTo(0, H); c.lineTo(0, areia); for (let x = 0; x <= W + 16; x += 16) c.lineTo(x, areia + Math.sin(x * 0.02 + t * 0.8) * 5); c.lineTo(W, H); c.closePath(); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 5; c.beginPath(); for (let x = 0; x <= W + 16; x += 16) c.lineTo(x, areia + Math.sin(x * 0.02 + t * 0.8) * 5); c.stroke();
   }
   function menino(c, x, y, h, t, o) {

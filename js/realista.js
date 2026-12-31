@@ -10,6 +10,14 @@
      R.actor(c, caixa, fn, o)   desenha alguém numa folha à parte, ilumina-o e põe-lhe a sombra no chão
      R.textura(nome)    imagem que se repete: grao, asfalto, pedra, filme, pocas, reboco
      R.macio(cor)       bola de luz ou de fumo sem beira
+   As cinco técnicas dos motores 3D, à maneira de um canvas 2D (pedido do pai, 2026-12-31):
+     - instâncias: R.tufos semeia ervas, flores e pedrinhas no chão e R.copa tem várias copas, tudo de poucos moldes;
+     - materiais PBR: relevo() tira a altura de cada textura e dá-lhe luz e brilho conforme a rugosidade (PBR);
+     - reflexos planos: R.espelha vira ao contrário o que está por cima da água, com ondas (automático só nos jogos com aguaLisa em CENAS;
+       R.espelho(c, y, x0, x1, fundo) para o jogo chamar quando já desenhou as personagens);
+     - brilho do que tem luz própria: o que se pinta com shadowBlur, ou R.brilha(c, x, y, r, cor, f);
+     - luz volumétrica: raiosSol, a partir do sol (R.sol), tapados pelo que estiver à frente.
+   Reflexos e raios só no nível 2: se o aparelho não aguenta, são os primeiros a sair.
    Os jogos da Nicole ficam sempre no modo normal. Nos de Lego não há grão, porque são de plástico. */
 (function () {
   const R = G.real, TAU = Math.PI * 2;
@@ -62,7 +70,18 @@
   R.aquece = function () { if (G.modo !== 'realista') return; const n = Object.keys(FAZ).find(function (k) { return !feitas[k]; }); if (n) { R.textura(n); setTimeout(R.aquece, 120); } };
   setTimeout(R.aquece, 900);
   const feitas = G.cofre({}), padroes = G.cofre({}), macios = G.cofre({});
-  R.textura = function (n) { return feitas[n] || (feitas[n] = FAZ[n]()); };
+  // [relevo, brilho]: quanto mais brilho, menos rugoso
+  const PBR = { folhas: [1.5, 0.05], terra: [1.5, 0.05], areia: [1.2, 0.12], rocha: [1.3, 0.12], casca: [1.5, 0.04], madeira: [0.9, 0.2], pedra: [1.1, 0.12], asfalto: [0.9, 0.22], reboco: [1, 0], neve: [0.8, 0.3] };
+  function relevo(q, p) {      // a altura tira-se da própria textura; daí sai para onde está virado cada ponto e quanta luz apanha
+    const N = q.width, m = N - 1, b = q.getContext('2d'), s = b.getImageData(0, 0, N, N).data, h = new Float32Array(N * N), f = tela(N, N), g = f.getContext('2d'), o = g.createImageData(N, N), d = o.data; let i;
+    for (i = 0; i < h.length; i++) { const l = (s[i * 4] * 0.3 + s[i * 4 + 1] * 0.59 + s[i * 4 + 2] * 0.11) / 255; h[i] = 0.5 + (l - 0.5) * s[i * 4 + 3] / 255; }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const nx = (h[y * N + ((x - 1) & m)] - h[y * N + ((x + 1) & m)]) * p[0] * 2.4, ny = (h[((y - 1) & m) * N + x] - h[((y + 1) & m) * N + x]) * p[0] * 2.4, k = 1 / Math.sqrt(nx * nx + ny * ny + 1), luz = (-0.34 * nx - 0.68 * ny + 0.65) * k - 0.65, e = Math.max(0, (-0.19 * nx - 0.37 * ny + 0.91) * k), v = luz * 150 + (Math.pow(e, 28) - 0.071) * p[1] * 255;
+      i = (y * N + x) * 4; if (v > 0) { d[i] = 255; d[i + 1] = 249; d[i + 2] = 230; d[i + 3] = Math.min(130, v); } else { d[i] = 10; d[i + 1] = 12; d[i + 2] = 28; d[i + 3] = Math.min(150, -v); }
+    }
+    g.putImageData(o, 0, 0); b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.drawImage(f, 0, 0); return q;
+  }
+  R.textura = function (n) { return feitas[n] || (feitas[n] = PBR[n] ? relevo(FAZ[n](), PBR[n]) : FAZ[n]()); };
   R.padrao = function (c, n) { return padroes[n] || (padroes[n] = c.createPattern(R.textura(n), 'repeat')); };
   R.macio = function (cor) {
     if (macios[cor]) return macios[cor]; const q = tela(64, 64), b = q.getContext('2d'), g = b.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.35, 'rgba(0,0,0,.62)'); g.addColorStop(0.7, 'rgba(0,0,0,.16)'); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -78,11 +97,11 @@
   /* ---------------- que material é ---------------- */
   // cada cena pode dizer o que é: folhagem (as bolas verdes são copas), semCeu, e trocar materiais { verde: 'folhas' }
   const CENAS = R.cenas = {
-    flight: { grande: 'liso' }, luaencolhida: { grande: 'liso' }, ginastica: { grande: 'rocha' }, motas: { semAgua: true, folhagem: true },
-    jungle: { folhagem: true }, aranha: { folhagem: true }, lutador: { folhagem: true }, navefoguetoes: { folhagem: true }, carros: { folhagem: true }, drone: { folhagem: true }, leopardos: { folhagem: true },
-    dragaorobo: { folhagem: true }, casaarvore: { folhagem: true, madeira: true }, morcegos: { semNuvens: true }, bowling: { semNuvens: true, semEstrelas: true }, zumbido: { semNuvens: true }, pistolas: { seco: true }, pocoes: { folhagem: true }, velociraptor: { folhagem: true, semAgua: true }, viagem: { folhagem: true }, chita: { folhagem: true, copaMax: 110 }, lobinhos: { folhagem: true, copaMax: 110 }, policias: { folhagem: true }, carrosvoadores: { folhagem: true, copaMax: 130 }, carropraia: { folhagem: true }, mundo: { folhagem: true }, salvadores: { folhagem: true }
+    ash: { aguaLisa: true }, flight: { grande: 'liso' }, luaencolhida: { grande: 'liso' }, ginastica: { grande: 'rocha' }, motas: { semAgua: true, folhagem: true },
+    jungle: { folhagem: true }, aranha: { folhagem: true }, lutador: { folhagem: true }, navefoguetoes: { folhaMax: 150, aguaLisa: true, folhagem: true }, carros: { folhagem: true }, drone: { folhagem: true }, leopardos: { folhagem: true },
+    dragaorobo: { folhagem: true }, casaarvore: { folhagem: true, madeira: true }, morcegos: { semNuvens: true }, bowling: { semNuvens: true, semEstrelas: true }, zumbido: { semNuvens: true }, pistolas: { seco: true }, pocoes: { folhagem: true }, velociraptor: { folhagem: true, semAgua: true }, repteis: { folhagem: true, semAgua: true }, viagem: { folhagem: true }, chita: { folhagem: true, copaMax: 110 }, lobinhos: { folhagem: true, copaMax: 110 }, policias: { folhagem: true }, carrosvoadores: { folhagem: true, copaMax: 130 }, carropraia: { folhagem: true }, mundo: { folhagem: true }, salvadores: { folhagem: true }
   }; let afina = {};
-  R.arruma = function (nome) { afina = CENAS[nome] || {}; R.folhagem = !!afina.folhagem; if (afina.semCeu) R.ceuFeito = true; };
+  R.arruma = function (nome) { afina = CENAS[nome] || {}; R.folhagem = !!afina.folhagem; R.aguaLisa = !!afina.aguaLisa; if (afina.semCeu) R.ceuFeito = true; };
   // quem desenha em medidas do ecrã diz aqui onde vai a câmara (em pontos do ecrã)
   R.segue = function (x, y) { R.camX = x || 0; R.camY = y || 0; };
   const cores = {};
@@ -105,7 +124,7 @@
       if (q.h > 14 && q.h < 64) return q.l > 0.58 ? mat('areia', 0.75, 0.5) : mat('terra', 0.9, 0.5); return mat('rocha', 0.4, 0.5);
     }
     if (claro) return null; if (Math.min(w, h) < 20) return mat('liso', 0.7, 0.36);
-    if (verde && R.folhagem && !reto) return mat('folhas', 0.85, 0.36); if (q.h > 12 && q.h < 46 && q.s > 0.15 && q.s < 0.75 && q.l < 0.5 && Math.max(w / h, h / w) > 1.7 && !bola) return mat('casca', 0.7, 0.36);
+    if (verde && R.folhagem && !reto && q.h < (afina.folhaMax || 172)) return mat('folhas', 0.85, 0.36); if (q.h > 12 && q.h < 46 && q.s > 0.15 && q.s < 0.75 && q.l < 0.5 && Math.max(w / h, h / w) > 1.7 && !bola) return mat('casca', 0.7, 0.36);
     if (q.s < 0.14 && q.l < 0.75 && !reto && Math.min(w, h) > 24) return mat('rocha', 0.55, 0.36); return mat(Math.min(w, h) > 70 ? 'grao' : 'liso', 0.8, 0.36);
   };
   // a beira de cima de um relvado: fios de relva
@@ -114,12 +133,32 @@
     const cor = typeof estilo === 'string' ? estilo : (estilo.cores || [])[0] || estilo.cor, p = hsl(cor).p; let v = franjas[cor]; if (!v) { v = franjas[cor] = tela(512, 40); const b = v.getContext('2d'), r = acaso(39); b.lineCap = 'round'; for (let i = 0; i < 620; i++) { const X = r() * 512, l = 8 + r() * r() * 26, d = (r() - 0.5) * 13, k = 0.6 + r() * 0.62; b.strokeStyle = 'rgb(' + p.map(function (z) { return Math.round(Math.min(255, z * k)); }) + ')'; b.lineWidth = 1.1 + r() * 1.3; [-512, 0, 512].forEach(function (o) { b.beginPath(); b.moveTo(X + o, 41); b.quadraticCurveTo(X + o + d * 0.2, 40 - l * 0.6, X + o + d, 40 - l); b.stroke(); }); } }
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = alfa; const lw = 256 * dpr, lh = 20 * dpr, i0 = Math.floor((Math.max(0, x) - ox) / lw); for (let X = ox + i0 * lw; X < Math.min(x + w, c.canvas.width); X += lw) c.drawImage(v, X, y - lh + 3 * dpr, lw + 1, lh); c.restore();
   };
+  // ervas, flores e pedrinhas espalhadas no chão: poucos moldes, muitas cópias, sempre no mesmo sítio do mundo
+  const moldes = G.cofre({});
+  function sorte(i, j) { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); }
+  function molde(cor) {
+    if (moldes[cor]) return moldes[cor]; const p = hsl(cor).p, r = acaso(77), v = function (k, m) { return 'rgb(' + p.map(function (z, i) { return Math.round(Math.max(0, Math.min(255, z * k + (m || 0) * [1, 1, 0.3][i]))); }) + ')'; };
+    return (moldes[cor] = [0, 1, 2, 3, 4, 5, 6, 7].map(function (n) {
+      const q = tela(96, 80), b = q.getContext('2d'); b.lineCap = 'round'; const P = CanvasRenderingContext2D.prototype; b.fillStyle = 'rgba(8,14,10,.22)'; b.beginPath(); b.ellipse(48, 74, n > 5 ? 15 : 24, 4.5, 0, 0, TAU); P.fill.call(b);
+      if (n > 5) { [[44, 68, 13, 8], [58, 71, 7, 5]].forEach(function (e, i) { if (i && n === 7) return; const g = b.createRadialGradient(e[0] - 4, e[1] - 5, 1, e[0], e[1], e[2] * 1.2); g.addColorStop(0, '#d6d3cb'); g.addColorStop(0.5, '#98948b'); g.addColorStop(1, '#4e4b47'); b.fillStyle = g; b.beginPath(); b.ellipse(e[0], e[1], e[2], e[3], 0, 0, TAU); b.fill(); }); return q; }
+      const m = n < 3 ? 26 : 13; for (let i = 0; i < m; i++) { const x = 48 + (r() - 0.5) * 30, l = 20 + r() * (n === 1 ? 46 : 30), d = (r() - 0.5) * 34; b.strokeStyle = v(0.55 + i / m * 0.75, i / m * 26); b.lineWidth = 1.6 + r() * 1.8; b.beginPath(); b.moveTo(x, 75); b.quadraticCurveTo(x + d * 0.2, 75 - l * 0.65, x + d, 75 - l); b.stroke(); }
+      if (n > 2) for (let i = 0; i < 3; i++) { const x = 32 + i * 15 + r() * 6, y = 36 + r() * 16, c1 = ['#ffffff', '#ffd84a', '#e9a6d8'][n - 3]; b.strokeStyle = v(0.7); b.lineWidth = 1.8; b.beginPath(); b.moveTo(48, 75); b.quadraticCurveTo(x, 64, x, y); b.stroke(); b.fillStyle = c1; for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; b.beginPath(); b.ellipse(x + Math.cos(a) * 4, y + Math.sin(a) * 3, 3, 2.2, a, 0, TAU); b.fill(); } b.fillStyle = '#d98f1e'; b.beginPath(); b.arc(x, y, 2.2, 0, TAU); b.fill(); }
+      return q;
+    }));
+  }
+  R.tufos = function (c, x, y, w, h, estilo, ox, dpr, alfa) {
+    const cor = typeof estilo === 'string' ? estilo : (estilo.cores || [])[0] || estilo.cor, m = molde(cor), passo = 58 * dpr, X0 = Math.max(0, x), X1 = Math.min(c.canvas.width, x + w); c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    for (let j = 0, dy = 20; j < 6; j++, dy += 17 + j * 7) { const yy = y + dy * dpr; if (dy * dpr > h || yy > c.canvas.height + 20 * dpr) break; const e = (0.3 + j * 0.075) * dpr; for (let i = Math.floor((X0 - ox) / passo) - 1; i <= (X1 - ox) / passo + 1; i++) { const a = sorte(i, j); if (a > 0.5) continue; const n = a < 0.27 ? Math.floor(a * 11) : a < 0.4 ? 3 + Math.floor((a - 0.27) * 23) : a < 0.44 ? 6 + (i & 1) : 1, X = ox + (i + sorte(j, i)) * passo, s = e * (0.8 + sorte(i + 9, j) * 0.45); c.globalAlpha = alfa * 0.94; c.drawImage(m[Math.min(7, n)], X - 48 * s, yy - 75 * s, 96 * s, 80 * s); } }
+    c.restore();
+  };
+
   // uma bola verde de uma árvore passa a ser uma copa com folhas e beira irregular
   const copas = G.cofre({});
   R.copa = function (c, x0, y0, x1, y1, dpr) {
-    const e = c.fillStyle, cor = typeof e === 'string' ? (e.charCodeAt(0) === 35 ? e : null) : e.cor, w = x1 - x0, h = y1 - y0; if (!cor || Math.min(w, h) < 15 * dpr || w > (afina.copaMax || 400) * dpr || c.globalCompositeOperation !== 'source-over') return false; const q = hsl(cor); if (q.h < 66 || q.h > 176 || q.s < 0.14 || q.l > 0.72) return false;
-    let v = copas[cor]; if (!v) {
-      v = copas[cor] = tela(200, 200); const b = v.getContext('2d'), r = acaso(Math.round(q.h * 7 + q.l * 900) + 3), p = q.p, k0 = function (k) { return 'rgb(' + p.map(function (z, i) { return Math.round(Math.max(0, Math.min(255, z * k + (k > 1 ? (k - 1) * [46, 52, 10][i] : 0)))); }) + ')'; }; b.fillStyle = k0(0.5); b.beginPath(); b.arc(100, 100, 74, 0, TAU); b.fill();
+    const e = c.fillStyle, cor = typeof e === 'string' ? (e.charCodeAt(0) === 35 ? e : null) : e.cor, w = x1 - x0, h = y1 - y0; if (!cor || Math.min(w, h) < 15 * dpr || w > (afina.copaMax || 400) * dpr || c.globalCompositeOperation !== 'source-over') return false; const q = hsl(cor); if (q.h < 66 || q.h > (afina.folhaMax || 176) || q.s < 0.14 || q.l > 0.72) return false;
+    const M = c.getTransform(), esc = Math.hypot(M.a, M.b), vr = Math.abs(esc / dpr - 1) < 0.002 ? 0 : Math.round(w / esc * 7) % 4, id = cor + vr;      // o tamanho em medidas do jogo não muda: a mesma copa é sempre igual
+    let v = copas[id]; if (!v) {
+      v = copas[id] = tela(200, 200); const b = v.getContext('2d'), r = acaso(Math.round(q.h * 7 + q.l * 900) + 3 + vr * 611), p = q.p, k0 = function (k) { return 'rgb(' + p.map(function (z, i) { return Math.round(Math.max(0, Math.min(255, z * k + (k > 1 ? (k - 1) * [46, 52, 10][i] : 0)))); }) + ')'; }; b.fillStyle = k0(0.5); b.beginPath(); b.arc(100, 100, 74, 0, TAU); b.fill();
       for (let i = 0; i < 1500; i++) { const a = r() * TAU, d = Math.pow(r(), 0.55) * 92, X = 100 + Math.cos(a) * d, Y = 100 + Math.sin(a) * d, luz = 0.5 + i / 1500 * 0.4 + (-Math.cos(a) * 0.25 - Math.sin(a) * 0.85) * d / 92 * 0.42; b.save(); b.translate(X, Y); b.rotate(r() * TAU); b.fillStyle = k0(luz + (r() - 0.5) * 0.24); b.beginPath(); b.ellipse(0, 0, 7.4, 3.6, 0, 0, TAU); b.fill(); b.restore(); }
     }
     const t = c.getTransform(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(v, x0 - w * 0.05, y0 - h * 0.05, w * 1.1, h * 1.1); c.setTransform(t); return true;
@@ -133,7 +172,25 @@
     c.restore(); return true;
   };
 
-  R.novoQuadro = function () { R.quadros++; usadas = 0; R.focos.length = 0; };
+  R.novoQuadro = function () { R.quadros++; usadas = 0; R.focos.length = 0; R.sol = null; R.acesos.length = 0; R.espelhou = false; };
+
+  /* ---------------- água que reflete ---------------- */
+  const vidro = tela(8, 8), cv = vidro.getContext('2d');
+  // (px, py, w, h) em pontos do ecrã: a água. Vira ao contrário o que já está pintado por cima dela
+  R.espelha = function (c, px, py, w, h, forca) {
+    const q = c.canvas, dpr = q.width / Math.max(1, G.W); if (R.nivel < 2 || c !== q.getContext('2d') || q !== R.tela0) return; const X = Math.max(0, px), l = Math.min(q.width, px + w) - X, alt = Math.min(h, q.height - py, q.height * 0.5); if (l < 40 * dpr || alt < 16 * dpr || py < 50 * dpr) return;
+    const sw = Math.ceil(l / 2), sh = Math.ceil(alt / 2), src = Math.min(py, alt * 1.35), t = performance.now() / 1000; if (vidro.width < sw || vidro.height < sh) { vidro.width = Math.max(vidro.width, sw); vidro.height = Math.max(vidro.height, sh); }
+    cv.setTransform(1, 0, 0, -1, 0, sh); cv.globalCompositeOperation = 'copy'; cv.drawImage(q, X, py - src, l, src, 0, 0, sw, sh); cv.setTransform(1, 0, 0, 1, 0, 0); cv.globalCompositeOperation = 'destination-in'; const g = cv.createLinearGradient(0, 0, 0, sh); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(0.5, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); cv.fillStyle = g; cv.fillRect(0, 0, sw, sh);
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = forca || 0.5; c.globalCompositeOperation = 'source-over'; const n = Math.min(44, Math.ceil(sh / 3)); for (let i = 0; i < n; i++) { const u = i / n, y0 = Math.floor(u * sh), y1 = Math.floor((i + 1) / n * sh), dx = (Math.sin(t * 2.1 + i * 0.9) + Math.sin(t * 1.3 - i * 0.37)) * (0.8 + u * 5) * dpr; if (y1 > y0) c.drawImage(vidro, 0, y0, sw, y1 - y0, X + dx, py + y0 * 2, l, (y1 - y0) * 2); }
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.5; const p = R.macio('rgb(255,250,225)'); for (let i = 0; i < 16; i++) { const a = sorte(i, 5), v = Math.sin(t * (1.2 + a) + i * 2.3); if (v < 0.35) continue; const s = (5 + a * 13) * v * dpr; c.drawImage(p, X + ((sorte(i, 9) + t * 0.006) % 1) * l - s, py + (0.05 + sorte(i, 3) * 0.7) * alt, s * 2, 2.6 * dpr); } c.restore();
+  };
+  // em medidas do jogo, depois de desenhar as personagens
+  R.espelho = function (c, y, x0, x1, fundo, forca) { if (!R.real || R.painel) return; const M = c.getTransform(); R.espelha(c, M.a * x0 + M.e, M.d * y + M.f, (x1 - x0) * M.a, (fundo - y) * M.d, forca); };
+
+  /* ---------------- o que tem luz própria ---------------- */
+  R.acesos = [];
+  R.acende = function (X0, Y0, X1, Y1, cor, f) { if (R.acesos.length > 48 || X1 < 0 || Y1 < 0) return; const q = hsl(cor); if (q.l < 0.34) return; const p = q.p.map(function (v) { return Math.min(255, Math.round(v / 32) * 32); }); R.acesos.push([(X0 + X1) / 2, (Y0 + Y1) / 2, X1 - X0, Y1 - Y0, 'rgb(' + p + ')', f || 1]); };
+  R.brilha = function (c, x, y, r, cor, f) { if (!R.real || R.painel || c.canvas !== R.tela0) return; const M = c.getTransform(), X = M.a * x + M.c * y + M.e, Y = M.b * x + M.d * y + M.f, s = Math.hypot(M.a, M.b) * r; R.acende(X - s, Y - s, X + s, Y + s, cor, f); };
   function cresce(q, w, h) { if (q.width < w || q.height < h) { q.width = Math.max(q.width, Math.ceil(w / 64) * 64); q.height = Math.max(q.height, Math.ceil(h / 64) * 64); return true; } return false; }
   // caixa: { x, y (os pés), l, r, t, b } em medidas do jogo. o: { chao: y do chão onde cai a sombra, sombra: false, beira: 0..1 }
   R.actor = function (c, q, fn, o) {
@@ -175,6 +232,18 @@
 
   /* ---------------- a câmara: brilho, contraste e grão ---------------- */
   const p4 = tela(8, 8), p5 = tela(8, 8), c5 = p5.getContext('2d'), p16 = tela(8, 8), c4 = p4.getContext('2d'), c16 = p16.getContext('2d');
+  // raios de sol: a claridade à volta do sol estica-se para fora; o que está à frente tapa-a
+  const rA = tela(8, 8), rB = tela(8, 8), cA = rA.getContext('2d'), cB = rB.getContext('2d');
+  function raiosSol(c, W, H, novo, forca) {
+    const s = R.sol, w = Math.ceil(W / 8), h = Math.ceil(H / 8); if (!s) return; if (rA.width !== w || rA.height !== h) { novo = true; rA.width = rB.width = w; rA.height = rB.height = h; } const X = s.x / 8, Y = s.y / 8;
+    if (novo) {
+      cA.setTransform(1, 0, 0, 1, 0, 0); cA.globalAlpha = 1; cA.globalCompositeOperation = 'copy'; cA.drawImage(p4, 0, 0, w, h); cA.globalCompositeOperation = 'saturation'; cA.fillStyle = '#808080'; cA.fillRect(0, 0, w, h); cA.globalCompositeOperation = 'color-burn'; cA.fillStyle = '#5c5c5c'; cA.fillRect(0, 0, w, h);      // só fica o que é mesmo claro: o sol e a volta dele, não o céu todo
+      cA.globalCompositeOperation = 'multiply'; cA.fillStyle = s.cor || '#ffdc9a'; cA.fillRect(0, 0, w, h);
+      cA.globalCompositeOperation = 'destination-in'; const g = cA.createRadialGradient(X, Y, 0, X, Y, Math.max(w, h) * 0.34); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.3, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); cA.fillStyle = g; cA.fillRect(0, 0, w, h);
+      for (let i = 0; i < 4; i++) { const k = 1 + 0.1 * (1 << i); cB.setTransform(1, 0, 0, 1, 0, 0); cB.globalAlpha = 0.52; cB.globalCompositeOperation = 'copy'; cB.drawImage(rA, 0, 0); cB.globalCompositeOperation = 'lighter'; cB.setTransform(k, 0, 0, k, X - X * k, Y - Y * k); cB.drawImage(rA, 0, 0); cA.setTransform(1, 0, 0, 1, 0, 0); cA.globalCompositeOperation = 'copy'; cA.drawImage(rB, 0, 0); }
+    }
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, 0.42 * forca * (s.f || 1)); c.drawImage(rA, 0, 0, W, H);
+  }
   R.camara = function (c, forca) {
     if (R.nivel < 1) return; const W = c.canvas.width, H = c.canvas.height, w = Math.ceil(W / 6), h = Math.ceil(H / 6), w2 = Math.ceil(W / 20), h2 = Math.ceil(H / 20);
     let novo = R.quadros % 2 === 0; if (p4.width !== w || p4.height !== h) { novo = true; p4.width = p5.width = w; p4.height = p5.height = h; p16.width = w2; p16.height = h2; } c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
@@ -183,7 +252,8 @@
       c.globalAlpha = 0.3 * forca; c.globalCompositeOperation = 'soft-light'; c.drawImage(p5, 0, 0, W, H);
       if (novo) { c4.globalCompositeOperation = 'copy'; c4.drawImage(p5, 0, 0); c4.globalCompositeOperation = 'multiply'; c4.drawImage(p5, 0, 0); c4.drawImage(p5, 0, 0); c4.drawImage(p5, 0, 0);       // só fica o que é mesmo claro
         c16.globalCompositeOperation = 'copy'; c16.drawImage(p4, 0, 0, w2, h2); }
-      c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.14 * forca; c.drawImage(p16, 0, 0, W, H); c.globalAlpha = 0.06 * forca; c.drawImage(p4, 0, 0, W, H);
+      const nt = 1 + (R.luz ? R.luz.noite * 1.6 : 0); raiosSol(c, W, H, novo, forca); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.14 * forca * nt; c.drawImage(p16, 0, 0, W, H); c.globalAlpha = 0.06 * forca * nt; c.drawImage(p4, 0, 0, W, H);
+      for (const a of R.acesos) { const l = Math.min(a[2], W * 0.5) * 0.9 + 26 * W / G.W, k = Math.min(a[3], H * 0.5) * 0.9 + 26 * W / G.W; c.globalAlpha = Math.min(0.8, 0.3 * a[5] * nt); c.drawImage(R.macio(a[4]), a[0] - l, a[1] - k, l * 2, k * 2); }
     }
     c.globalCompositeOperation = 'source-over'; c.globalAlpha = 0.2; c.translate(-Math.random() * 256, -Math.random() * 256); c.fillStyle = R.padrao(c, 'filme'); c.fillRect(0, 0, W + 256, H + 256); c.restore();
   };

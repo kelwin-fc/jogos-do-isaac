@@ -2329,6 +2329,7 @@
     const g = c.createLinearGradient(0, SUP, 0, FUNDO);
     g.addColorStop(0, '#48cae4'); g.addColorStop(0.5, '#0096c7'); g.addColorStop(1, '#023e8a');
     c.fillStyle = g; c.fillRect(sx0, SUP, w, FUNDO - SUP);
+    if (G.real && G.real.espelho) G.real.espelho(c, SUP, sx0, x1, SUP + 190, 0.45);
     // raios de sol dentro de água
     c.fillStyle = 'rgba(255,255,255,0.07)';
     for (let xx = Math.floor(sx0 / 300) * 300; xx < x1; xx += 300) { c.beginPath(); c.moveTo(xx + Math.sin(t + xx) * 20, SUP); c.lineTo(xx + 80, SUP); c.lineTo(xx + 220, FUNDO); c.lineTo(xx + 120, FUNDO); c.closePath(); c.fill(); }
