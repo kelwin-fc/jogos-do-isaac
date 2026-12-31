@@ -134,6 +134,7 @@
     if (!A.ctx) return;
     const t0 = A.ctx.currentTime;
     if (k <= 0.005 || !A.on) {
+      if (A.pneuGain) A.pneuGain.gain.setTargetAtTime(0, t0, 0.05);
       if (A.engGain) A.engGain.gain.setTargetAtTime(0.0001, t0, 0.1);
       return;
     }
@@ -149,6 +150,20 @@
     }
     A.eng.frequency.setTargetAtTime(48 + 135 * k, t0, 0.07);
     A.engGain.gain.setTargetAtTime(0.03 + 0.05 * k, t0, 0.09);
+  };
+
+  // os pneus a chiar: chama-se todos os frames com k = 0..1; solto = neve ou terra, onde só se ouve raspar
+  A.pneusSet = function (k, solto) {
+    if (!A.ctx) return; const t0 = A.ctx.currentTime; if (!A.on || k < 0.02) { if (A.pneuGain) A.pneuGain.gain.setTargetAtTime(0, t0, 0.07); return; }
+    if (!A.pneuGain) {
+      const x = A.ctx, n = x.sampleRate * 2, b = x.createBuffer(1, n, x.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const r = x.createBufferSource(); r.buffer = b; r.loop = true; const gan = function (v) { const g = x.createGain(); g.gain.value = v; return g; }, fil = function (t, f, q) { const g = x.createBiquadFilter(); g.type = t; g.frequency.value = f; g.Q.value = q; return g; };
+      A.pneuGain = gan(0); A.pneuGain.connect(A.master); A.pneuTom = gan(0.5); const corta = fil('lowpass', 3000, 0.6); A.pneuTom.connect(corta); corta.connect(A.pneuGain);
+      // duas borrachas quase afinadas, com a altura a tremer ao acaso: é isso que faz o chiar
+      const treme = fil('lowpass', 26, 0.7), fundo = gan(420); r.connect(treme); treme.connect(fundo); A.pneuOsc = [1, 1.127].map(function (m) { const o = x.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 820 * m; fundo.connect(o.frequency); o.connect(A.pneuTom); o.start(); return o; });
+      A.pneuRaspa = gan(1); const f = fil('bandpass', 1500, 0.8); r.connect(f); f.connect(A.pneuRaspa); A.pneuRaspa.connect(A.pneuGain); r.start();
+    }
+    A.pneuOsc.forEach(function (o, i) { o.frequency.setTargetAtTime((700 + 300 * k) * (i ? 1.127 : 1), t0, 0.08); }); A.pneuTom.gain.setTargetAtTime(solto ? 0 : 0.42, t0, 0.05); A.pneuRaspa.gain.setTargetAtTime(solto ? 1.5 : 0.7, t0, 0.05); A.pneuGain.gain.setTargetAtTime(0.03 + 0.13 * k, t0, 0.05);
   };
 
   // tique da barra de força (frequência sobe com a força 0..1)
