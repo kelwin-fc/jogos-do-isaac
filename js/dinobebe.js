@@ -359,6 +359,7 @@
   const CEL = 0.62;
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue((cam ? cam.x * cam.k : 0), 0);      // as texturas do chão andam com o mundo
     const sa = K.desenha(), W = G.W, H = G.H, cor = CORES[corI][0]; if (!cam) return; ceu(c, t);
     const x0 = cam.x - W / 2 / cam.k, x1 = cam.x + W / 2 / cam.k, yb = cam.y + H / 2 / cam.k + 20;
     c.save(); c.translate(W / 2, H / 2); c.scale(cam.k, cam.k); c.translate(-cam.x, -cam.y);

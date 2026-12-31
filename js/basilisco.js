@@ -240,6 +240,7 @@
   function visivel(x, m) { return Math.abs(x - cam.x) < G.W / z / 2 + (m || 80); }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(cam.x * z, cam.y * z);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, sa = K.desenha(), deit = W > H; z = deit ? clamp(H / 470, 0.7, 1.7) : clamp(W / 500, 0.7, 1.7);
     mata(c, W, H, t);
     const x0 = cam.x - W / z / 2 - 20, x1 = cam.x + W / z / 2 + 20, nv = tela(0, 0).y, passo = Math.max(10, 12 / z);

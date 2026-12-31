@@ -294,6 +294,7 @@
   };
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camX, 0);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, GY = H * 0.8;
     // céu
     const g = c.createLinearGradient(0, 0, 0, H);

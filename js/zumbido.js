@@ -1032,6 +1032,7 @@
      DESENHAR
      ===================================================================== */
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camx * k, 0);      // as texturas do chão andam com o mundo
     if (vista === 'tras') desenhaTras(c, t);
     else if (vista === 'cima') desenhaCimaV(c, t);
     else desenhaLado(c, t);

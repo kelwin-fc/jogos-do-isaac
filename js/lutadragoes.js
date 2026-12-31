@@ -2571,6 +2571,7 @@
   }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camx * k, 0);      // as texturas do chão andam com o mundo
     if (fase === 'cidade') desenhaCidade(c, t);
     else if (fase === 'casa') desenhaCasa(c, t);
     else if (fase === 'dono') desenhaDonoCena(c, t);

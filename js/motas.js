@@ -920,6 +920,7 @@
      DESENHAR — cena
      ===================================================================== */
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camx * k, -camy * k);      // as texturas do chão andam com o mundo
     if (podio) { desenhaPodio(c, t); desenhaBotoes(c, t); desenhaPartsEcra(c); return; }
     if (vista === 'tras') desenhaTras(c, t);
     else if (vista === 'cima') desenhaCima(c, t);

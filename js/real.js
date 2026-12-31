@@ -18,7 +18,8 @@
     if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b;
   }
   function quadro(x, y, rx, ry) { ponto(x - rx, y - ry); ponto(x + rx, y - ry); ponto(x - rx, y + ry); ponto(x + rx, y + ry); }
-  function limpa() { m = null; x0 = y0 = 1e9; x1 = y1 = -1e9; ops = 0; redondo = false; pintado = false; }
+  let circs = [], cantos = false;      // cantos: caixa de cantos redondos, um cartão ou um botão
+  function limpa() { circs.length = 0; cantos = false; m = null; x0 = y0 = 1e9; x1 = y1 = -1e9; ops = 0; redondo = false; pintado = false; }
 
   function ilumina(forca) {
     const w = x1 - x0, h = y1 - y0, min = (R.nivel > 1 ? 9 : 26) * dpr;
@@ -29,11 +30,21 @@
     c.globalAlpha = alfa * forca; c.fillStyle = bola ? luzRedonda : luzPlana; P.fill.call(c);
     P.setTransform.call(c, t); c.globalAlpha = alfa; c.fillStyle = estilo;
   }
-  // modo realista: grão do material, preso à forma (js/realista.js)
-  function grao(forca) {
-    const w = x1 - x0, h = y1 - y0, min = R.minGrao * dpr; if (R.liso2 || w < min || h < min || R.nivel < 1 || R.graos > 200 || R.raso || x1 < 0 || y1 < 0 || x0 > W || y0 > H || (w > W * 0.7 && h > H * 0.7)) return;
-    R.graos++; const t = c.getTransform(), l = Math.hypot(t.a, t.b) || 1, u = dpr * 0.36, alfa = c.globalAlpha, estilo = c.fillStyle;
-    P.setTransform.call(c, t.a / l * u, t.b / l * u, -t.b / l * u, t.a / l * u, (x0 + x1) / 2, (y0 + y1) / 2); c.globalAlpha = alfa * forca; c.fillStyle = R.padrao(c, 'grao'); P.fill.call(c); P.setTransform.call(c, t); c.globalAlpha = alfa; c.fillStyle = estilo;
+  // modo realista: cada superfície leva o seu material (js/realista.js escolhe pela cor e pelo tamanho).
+  // As formas pequenas levam-no preso a si; os chãos e os montes, preso ao mundo (R.camX para quem desenha em medidas do ecrã)
+  function veste(px, py, w, h, reto, pinta) {
+    const min = R.minGrao * dpr; if (R.liso2 || w < min || h < min || R.nivel < 1 || R.graos > 220 || px + w < 0 || py + h < 0 || px > W || py > H) return;
+    const grande = w > W * 0.45, tq = c.getTransform(), cartao = grande && (Math.abs(tq.e) < 1 || cantos) && px > W * 0.012 && px + w < W * 0.988, q = cartao ? null : R.material(c.fillStyle, w / dpr, h / dpr, grande, reto || cantos && !grande, (py + h / 2) / H, redondo && !reto && ops === 1); if (!q) return; R.graos++;
+    const t = c.getTransform(), l = Math.hypot(t.a, t.b) || 1, u = dpr * q.u, alfa = c.globalAlpha, estilo = c.fillStyle, par = grande && !reto && Math.abs(t.e) < 1 && py < H * 0.62 ? 0.3 : 1, ox = grande ? t.e - (Math.abs(t.e) < 1 ? R.camX * dpr * par : 0) : px + w / 2, oy = grande ? t.f - (Math.abs(t.f) < 1 ? R.camY * dpr * par : 0) : py + h / 2;
+    if (grande && Math.abs(t.b) < 0.01) P.setTransform.call(c, u, 0, 0, u, ox, oy); else P.setTransform.call(c, t.a / l * u, t.b / l * u, -t.b / l * u, t.a / l * u, ox, oy); c.globalAlpha = alfa * q.f; c.fillStyle = R.padrao(c, q.m); pinta(t); P.setTransform.call(c, t); c.globalAlpha = alfa; c.fillStyle = estilo;
+    if (grande && reto && q.m === 'relva' && py > H * 0.25 && h > 26 * dpr && Math.abs(t.b) < 0.01) R.franja(c, px, py, w, estilo, ox, dpr, alfa);
+  }
+  function encheCaminho() { P.fill.call(c); }
+  function grao() { veste(x0, y0, x1 - x0, y1 - y0, false, encheCaminho); }
+  // uma sombra desenhada com uma elipse escura passa a ser macia
+  function sombraMacia() {
+    const f = c.fillStyle; if (!redondo || ops !== 1 || typeof f !== 'string' || f.slice(0, 13) !== 'rgba(0, 0, 0,' || y1 - y0 > (x1 - x0) * 0.62 || c.globalCompositeOperation !== 'source-over') return false; const a = parseFloat(f.slice(13)); if (!(a > 0.02 && a < 0.62)) return false;
+    const t = c.getTransform(), q = c.globalAlpha, w = (x1 - x0) * 0.72, h = (y1 - y0) * 0.85, x = (x0 + x1) / 2, y = (y0 + y1) / 2; P.setTransform.call(c, 1, 0, 0, 1, 0, 0); c.globalAlpha = Math.min(1, q * a * 2.1); P.drawImage.call(c, R.macio('rgb(6,8,22)'), x - w, y - h, w * 2, h * 2); P.setTransform.call(c, t); c.globalAlpha = q; return true;
   }
   function opaca() { const f = c.fillStyle; return typeof f === 'string' && f.charCodeAt(0) === 35 && c.globalCompositeOperation === 'source-over' && !c.shadowBlur; }
 
@@ -43,7 +54,7 @@
     const antes = c; c = folha; limpa(); try { fn(folha); } finally { c = antes; limpa(); }
   };
   R.prepara = function (ctx) {
-    c = ctx; P = CanvasRenderingContext2D.prototype; limpa(); enfeita();
+    c = ctx; R.tela0 = c.canvas; P = CanvasRenderingContext2D.prototype; limpa(); enfeita();
     const sol = G.gfx.sun, nuvem = G.gfx.cloud;
     G.gfx.sun = function (k, x, y, r, t) { if (R.activa && k === c) solReal(k, x, y, r); else sol(k, x, y, r, t); };
     G.gfx.cloud = function (k, x, y, s, a) { if (R.activa && k === c) nuvemReal(k, x, y, s, a); else nuvem(k, x, y, s, a); };
@@ -54,25 +65,34 @@
     const folha = c, troca = function (nome, f) { folha[nome] = f; };
     troca('beginPath', function () { if (R.activa) limpa(); P.beginPath.call(c); });
     ['moveTo', 'lineTo'].forEach(function (n) { const o = P[n]; troca(n, function (x, y) { if (R.activa) { ponto(x, y); ops++; } o.call(c, x, y); }); });
-    troca('arc', function (x, y, r, a, b, s) { if (R.activa) { quadro(x, y, r, r); ops++; redondo = Math.abs(b - a) > 6.2; } P.arc.call(c, x, y, r, a, b, !!s); });
+    troca('arc', function (x, y, r, a, b, s) { if (R.activa) { quadro(x, y, r, r); ops++; redondo = Math.abs(b - a) > 6.2; if (R.real && redondo) { const t = c.getTransform(), l = Math.hypot(t.a, t.b) * r, X = t.a * x + t.c * y + t.e, Y = t.b * x + t.d * y + t.f; circs.push([X - l, Y - l, X + l, Y + l]); } } P.arc.call(c, x, y, r, a, b, !!s); });
     troca('ellipse', function (x, y, rx, ry, q, a, b, s) { if (R.activa) { const co = Math.cos(q), si = Math.sin(q); quadro(x, y, Math.hypot(rx * co, ry * si), Math.hypot(rx * si, ry * co)); ops++; redondo = Math.abs(b - a) > 6.2; } P.ellipse.call(c, x, y, rx, ry, q, a, b, !!s); });
-    troca('arcTo', function (a, b, d, e, r) { if (R.activa) { ponto(a, b); ponto(d, e); ops++; } P.arcTo.call(c, a, b, d, e, r); });
+    troca('arcTo', function (a, b, d, e, r) { if (R.activa) { ponto(a, b); ponto(d, e); ops++; cantos = true; } P.arcTo.call(c, a, b, d, e, r); });
     troca('quadraticCurveTo', function (a, b, x, y) { if (R.activa) { ponto((a + x) / 2, (b + y) / 2); ponto(x, y); ops++; } P.quadraticCurveTo.call(c, a, b, x, y); });
     troca('bezierCurveTo', function (a, b, d, e, x, y) { if (R.activa) { ponto((a + d) / 2, (b + e) / 2); ponto(x, y); ops++; } P.bezierCurveTo.call(c, a, b, d, e, x, y); });
     troca('rect', function (x, y, w, h) { if (R.activa) { ponto(x, y); ponto(x + w, y + h); ops++; } P.rect.call(c, x, y, w, h); });
-    if (P.roundRect) troca('roundRect', function (x, y, w, h, r) { if (R.activa) { ponto(x, y); ponto(x + w, y + h); ops++; } P.roundRect.call(c, x, y, w, h, r); });
+    if (P.roundRect) troca('roundRect', function (x, y, w, h, r) { if (R.activa) { ponto(x, y); ponto(x + w, y + h); ops++; cantos = true; } P.roundRect.call(c, x, y, w, h, r); });
     troca('fill', function (a, b) {
       if (a !== undefined) { if (b !== undefined) P.fill.call(c, a, b); else P.fill.call(c, a); return; }
-      P.fill.call(c); if (!R.activa) return; pintado = true; if (!ops) return; const op = opaca(); if (!R.raso && op) ilumina(1); if (R.real && !R.painel && !R.plastico && (op || R.mat)) grao(op ? 0.42 : R.mat);
+      if (R.real && !R.painel && ops === 1 && sombraMacia()) return;
+      if (R.real && !R.painel && !R.plastico && ops === 1 && redondo && R.folhagem && R.copa(c, x0, y0, x1, y1, dpr)) { pintado = true; return; }
+      if (R.real && !R.painel && !R.plastico && ops > 2 && circs.length === ops && circs.every(function (q) { return R.copa(c, q[0], q[1], q[2], q[3], dpr); })) { pintado = true; return; }      // várias bolas verdes juntas são uma árvore
+      P.fill.call(c); if (!R.activa) return; pintado = true; if (!ops) return; const op = opaca(); if (!R.raso && op) ilumina(1); if (R.real && !R.painel && !R.plastico && (op || c.fillStyle.cor) && c.globalCompositeOperation === 'source-over') grao();
     });
+    // as passagens de cor guardam a cor do meio, para se saber de que material são
+    ['createLinearGradient', 'createRadialGradient'].forEach(function (n) { const o = P[n]; troca(n, function (a, b, d, e, f, h) { const g = n === 'createLinearGradient' ? o.call(c, a, b, d, e) : o.call(c, a, b, d, e, f, h); if (R.real && !R.painel) { const cs = []; g.addColorStop = function (p, cor) { CanvasGradient.prototype.addColorStop.call(g, p, cor); cs.push(cor); g.cor = cs.every(function (q) { return q.charCodeAt(0) === 35 || q.slice(0, 4) === 'rgb('; }) ? cs[cs.length >> 1] : null; g.cores = cs; }; } return g; }); });
     troca('stroke', function (a) {
       if (a !== undefined) return P.stroke.call(c, a);
       if (R.activa && pintado && escuro(c.strokeStyle)) { const q = c.globalAlpha; c.globalAlpha = q * (R.real && !R.painel ? 0.16 : 0.5); P.stroke.call(c); c.globalAlpha = q; } else P.stroke.call(c);
     });
     troca('fillRect', function (x, y, w, h) {
-      P.fillRect.call(c, x, y, w, h); if (!R.activa || w <= 0 || h <= 0 || !opaca()) return;
+      P.fillRect.call(c, x, y, w, h); if (!R.activa || w <= 0 || h <= 0) return; const op = opaca(), real = R.real && !R.painel; if (!op && !(real && c.fillStyle.cor)) return;
       const t = c.getTransform(), lw = Math.hypot(t.a, t.b) * w, lh = Math.hypot(t.c, t.d) * h;
-      if (R.real && !R.painel && !R.plastico && R.nivel > 0 && R.graos <= 200 && !R.liso2 && !R.raso && lw > R.minGrao * dpr && lh > R.minGrao * dpr && lw < W * 0.7 && lh < H * 0.9) { R.graos++; const u = dpr * 0.36, l = Math.hypot(t.a, t.b), l2 = Math.hypot(t.c, t.d), e = c.fillStyle, q = c.globalAlpha; P.transform.call(c, u / l, 0, 0, u / l2, x, y); c.globalAlpha = q * 0.42; c.fillStyle = R.padrao(c, 'grao'); P.fillRect.call(c, 0, 0, lw / u, lh / u); P.setTransform.call(c, t); c.globalAlpha = q; c.fillStyle = e; }
+      if (real && c.globalCompositeOperation === 'source-over') {
+        const px = t.a * (x + w / 2) + t.c * (y + h / 2) + t.e - lw / 2, py = t.b * (x + w / 2) + t.d * (y + h / 2) + t.f - lh / 2; if (!R.ceuFeito && lw > W * 0.95 && lh > H * 0.3 && py < 3) { R.ceuFeito = true; if (R.ceu(c, W, H, Math.min(H, py + lh), dpr)) return; }
+        if (!R.plastico && !(lw > W * 0.45 && Math.abs(t.b) > 0.01)) { const g = lw > W * 0.45; ops = 0; veste(px, py, lw, lh, true, function () { const u = c.getTransform(), k = Math.hypot(u.a, u.b); if (g) P.fillRect.call(c, (px - u.e) / k, (py - u.f) / k, lw / k, lh / k); else P.fillRect.call(c, -lw / k / 2, -lh / k / 2, lw / k, lh / k); }); }
+      }
+      if (!op) return;
       if (lw < 14 * dpr || lh < 14 * dpr || lw > W * 0.5 || lh > H * 0.9 || lw > lh * 5) return;
       const alfa = c.globalAlpha, estilo = c.fillStyle; R.sombras++; P.transform.call(c, w, 0, 0, h, x, y); c.globalAlpha = alfa * 0.6; c.fillStyle = luzPlana; P.fillRect.call(c, 0, 0, 1, 1); P.setTransform.call(c, t); c.globalAlpha = alfa; c.fillStyle = estilo;
     });
@@ -97,7 +117,7 @@
   }
 
   // antes e depois de a cena se desenhar
-  R.liga = function (nome) { dpr = c.canvas.width / Math.max(1, G.W); W = c.canvas.width; H = c.canvas.height; R.sombras = 0; R.raso = false; R.activa = R.nivel > 0 && !FORA[nome]; R.real = R.activa && !!R.serve && R.serve(nome); R.plastico = R.real && R.liso(nome); R.painel = false; R.mat = 0; R.liso2 = 0; if (R.graos > 70) R.minGrao *= 1.12; R.graos = 0; R.luz = null; if (R.real) R.novoQuadro(); limpa(); };
+  R.liga = function (nome) { dpr = c.canvas.width / Math.max(1, G.W); W = c.canvas.width; H = c.canvas.height; R.sombras = 0; R.raso = false; R.activa = R.nivel > 0 && !FORA[nome]; R.real = R.activa && !!R.serve && R.serve(nome); R.plastico = R.real && R.liso(nome); R.painel = false; R.mat = 0; R.liso2 = 0; R.camX = R.camY = 0; R.ceuFeito = false; R.folhagem = false; if (R.graos > 70) R.minGrao *= 1.12; R.graos = 0; R.luz = null; if (R.real) { R.novoQuadro(); R.arruma(nome); } limpa(); };
   // o jogo acabou de pintar o mundo: passa a câmara por cima, e o painel e os botões ficam limpos
   R.antesDoPainel = function (k) { if (!R.real || R.painel || k !== c) return; R.painel = true; R.camara(c, 1); };
   R.desliga = function () {

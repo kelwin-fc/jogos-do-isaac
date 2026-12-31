@@ -519,6 +519,7 @@
   }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(cam.x * zoom, cam.y * zoom);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, z = Z();
     c.fillStyle = z.chao[0]; c.fillRect(0, 0, W, H);
     c.save();
@@ -532,7 +533,7 @@
     c.fillStyle = z.chao[1];
     for (let x = Math.floor(cam.x / q) * q; x < cam.x + vw; x += q)
       for (let y = Math.floor(cam.y / q) * q; y < cam.y + vh; y += q)
-        if (((x / q) + (y / q)) % 2 === 0 && x >= 0 && y >= 0 && x < MW && y < MH) c.fillRect(x, y, q, q);
+        if (!(G.real && G.real.real) && ((x / q) + (y / q)) % 2 === 0 && x >= 0 && y >= 0 && x < MW && y < MH) c.fillRect(x, y, q, q);
     c.strokeStyle = 'rgba(60,40,20,0.5)'; c.lineWidth = 14; c.strokeRect(-7, -7, MW + 14, MH + 14);
 
     // pedras

@@ -1789,6 +1789,7 @@
   }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(0, -cam);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H;
     drawGround(c, t);
     drawScenery(c, t);

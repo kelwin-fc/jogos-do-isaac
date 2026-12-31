@@ -673,6 +673,7 @@
 
   /* ---------- desenhar ---------- */
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camX * vscale(), camY * vscale());      // as texturas do chão andam com o mundo
     const vs = vscale(), v = vista();
     const x0 = camX - v.w / 2, y0 = camY - v.h / 2, x1 = x0 + v.w, y1 = y0 + v.h;
     c.fillStyle = '#76b85a'; c.fillRect(0, 0, G.W, G.H);

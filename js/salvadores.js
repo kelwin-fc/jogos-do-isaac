@@ -269,6 +269,7 @@
     const g = c.createLinearGradient(0, oy - 6, 0, H); g.addColorStop(0, T.chao[0]); g.addColorStop(1, T.chao[1]); c.fillStyle = g; c.fillRect(0, oy - 6, W, H - oy + 6); c.strokeStyle = tom(T.neve ? '#c4d4e6' : T.moita, 0.95); c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 46; i++) { const x = (((i * 137.5 - cx * s * (1 + (i % 4) * 0.08)) % (W + 60)) + W + 60) % (W + 60) - 30, y = oy + 8 + (i * 53) % Math.max(20, H - oy - 16), h = 6 + (i % 4) * 2 + (y - oy) * 0.05; c.moveTo(x - 4, y); c.lineTo(x - 6, y - h); c.moveTo(x, y); c.lineTo(x + 1, y - h * 1.3); c.moveTo(x + 4, y); c.lineTo(x + 7, y - h); } c.stroke();
   }
   S.draw = function (c, t) {
+    if (G.real) G.real.segue((cam ? cam.x : 0) * (G.W > G.H ? Math.min(G.H / 520, G.W / 1050) : Math.max(0.4, G.W / 860)), 0);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, sa = K.desenha(), dt = W > H, s = dt ? Math.min(H / 520, W / 1050) : Math.max(0.4, W / 860), oy = H * (dt ? 0.76 : 0.6), meio = W / s;
     if (fase === 'trata') { mesaDes(c, t, sa, W, H, dt); return; }
     const alvo = fase === 'chama' ? a.x + (dt ? meio * 0.24 : 0) : fase === 'acorda' ? p.x + meio * 0.24 : p.x + p.dir * meio * (forca >= 0 ? 0.33 : car.dentro ? 0.26 : 0.2); if (!cam) cam = { x: alvo }; cam.x = lerp(cam.x, alvo, fase === 'chama' ? 1 : 0.055); const cx = clamp(cam.x, meio / 2 - 160, L - meio / 2 + 160), tx = abana > 0 ? Math.sin(t * 60) * 8 * abana : 0;

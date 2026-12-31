@@ -787,6 +787,7 @@
   }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camX * zoom(), camY * zoom());      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, z = zoom();
     const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#7ec96f'); g.addColorStop(1, '#4aa96c');

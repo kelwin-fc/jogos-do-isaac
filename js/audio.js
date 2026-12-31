@@ -233,8 +233,10 @@
   }
   A.compoe = compoe;   // (para testar)
   A.tema = null;
+  // o Isaac pediu para tirar a música dos jogos (2026-12-31); os sons e as vozes ficam. Para voltar a haver: true
+  A.comMusica = false;
   A.startMusic = function () {
-    if (A.musicTimer) return;
+    if (!A.comMusica || A.musicTimer) return;
     A.musicTimer = setInterval(function () {
       if (!A.on || !A.ctx || A.semMusica || (window.G && G.paused)) return;   // nas histórias não há música, para se ouvir a leitura
       const step = A.musicStep++;

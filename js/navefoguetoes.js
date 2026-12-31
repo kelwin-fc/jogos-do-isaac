@@ -1043,6 +1043,7 @@
      DESENHAR
      ===================================================================== */
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camx * camk, 0);      // as texturas do chão andam com o mundo
     if (modo === 'dentro' && dentro) { desenhaDentro(c, t); desenhaHUD(c, t); desenhaBotoes(c, t); desenhaJoy(c); return; }
     const W = G.W, H = G.H, T = tema(Math.max(0, Math.floor(nave.x / L)));
     // o céu

@@ -344,6 +344,7 @@
   }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camX * zoom, 0);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, sa = K.desenha(), deitado = W > H; if (!zoom) zoom = 1;
     mundo(c, W, H, t); K.pinta(c);
     // energia, raios e o caminho até ao chefe

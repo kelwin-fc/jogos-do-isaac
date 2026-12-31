@@ -106,5 +106,6 @@
     c.save(); c.translate(nx, ny); c.rotate(d ? 0.08 : (o.come || 0) * 0.75 + (o.tonto || 0) * 0.3 - (o.alerta || 0) * 0.12); cabeca(c, e, { dorme: d, tonto: o.tonto, feliz: o.feliz }, t); c.restore();
     c.restore(); return { nx: nx, ny: ny };
   };
+  if (G.real && G.real.anima) G.bicho = G.real.anima(G.bicho, function (c, id) { const i = info(id), m = i.larg * 0.72 + 14; return { l: m, r: m, t: i.alt * 1.22 + 26, b: 20 }; });
   G.bicho.info = info; G.bicho.lista = Object.keys(E);
 })();

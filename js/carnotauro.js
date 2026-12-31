@@ -417,6 +417,7 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
   function estadoPose(b, t) { return { f: b.fase, k: clamp((b.vel || 0) / 210, 0, 1), t: t + (b.t0 || 0), boca: b.boca, inc: b.inc, est: b.est, cauda: b.cauda, deita: b.deita, garra: b.garra, dorme: (b.deita || 0) > 0.6 }; }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(cam.x * z, -cam.h * z);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, sa = K.desenha(), deit = W > H; fundo(c, W, H, t); terreno(c, W, H, t);
     for (const d of decor) if (visivel(d.x, 220) && d.tr) { const o = tela(d.x, chao(d.x) + 8); planta(c, d, o.x, o.y, d.s * z * 0.86); }
     if (fase !== 'corre' && fase !== 'capa') [-1, 1].forEach(function (l) { const o = tela(AX + l * 655, 0); c.save(); c.translate(o.x, o.y + 6 * z); pedregulho(c, 2.3 * z, 0.4, T.fogo ? '#5a4445' : '#8d7f6d'); c.restore(); });

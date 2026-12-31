@@ -1026,6 +1026,7 @@
   }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camX * camZ, camY * camZ);      // as texturas do chão andam com o mundo
     if (!car) return;
     const W = G.W, H = G.H;
     if (fase === 'podio') { desenhaPodio(c, t); return; }

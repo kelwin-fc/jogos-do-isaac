@@ -117,7 +117,7 @@
   /* ---------- 1. o Zás corre atrás das peças ---------- */
   function comecaCorre() {
     c0 = { x: 0, y: 0, vx: 0, vy: 0, chao: true, forca: 100, i: 0, fz: 0, mus: [], pinos: [], t: 0, tonto: 0, prox: 900, proxP: 300, alvo: null, apanhei: 0, saltos: 0, cola: 0, duplo: true, cansado: false, rasto: [] };
-    vai('corre'); novaFuga(900); K.banner('🏃 APANHA AS PEÇAS!', 1900); K.diz('As peças da nave estão a fugir! Corre, Zás! Carrega no turbo!', true);
+    vai('corre'); novaFuga(700); K.banner('🏃 APANHA AS PEÇAS!', 1900); K.diz('As peças da nave estão a fugir! Corre, Zás! Carrega no turbo!', true);
   }
   function novaFuga(d) { c0.alvo = { id: M.pecas[c0.i], x: c0.x + d, t: 0, y: 0, fuga: 0 }; }
   function atualizaCorre(dt) {
@@ -137,14 +137,14 @@
       if (q.y < m.h * 26 - 8) { m.ok = true; m.partido = true; q.tonto = 0.95; q.vx = 0; K.sfx('desmonta'); G.shake = 0.2; const o = noEcra(q.x, 30); K.explode(o.x, o.y, 26, [m.cor, '#2ec4b6', '#ffd23f', '#ff9f1c'], 320); K.banner(esc(['🧱 PUM! Salta os muros!', '🧱 OPS! Já me montei!', '🧱 Salta mais cedo!']), 900); }
     }
     for (const m of q.pinos) if (Math.abs(m.x - q.x) < 30 && Math.abs(m.y - q.y - 28) < 42) { m.ok = true; q.forca = Math.min(100, q.forca + 8); K.sfx('pop'); }
-    // a peça foge em cima de um carrinho de corda, às vezes aos saltinhos
+    // a peça foge em cima de um carrinho de corda, mais devagar do que o Zás sem turbo (o Isaac pediu mais fácil de apanhar), e espera se ele chocar
     if (a) {
-      a.t += dt; const lev = Math.min(660, 600 + duro() * 14 + q.i * 6), longe = a.x - q.x; a.x += (longe > 1250 ? q.vx * 0.9 : longe < 260 ? lev + 60 : lev) * dt; a.y = Math.abs(Math.sin(a.t * 5)) * 16;
-      if (a.x - q.x < 46 && q.y < 110) {
+      a.t += dt; const lev = Math.min(450, 380 + duro() * 8 + q.i * 3), longe = a.x - q.x; a.x += (q.tonto > 0 || q.vx < 300 ? 0 : longe > 850 ? Math.min(lev, q.vx * 0.5) : lev) * dt; a.y = Math.abs(Math.sin(a.t * 5)) * 16;
+      if (a.x - q.x < 80 && q.y < 150) {
         const o = noEcra(a.x, 40); K.explode(o.x, o.y, 30, [corDe(a.id), '#fff', '#ffd60a'], 330); K.sfx('star'); K.sfx('clic'); G.addStars(1); q.apanhei++; q.i++; q.forca = Math.min(100, q.forca + 30);
         K.banner('✅ ' + P[a.id].nome + '!', 1100); q.alvo = null; q.espera = 0.9; if (q.i >= M.pecas.length) { vai('correFim'); K.sfx('tada'); K.chuva(40); K.diz('Tens as peças todas! Vamos montar a nave!', true); }
       }
-    } else if (fase === 'corre' && (q.espera -= dt) <= 0) novaFuga(720);
+    } else if (fase === 'corre' && (q.espera -= dt) <= 0) novaFuga(560);
     const o = noEcra(q.x, q.y + 26); q.rasto.push({ wx: q.x, wy: q.y + 26 }); if (q.rasto.length > (q.vx > 600 ? 16 : 5)) q.rasto.shift(); if (q.rasto.length > (q.vx > 600 ? 16 : 5)) q.rasto.shift();
   }
   function deitado() { return G.W > G.H; }

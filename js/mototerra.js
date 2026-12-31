@@ -123,6 +123,7 @@
     if (m.cai > 0) { c.save(); c.translate(x + s * 1.3, y - s * (0.7 + Math.abs(Math.sin(a)) * 0.5)); c.rotate(m.cai > 0.5 ? a : 0); c.scale(s, s); K.caixa(c, -0.22, -0.4, 0.44, 0.7, 0.15, m.r ? cor : '#3a86ff'); K.circ(c, 0, -0.62, 0.3, m.r ? cor : '#ffbe0b'); K.caixa(c, 0, -0.74, 0.3, 0.2, 0.06, '#1f2937'); c.restore(); }
   }
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(cam.x * G.H / 13.5, -cam.y * G.H / 13.5);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, sa = K.desenha(), deit = W > H, T = tema(), s = (deit ? H / 13.5 : W / 11.5) * cam.z, ox = W * (deit ? 0.36 : 0.34), oy = H * (deit ? 0.62 : 0.52);
     const X = function (x) { return ox + (x - cam.x) * s; }, Y = function (y) { return oy - (y - cam.y) * s; };
     const g = c.createLinearGradient(0, 0, 0, H * 0.8); g.addColorStop(0, T.ceu[0]); g.addColorStop(1, T.ceu[1]); c.fillStyle = g; c.fillRect(0, 0, W, H); G.gfx.sun(c, W * 0.78, H * 0.2, Math.min(W, H) * 0.055, t);

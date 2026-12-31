@@ -98,6 +98,7 @@
 
   /* ---------- desenhar ---------- */
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(cam.x * (z || 0.7), cam.y * (z || 0.7));      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, sa = K.desenha(), deit = W > H, M = mar(); if (!z) z = 0.7; const ysup = tela(0, 0).y;
     const g = c.createLinearGradient(0, ysup - H * 0.8, 0, ysup); g.addColorStop(0, M.ceu[0]); g.addColorStop(1, M.ceu[1]); c.fillStyle = g; c.fillRect(0, 0, W, H); G.gfx.sun(c, W * 0.74, ysup - H * 0.36, 32, t); for (let i = 0; i < 4; i++) G.gfx.cloud(c, (((i * 0.3 - cam.x * 0.00006 + t * 0.003) % 1.25 + 1.25) % 1.25 - 0.12) * W, ysup - H * (0.26 + i * 0.09), 28, 0.8);
     c.fillStyle = K.tom(M.agua[0], 0.8); for (let i = -1; i < W / 300 + 2; i++) { const x = i * 300 - (cam.x * 0.12 * z) % 300; c.beginPath(); c.ellipse(x, ysup + 6, 130, 46 + (Math.abs(i) % 3) * 12, 0, Math.PI, 0); c.fill(); }

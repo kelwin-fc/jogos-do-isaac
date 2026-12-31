@@ -1058,6 +1058,7 @@
 
   S.draw = function (c, t) {
     if (!p) return;
+    if (G.real) G.real.segue(camx * k, 0);      // as texturas do chão andam com o mundo
     t = tempo;
     poeBotoes();
     c.save();

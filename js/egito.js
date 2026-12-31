@@ -2659,6 +2659,7 @@
   }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camX * vscale(), camY * vscale());      // as texturas do chão andam com o mundo
     const k = vscale();
     c.save(); c.scale(k, k);
     if (mundo === 'tunel') drawTunel(c, t); else drawDeserto(c, t);

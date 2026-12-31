@@ -865,6 +865,7 @@
      DESENHAR
      ===================================================================== */
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camx * camk, camy * camk);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H;
     c.fillStyle = '#7cc47f'; c.fillRect(0, 0, W, H);
     c.save();

@@ -251,4 +251,7 @@
     c.fillStyle = '#1d1712'; c.beginPath(); c.ellipse(34, -1, 1.8, 1.2, 0.4, 0, TAU); c.fill(); olho(c, 13, -4, 3.4, '#8a5a22', o.dorme || t % 4.5 < 0.11, cor); c.restore(); c.restore();
   }
   G.dino = { cacador: cacador, estego: estego, anquilo: anquilo, maia: maia, rex: rex, rexpe: rexpe, brachio: brachio, trice: trice, ptera: ptera, tom: tom, tubo: tubo };
+  // no modo realista cada dinossauro recebe a luz do sítio e deita a sombra no chão
+  const CX = { cacador: [260, 220, 270, 44], estego: [250, 180, 190, 40], anquilo: [250, 160, 140, 40], maia: [160, 130, 160, 24], rex: [310, 270, 190, 20], rexpe: [190, 180, 210, 20], trice: [150, 160, 160, 40] };
+  if (G.real && G.real.anima) Object.keys(CX).forEach(function (n) { const q = CX[n], q1 = { l: q[0], r: q[1], t: q[2], b: q[3] }; G.dino[n] = G.real.anima(G.dino[n], function () { return q1; }); });
 })();

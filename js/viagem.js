@@ -2652,6 +2652,7 @@
   }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camx * escala(), 0);      // as texturas do chão andam com o mundo
     alvos = [];
     if (modo === 'estrada') desenhaEstrada(c, t);
     else if (modo === 'praia') desenhaPraia(c, t);

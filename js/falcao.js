@@ -164,6 +164,7 @@
   }
   function seta(c, W, H, x, y, ic) { const q = tela(x, y), m = 74; if (q.x > 30 && q.x < W - 30 && q.y > 60 && q.y < H - 30) return; const a = Math.atan2(q.y - H / 2, q.x - W / 2), px = clamp(q.x, m, W - m), py = clamp(q.y, 170, H - 250 > 180 ? H - 250 : H - 90); circ(c, px, py, 30, 'rgba(255,255,255,.92)', '#ff5d8f', 4); K.emoji(c, ic, px, py, 32); c.save(); c.translate(px, py); c.rotate(a); poli(c, [[34, -13], [54, 0], [34, 13]], '#ff5d8f', '#fff', 2); c.restore(); }
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(cam.x * z, cam.y * z);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, sa = K.desenha(), dt = W > H; if (!z) z = 0.8; mundo(c, W, H, t); K.pinta(c);
     if (fase === 'festa') {
       c.fillStyle = 'rgba(15,25,60,.5)'; c.fillRect(0, 0, W, H); K.pinta(c); const k = Math.min(W, H) / 300; falcao(c, W / 2, H * 0.36 + Math.sin(t * 3) * 10, k, 1, t, {}); [0, 1, 2].forEach(function (i) { if (dia === 0) falcao(c, W / 2 + (i - 1) * 100 * k * 0.8, H * 0.52 + Math.sin(t * 4 + i) * 10, k * 0.45, 1, t + i, { cor: '#a08c78', bate: 15 }); else cria(c, W / 2 + (i - 1) * 60 * k, H * 0.56, k, t, i, dia > 2, 1); });

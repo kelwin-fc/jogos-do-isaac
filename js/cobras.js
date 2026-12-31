@@ -1128,6 +1128,7 @@
   }
 
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(cam.x, cam.y);      // as texturas do chão andam com o mundo
     if (fase === 'queda') { desenhaQueda(c, t); return; }
     desenhaChao(c, t);
     c.save();

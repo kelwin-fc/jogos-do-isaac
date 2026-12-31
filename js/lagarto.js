@@ -145,6 +145,7 @@
     if (!(p.inv > 0 && Math.floor(t * 12) % 2)) bicho(c, p.x + (p.coc > 0 ? Math.sin(t * 50) * 5 : 0), p.y + (ag ? 18 : 0), 1.1, p.dir, t, p.a, { inc: inc, nada: ag, sal: p.sal > 0.35, frio: calor < 0.3, cor: calor < 0.3 ? '#5b7fa6' : null }); if (calor < 0.3) K.emoji(c, '🥶', p.x, p.y - 92, 30); c.restore();
   }
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(cam.x * z, cam.y * z);      // as texturas do chão andam com o mundo
     const W = G.W, H = G.H, sa = K.desenha(), dt = W > H; if (!z) z = 0.8; mundo(c, W, H, t); K.pinta(c);
     if (fase === 'festa') { c.fillStyle = 'rgba(10,30,60,.5)'; c.fillRect(0, 0, W, H); K.pinta(c); const k = Math.min(W, H) / 330; bicho(c, W * 0.5, H * 0.42, k * 1.1, 1, t, t * 5); bicho(c, W * 0.3, H * 0.55, k * 0.8, 1, t + 1, t * 6, { cor: '#57534e', v: '#2dd4bf' }); bicho(c, W * 0.68, H * 0.55, k * 0.6, -1, t + 2, t * 7, { cor: '#6b7280', v: '#86efac' }); K.letra(c, 'A FAMÍLIA ESTÁ JUNTA!', W / 2, H * 0.66, 32, '#ffd166', W - 30); if (ft > 2.5) K.botao(c, 'segue', W / 2, H * 0.8, 40, '▶️', { brilha: true }); return; }
     caixa(c, sa.l + 10, sa.t + 12, 196, 74, 14, 'rgba(15,23,42,.62)'); K.emoji(c, '🌿', sa.l + 32, sa.t + 32, 22); caixa(c, sa.l + 52, sa.t + 23, 98, 18, 9, 'rgba(255,255,255,.25)'); if (comidas) caixa(c, sa.l + 52, sa.t + 23, 98 * Math.min(1, comidas / meta), 18, 9, '#4ade80'); K.letra(c, comidas + '/' + meta, sa.l + 178, sa.t + 32, 15, '#fff', 48);

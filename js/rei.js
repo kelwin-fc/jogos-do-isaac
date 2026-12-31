@@ -435,6 +435,7 @@
 
   /* ---------- desenhar ---------- */
   S.draw = function (c, t) {
+    if (G.real) G.real.segue(camX * vscale(), 0);      // as texturas do chão andam com o mundo
     const vs = vscale(), W = vw(), H = vh(), chao = chaoY();
     c.save(); c.scale(vs, vs);
     fundo(c, W, H, chao, t);
