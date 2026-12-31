@@ -6,12 +6,12 @@
    - Imagens dos Pokémon (PokeAPI): guardam-se à medida que aparecem, para os
      Pokémon que já saíram também se verem sem internet.
    Ao acrescentar um ficheiro .js novo ao jogo, juntá-lo à lista JOGO. */
-const CACHE = 'jogos-isaac-v114';
+const CACHE = 'jogos-isaac-v116';
 const IMAGENS = 'jogos-isaac-pokemon-v1';
 const JOGO = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
-  'js/real.js',
+  'js/real.js', 'js/realista.js', 'js/realcidade.js', 'js/realcena.js',
   'js/humano.js',
   'js/kit.js',
   'js/aviaocomando.js',
@@ -56,7 +56,7 @@ const JOGO = [
   'js/zumbido.js',
   'js/pipocas.js',
   'js/luaencolhida.js',
-  'js/cacaouro.js',
+  'js/cacaouro.js', 'js/salvacidade.js',
   'js/trabalho.js',
   'js/rampa.js',
   'js/comboio.js',
@@ -64,10 +64,10 @@ const JOGO = [
   'js/casaarvore.js',
   'js/carropraia.js',
   'js/mototerra.js',
-  'js/golfinho.js', 'js/basilisco.js',
+  'js/golfinho.js', 'js/basilisco.js', 'js/navelego.js',
   'js/dinos.js',
   'js/dinobebe.js', 'js/carnotauro.js', 'js/trex.js',
-  'js/painatal.js',
+  'js/painatal.js', 'js/trenonatal.js', 'js/natalnicole.js',
   'js/relampago.js', 'js/caezinhos.js', 'js/animais.js', 'js/salvadores.js',
   'js/mercado.js',
   'js/lutadragoes.js',

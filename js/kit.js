@@ -132,7 +132,9 @@
     // chamar no princípio do draw: os botões desenhados neste frame são os que contam
     K.desenha = function () { botoes = []; if (!sa || ++saT % 60 === 0) sa = seguro(); K.sa = sa; return sa; };
     K.zona = function (id, x, y, w, h) { botoes.push({ id: id, x: x, y: y, w: w, h: h }); };
-    K.botao = function (c, id, x, y, r, txt, o) {
+    // os botões não levam textura no modo realista
+    function liso(fn) { return function () { const R = G.real; if (R) R.liso2 = 1; fn.apply(null, arguments); if (R) R.liso2 = 0; }; }
+    K.botao = liso(function (c, id, x, y, r, txt, o) {
       o = o || {};
       botoes.push({ id: id, x: x, y: y, r: r });
       const p = K.segura(id);
@@ -143,8 +145,8 @@
       emoji(c, txt, x, y + 1, r * (o.tam || 1));
       if (o.nome) letra(c, o.nome, x, y + r * 0.95, Math.max(10, r * 0.38), '#fff', r * 2.4);
       c.restore();
-    };
-    K.stick = function (c, id, x, y, r, cor) {
+    });
+    K.stick = liso(function (c, id, x, y, r, cor) {
       botoes.push({ id: id, x: x, y: y, r: r, stick: true });
       const e = K.eixo(id);
       circ(c, x, y, r, 'rgba(15,20,35,.55)', 'rgba(255,255,255,.75)', 3);
@@ -154,7 +156,7 @@
       });
       circ(c, x + e.x * r * 0.45, y + e.y * r * 0.45, r * 0.46, cor || '#ff595e', '#fff', 3);
       circ(c, x + e.x * r * 0.45 - r * 0.12, y + e.y * r * 0.45 - r * 0.14, r * 0.14, 'rgba(255,255,255,.5)');
-    };
+    });
     K.part = function (x, y, o) {
       K.parts.push({ x: x, y: y, vx: o.vx || 0, vy: o.vy || 0, g: o.g || 0, t: 0, d: o.d || 0.8, r: o.r || 5, cor: o.cor, txt: o.txt, a: rnd(0, 6), va: o.va || 0, q: o.q });
       if (K.parts.length > 320) K.parts.shift();
@@ -166,9 +168,10 @@
     K.pinta = function (c) {
       for (const p of K.parts) {
         c.save(); c.globalAlpha = Math.min(1, (1 - p.t / p.d) * 2); c.translate(p.x, p.y);
-        if (p.txt) emoji(c, p.txt, 0, 0, p.r); else if (p.q) { c.rotate(p.a); c.fillStyle = p.cor; c.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); } else circ(c, 0, 0, p.r, p.cor);
+        if (p.txt) emoji(c, p.txt, 0, 0, p.r); else if (p.q) { c.rotate(p.a); c.fillStyle = p.cor; c.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); } else if (G.real && G.real.real) { const z = p.r * 1.9 * (0.7 + p.t / p.d); c.drawImage(G.real.macio(p.cor), -z, -z, z * 2, z * 2); } else circ(c, 0, 0, p.r, p.cor);
         c.restore();
       }
+      if (G.real && G.real.antesDoPainel) G.real.antesDoPainel(c);
     };
     K.sfx = function (n) { if (G.audio && G.audio.sfx) G.audio.sfx(n); };
     // voz: sem forca, não fala se falou há pouco

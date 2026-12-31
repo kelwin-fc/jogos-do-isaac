@@ -624,6 +624,11 @@ body.splash-on #btnHome { display: none; }
 }
 body.splash-on #btnEstilo { display: block; }
 
+/* ---------- modo normal / realista ---------- */
+#btnModo { display: inline-flex; margin: 4px auto 10px; padding: 4px; border: 3px solid rgba(255, 255, 255, 0.9); border-radius: 99px; background: rgba(15, 25, 50, 0.55); font: inherit; font-size: clamp(13px, 2.4vh, 19px); font-weight: bold; cursor: pointer; }
+#btnModo span { padding: 6px 14px; border-radius: 99px; color: rgba(255, 255, 255, 0.8); }
+#btnModo:not(.real) span:first-child, #btnModo.real span:last-child { background: #fff; color: #16305c; }
+
 /* ---------- botão de instalar no telemóvel (só quando o browser deixa) ---------- */
 #btnInstalar {
   display: none;

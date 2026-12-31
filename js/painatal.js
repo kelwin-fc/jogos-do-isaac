@@ -349,5 +349,6 @@
     if (ft > 1.2) { const by = H - sa.b - 62, w = Math.min(220, W * 0.44); K.caixa(c, W / 2 - w - 8, by, w, 50, 25, '#2f9e44', '#fff', 3); K.zona('outra', W / 2 - w - 8, by, w, 50); K.letra(c, '▶️ NOITE ' + D.n, W / 2 - w / 2 - 8, by + 26, 19, '#fff', w - 20); K.caixa(c, W / 2 + 8, by, w, 50, 25, '#2a7de1', '#fff', 3); K.zona('muda', W / 2 + 8, by, w, 50); K.letra(c, '🔄 TROCAR', W / 2 + w / 2 + 8, by + 26, 19, '#fff', w - 20); }
   }
   S.api = function () { return { fase: fase, casa: casa, p: p, tr: tr, cm: cm, res: res, D: D, falta: falta, alvo: alvo, faz: function (i, n) { noite = n || 1; modo = 'pai'; fazCasa(i); }, voa: function () { modo = 'pai'; fazTreno(0); }, deita: function () { modo = 'cama'; fazCama(); }, manha: function () { fase = 'manha'; ft = 0; }, br: br, perto: function () { return perto(); }, brincar: function () { modo = 'cama'; fazBrinca(); } }; };
+  G.natal = { pai: PAI, treno: treno, rena: rena, ceu: ceuNoite, neve: nevar };   // para O Trenó do Pai Natal e O Natal da Nicole
   G.scenes.painatal = S;
 })();

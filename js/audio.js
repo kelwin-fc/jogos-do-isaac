@@ -152,6 +152,7 @@
   };
 
   // tique da barra de força (frequência sobe com a força 0..1)
+  A.nota = function (f, d) { beep(f, d || 0.6, 'sine', 0.22); beep(f * 2, (d || 0.6) * 0.6, 'sine', 0.07); };   // um sino
   A.tick = function (k) { beep(300 + 650 * k, 0.045, 'square', 0.06); };
 
   // Dings em sequência (contar 1, 2, 3… balões de foguetões)

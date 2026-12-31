@@ -152,5 +152,6 @@
     const s = Math.sin(f), co = Math.cos(f), A = 0.35 + 0.45 * k;
     return { pa: -A * s - 0.1 * k, da: 0.12 + (0.5 + k) * Math.max(0, co), pb: A * s - 0.1 * k, db: 0.12 + (0.5 + k) * Math.max(0, -co), bA: 1.6 + A * s, bB: 1.6 - A * s, eA: 0.3 + k, eB: 0.3 + k, incl: 0.03 + 0.12 * k };
   };
-  G.humano = humano;
+  G.humano = function (c, p, e) { const R = G.real, m = R && R.mat; if (R && R.real) R.mat = 0.24; humano(c, p, e); if (R) R.mat = m; };
+  G.humano.passo = humano.passo;   // no modo realista leva grão de pele e de pano
 })();

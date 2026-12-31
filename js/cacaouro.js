@@ -1,3 +1,5 @@
+/* FORA DO MENU desde 2026-12-30 (o Isaac: "tens que eliminar o de Caça ao Ouro do Aranhão Verde"): em vez dele há
+   O Aranhão Salva a Cidade (js/salvacidade.js), que usa os desenhos daqui (G.aranhao); por isso o ficheiro fica. */
 /* Cena — A CAÇA AO OURO, pedido pelo Isaac (2026-12-14).
 
    "Vamos fazer um jogo de caça-ouro: temos que caçar ouro até ganhar moedas e ganharmos tudo.
@@ -1811,6 +1813,7 @@
     apaga: function () { try { localStorage.removeItem(GUARDA); } catch (e) { /* nada */ } dados = carrega(); hudMoedas = 0; }
   };
   S.debug = S.api.estado;
+  G.aranhao = { magro: MAGRO, bandido: desenhaBandido, tonto: estrelasTonto, bola: desenhaBolaTeia };   // para O Aranhão Salva a Cidade
 
   G.scenes[NOME] = S;
 })();
