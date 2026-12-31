@@ -1255,17 +1255,27 @@
      fica algemado ao tocar-lhe. Bater numa parede faz BOING e ricochete, nunca há acidente.
      Enquanto vai de moto o herói conta como "a pé" (heroi.noCarro é falso), com heroi.naMoto, e
      a posição dele segue a moto: assim os algemados seguem-no e entram na prisão como a pé. */
-  const MOTO = { VMAX: 1000, TURBO: 1400, ACC: 820, TURBO_ACC: 1500, TRAVA: 1300, RE: 140, ATRITO: 0.5, VIRA: 3.3, ADER: 7, R: 22, RICOCHETE: 0.5 };
+  /* "Nós conseguimos andar na moto muito fácil" → "Mais difícil" (Isaac, 2026-12-31): mais rápida, derrapa, o turbo
+     aquece, deitar-se demais nas curvas a fundo faz tremer e cair, e bater com força desmonta-a (monta-se sozinha). */
+  const MOTO = { VMAX: 1150, TURBO: 1650, ACC: 900, TURBO_ACC: 1700, TRAVA: 1350, RE: 140, ATRITO: 0.5, VIRA: 3.2, ADER: 3.3, ADER_TURBO: 1.9, R: 22, RICOCHETE: 0.5,
+    AQUECE: 2.4, ARREFECE: 3.2, DEITA_V: 950, DEITA_T: 0.8, CAI: 600, QUEDA: 1.5, FORCA: 260 };
+
+  function caiDaMoto(porque) {
+    const m = moto; if (m.queda > 0 || m.inv > 0) return;
+    m.queda = MOTO.QUEDA; m.vx = m.vy = 0; m.incl = 0; m.turbo = 0; m.treme = 0; stats.quedas = (stats.quedas || 0) + 1;
+    tijolos(m.x, m.y, 20, ['#7b2cbf', '#22223b', '#111118', '#e0aaff', '#ffd60a'], 360); sfx('desmonta'); abana(0.5); texto('CATRAPUM!', m.x, m.y - 50, '#ffd60a');
+    if (!m.disse || Math.random() < 0.3) { m.disse = true; diz(porque === 'curva' ? 'Deitaste-te demais! Trava antes da curva!' : 'Bateste com força! Trava antes das paredes!', true); }
+  }
 
   function entraNaMoto() {
     heroi.naMoto = true; heroi.alvo = null; heroi.corda = null;
-    moto.vx = moto.vy = 0; moto.incl = 0;
+    moto.vx = moto.vy = 0; moto.incl = 0; moto.queda = 0; moto.treme = 0; moto.calor = 0; moto.quente = false; moto.inv = 0;
     heroi.x = moto.x; heroi.y = moto.y; heroi.a = moto.a;
     stats.moto++;
     sfx('vroom');
     const bf = btn('btnFire'); if (bf) bf.textContent = '💨';
     fala(heroi, 'Vrrrum!');
-    diz('A moto de corrida! Deita-te, acelera e carrega no 💨 para ir ainda mais depressa!', true);
+    diz('A moto de corrida! É muito rápida e derrapa! Trava antes das curvas!', true);
   }
   function saiDaMoto() {
     if (Math.hypot(moto.vx, moto.vy) > 120) { fala(heroi, 'Pára primeiro!'); return; }
@@ -1287,24 +1297,37 @@
     const m = moto;
     m.bumpT = Math.max(0, m.bumpT - dt);
     m.falaT = Math.max(0, m.falaT - dt);
+    m.inv = Math.max(0, (m.inv || 0) - dt);
+    if (m.queda > 0) {      // em peças: monta-se sozinha no mesmo sítio
+      m.queda -= dt; m.calor = 0; m.quente = false; heroi.x = m.x; heroi.y = m.y;
+      if (m.queda <= 0) { m.inv = 1.4; sfx('monta'); fala(heroi, 'Montada outra vez!'); }
+      return;
+    }
     m.volante += (k.volante - m.volante) * Math.min(1, dt * 10);
     const fx = Math.cos(m.a), fy = Math.sin(m.a), rx = -fy, ry = fx;
     let vF = m.vx * fx + m.vy * fy, vL = m.vx * rx + m.vy * ry;
-    const turbo = !!k.turbo;
+    m.calor = clamp((m.calor || 0) + (k.turbo && !m.quente ? dt / MOTO.AQUECE : -dt / MOTO.ARREFECE), 0, 1);
+    if (m.calor >= 1 && !m.quente) { m.quente = true; sfx('poof'); fala(heroi, 'O turbo aqueceu!'); }
+    if (m.quente && m.calor < 0.35) m.quente = false;
+    const turbo = !!k.turbo && !m.quente;
     const vmax = turbo ? MOTO.TURBO : MOTO.VMAX;
-    if (k.gas || turbo) vF += (turbo ? MOTO.TURBO_ACC : MOTO.ACC) * Math.max(0.1, 1 - vF / vmax) * dt;
+    if (k.gas || k.turbo) vF += (turbo ? MOTO.TURBO_ACC : MOTO.ACC) * Math.max(0.1, 1 - vF / vmax) * dt;
     if (vF > vmax) vF -= (vF - vmax) * Math.min(1, dt * 1.5);
     if (k.trava) {
       if (vF > 30) vF -= MOTO.TRAVA * dt;
       else { vF -= 320 * dt; if (vF < -MOTO.RE) vF = -MOTO.RE; }
     }
-    if (!k.gas && !turbo && !k.trava) vF *= Math.exp(-MOTO.ATRITO * dt);
+    if (!k.gas && !k.turbo && !k.trava) vF *= Math.exp(-MOTO.ATRITO * dt);
     if (naRelva(m.x, m.y)) vF *= Math.exp(-1.2 * dt);
     const vel = Math.abs(vF);
     // a moto vira bem (é leve), mas a fundo o guiador custa mais
     const vira = MOTO.VIRA * clamp(vF / 200, -1, 1) * (1 - 0.4 * Math.min(1, vel / MOTO.TURBO));
     m.a += m.volante * vira * dt;
-    vL *= Math.exp(-MOTO.ADER * dt);
+    vL *= Math.exp(-(turbo ? MOTO.ADER_TURBO : MOTO.ADER) * dt);
+    if (Math.abs(vL) > 260 && Math.random() < dt * 24) parts.push({ tipo: 'brilho', x: m.x - fx * 30, y: m.y - fy * 30, vx: rnd(-40, 40), vy: rnd(-40, 40), t: 0, life: 0.4, r: rnd(3, 6), rot: 0, vr: 0, cor: '#cfd3e6' });
+    // deitar-se a fundo numa curva comprida: primeiro treme, depois cai
+    m.treme = Math.max(0, (m.treme || 0) + (vel > MOTO.DEITA_V && Math.abs(m.volante) > 0.75 ? dt : -dt * 2.5));
+    if (m.treme > MOTO.DEITA_T) { caiDaMoto('curva'); return; }
     m.vx = fx * vF + rx * vL; m.vy = fy * vF + ry * vL;
     // inclina-se para dentro da curva, mais quanto mais depressa
     const inclAlvo = m.volante * clamp(vel / 650, 0, 1) * 0.8;
@@ -1362,11 +1385,13 @@
     m.vx *= 0.8; m.vy *= 0.8;
     const fx = Math.cos(m.a), fy = Math.sin(m.a);
     m.a += (fx * ny - fy * nx) * Math.min(0.3, -vn / 1800);
+    const vilao = ag && ag !== 'carro' && ag.tipo === 'vilao';
+    if (!vilao && -vn > MOTO.CAI && !(m.inv > 0)) { stats.batidas++; caiDaMoto('parede'); return; }
     if (-vn > 170 && m.bumpT <= 0) {
       m.bumpT = 0.35; stats.batidas++;
       abana(Math.min(0.5, -vn / 1000)); sfx(ag && ag !== 'carro' ? 'kick' : 'boing');
       if (-vn > 330) { texto('BOING!', m.x - nx * 30, m.y - ny * 30, '#ffffff'); faiscas(m.x - nx * 26, m.y - ny * 26, 6, '#ffd60a'); }
-      if (ag && ag !== 'carro' && ag.tipo === 'vilao' && ag.vilao.batT <= 0) {
+      if (vilao && ag.vilao.batT <= 0 && -vn > MOTO.FORCA) {
         ag.vilao.batT = 0.7; ag.lento = 0.9; acertaCarroVilao(ag.vilao, 'moto');
       } else if (ag && ag !== 'carro' && ag.tipo === 'transito' && !ag.buzina) { ag.buzina = 3; ag.v = 0; sfx('beep'); fala(ag, 'Ei! Cuidado!'); }
     }
@@ -1374,7 +1399,9 @@
 
   // a moto vista de cima: o herói vai deitado sobre o depósito, com a cabeça lá à frente
   function desenhaMoto(c, m, t, comHeroi) {
-    const S2 = 1.4, inc = m.incl || 0;
+    if (m.queda > 0.3) return;      // está em peças
+    if (m.inv > 0 && Math.sin(t * 30) > 0.5) return;
+    const S2 = 1.4, inc = (m.incl || 0) + (m.treme > 0.15 ? Math.sin(t * 55) * m.treme * 0.5 : 0);
     c.save(); c.translate(m.x, m.y); c.rotate(m.a); c.scale(S2, S2);
     // farol: um cone de luz à frente
     c.save(); c.globalCompositeOperation = 'lighter';
@@ -1448,14 +1475,15 @@
   // o mostrador da moto: a moto vista de trás a inclinar-se e a velocidade
   function mostradorMoto(c, t) {
     // ecrã baixo (telemóvel deitado): o mostrador vai para cima ao meio, senão fica debaixo do 🌀
-    const baixo = G.H < 520, w = 128, h = 78;
+    const baixo = G.H < 520, w = 140, h = 78;
     const m = moto, x0 = baixo ? G.W / 2 - w / 2 : sa.l + 14, y0 = baixo ? sa.t + 8 : sa.t + 120;
     const vel = Math.hypot(m.vx, m.vy);
     c.save();
     c.fillStyle = 'rgba(72,84,150,0.85)'; rr(c, x0, y0, w, h, 12); c.fill();
     c.strokeStyle = m.turbo > 0.3 ? '#ff9f1c' : 'rgba(157,78,221,0.9)'; c.lineWidth = 3; c.stroke();
     // a moto de trás, inclinada
-    c.save(); c.translate(x0 + 34, y0 + 64); c.rotate(m.incl || 0);
+    if (m.treme > 0.15) { c.strokeStyle = '#ff3b30'; c.lineWidth = 5; rr(c, x0, y0, w, h, 12); c.stroke(); }
+    c.save(); c.translate(x0 + 34, y0 + 64); c.rotate((m.incl || 0) + (m.treme > 0.15 ? Math.sin(t * 55) * m.treme * 0.4 : 0));
     c.fillStyle = '#111'; rr(c, -5, -14, 10, 18, 4); c.fill();          // roda
     c.fillStyle = '#7b2cbf'; rr(c, -11, -30, 22, 18, 6); c.fill();      // carenagem
     c.strokeStyle = '#e0aaff'; c.lineWidth = 2; c.stroke();
@@ -1470,8 +1498,10 @@
     const bx = x0 + 64, by = y0 + 14, bh = h - 28, kk = clamp(vel / MOTO.TURBO, 0, 1);
     c.fillStyle = 'rgba(255,255,255,0.18)'; rr(c, bx, by, 18, bh, 6); c.fill();
     c.fillStyle = kk > 0.72 ? '#ff9f1c' : '#9d4edd'; rr(c, bx, by + bh * (1 - kk), 18, bh * kk, 6); c.fill();
-    G.gfx.label(c, '' + Math.round(vel / 6), x0 + 104, y0 + 36, 20, '#ffffff', 'center', '#1b1b2f');
-    G.gfx.label(c, m.turbo > 0.3 ? '💨' : 'km/h', x0 + 104, y0 + 58, m.turbo > 0.3 ? 20 : 12, '#ffffff', 'center', '#1b1b2f');
+    G.gfx.label(c, '' + Math.round(vel / 6), x0 + 115, y0 + 36, 20, '#ffffff', 'center', '#1b1b2f');
+    // o calor do turbo
+    c.fillStyle = 'rgba(255,255,255,0.18)'; rr(c, bx + 21, by, 6, bh, 3); c.fill(); c.fillStyle = m.quente ? '#ff3b30' : '#ffb703'; const cl = bh * (m.calor || 0); if (cl > 1) { rr(c, bx + 21, by + bh - cl, 6, cl, 3); c.fill(); }
+    G.gfx.label(c, m.quente ? '🔥' : m.turbo > 0.3 ? '💨' : 'km/h', x0 + 115, y0 + 58, m.turbo > 0.3 ? 20 : 12, '#ffffff', 'center', '#1b1b2f');
     c.restore();
   }
 
@@ -2905,6 +2935,7 @@
     prendeTodos: function () { viloes.forEach(function (v) { v.estado = 'preso'; if (v.ag) v.ag.fora = true; v.ag = null; }); return true; },
     sair: function () { if (heroi.noCarro) { car.vx = car.vy = 0; saiDoCarro(); } return heroi.noCarro; },
     moto: function (x, y, a) { if (!car) S.enter(); if (heroi.noCarro) { car.vx = car.vy = 0; saiDoCarro(); } if (x !== undefined) { moto.x = x; moto.y = y; moto.a = a || 0; } if (!heroi.naMoto) entraNaMoto(); cam.x = moto.x; cam.y = moto.y; return S.debug().moto; },
+    motoDif: MOTO,
     saiMoto: function () { if (heroi.naMoto) { moto.vx = moto.vy = 0; saiDaMoto(); } return !heroi.naMoto; },
     poder: function () { ganhaPoder(); usaPoder(); return poderFlutua; },
     entrar: function () { if (!heroi.noCarro) entraNoCarro(); return heroi.noCarro; },

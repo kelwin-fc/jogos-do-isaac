@@ -8,6 +8,7 @@
      G.dino.trice(c, o)     Triceratops        G.dino.ptera(c, o)   Pteranodonte, a bater as asas
      G.dino.cacador(c, tipo, o)  os lutadores d'O Carnotauro: tipo carno, trex, espino, raptor, paqui, alo ou giga
      G.dino.anquilo(c, o)        G.dino.estego(c, o)
+     G.dino.lombo(tipo, o)       a linha das costas [[x, y]...] na mesma pose (para o tipo trex, com a cabeça)
    Todos virados para a direita e com os pés em (0,0); quem chama faz translate/scale. */
 (function () {
   const TAU = Math.PI * 2, memo = {};
@@ -191,13 +192,25 @@
     raptor: { alt: 64, w: 12, cor: '#8c6a3f', barriga: '#efe3c4', riscas: '#46301b', cab: cabRaptor, hs: 1.05, braco: 20, penas: true,
       esp: [[-152, -22, 1.6], [-112, -20, 3.6], [-72, -14, 6.4], [-34, -6, 11.5], [0, -2, 15.5], [26, -8, 14], [42, -26, 9.5], [50, -44, 8], [56, -52, 7.4]] }
   };
-  function cacador(c, tipo, o) {
-    const M = MODELOS[tipo], cor = o.cor || M.cor, esc = tom(cor, 0.68), f = o.f || 0, k = o.k || 0, t = o.t || 0, d = o.deita || 0, h = M.alt * (1 - 0.6 * d), inc = (o.inc || 0) + d * 1.25, est = o.est || 0, resp = Math.sin(t * (1.8 + d * 1.6)) * (0.9 + d);
-    const n = M.esp.length, xf = M.esp[n - 1][0], xt = -M.esp[0][0], a0 = inc * 0.62;
-    const pts = M.esp.map(function (q) {
+  // a espinha na pose pedida; G.dino.lombo dá a linha de cima dela, da cauda ao focinho, para se poder correr lá em cima
+  function espinha(M, o) {
+    const f = o.f || 0, k = o.k || 0, t = o.t || 0, d = o.deita || 0, h = M.alt * (1 - 0.6 * d), inc = (o.inc || 0) + d * 1.25, est = o.est || 0, resp = Math.sin(t * (1.8 + d * 1.6)) * (0.9 + d), n = M.esp.length, xf = M.esp[n - 1][0], xt = -M.esp[0][0], a0 = inc * 0.62;
+    return M.esp.map(function (q) {
       if (q[0] <= 0) { const w = -q[0] / xt; return [q[0], -h + q[1] + Math.sin(t * 2.1 + f * 0.5 - w * 2) * w * (6 + 6 * k) - (inc - d * 1.25) * w * 26 + (o.cauda || 0) * w * w * 62 + d * w * 12, q[2]]; }
       const w = q[0] / xf, a = a0 * w, cs = Math.cos(a), sn = Math.sin(a); return [q[0] * cs - q[1] * sn + est * w * w * 24, Math.min(-q[2] * 0.7, -h + q[0] * sn + q[1] * cs + resp * w), q[2] + (w < 0.6 ? resp * 0.5 : 0)];
     });
+  }
+  const TOPO = { trex: [[-6, -34], [2, -37], [26, -28], [48, -25], [70, -24], [82, -12]] };      // o cimo da cabeça
+  function lombo(tipo, o) {
+    const M = MODELOS[tipo], p = espinha(M, o), n = p.length, sobe = Math.abs(Math.sin(o.f || 0)) * 4 * (o.k || 0), l = [], P = p[n - 1], a = ((o.inc || 0) + (o.deita || 0) * 1.25) * 0.42 - (o.deita || 0) * 0.42 - (o.boca || 0) * 0.16, cs = Math.cos(a), sn = Math.sin(a);
+    for (let i = 0; i < n - 1; i++) { const q = p[Math.max(0, i - 1)], r = p[i + 1], g = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1; l.push([p[i][0] + (r[1] - q[1]) / g * p[i][2], p[i][1] - (r[0] - q[0]) / g * p[i][2] - sobe]); }
+    (TOPO[tipo] || []).forEach(function (q) { const x = q[0] * M.hs, y = q[1] * M.hs; l.push([P[0] + 3 + x * cs - y * sn, P[1] - 2 + x * sn + y * cs - sobe]); });
+    return l.sort(function (x, y) { return x[0] - y[0]; });
+  }
+  function cacador(c, tipo, o) {
+    const M = MODELOS[tipo], cor = o.cor || M.cor, esc = tom(cor, 0.68), f = o.f || 0, k = o.k || 0, t = o.t || 0, d = o.deita || 0, h = M.alt * (1 - 0.6 * d), inc = (o.inc || 0) + d * 1.25, est = o.est || 0, resp = Math.sin(t * (1.8 + d * 1.6)) * (0.9 + d);
+    const n = M.esp.length, xf = M.esp[n - 1][0], xt = -M.esp[0][0], a0 = inc * 0.62;
+    const pts = espinha(M, o);
     const P = pts[n - 1], pe = pts[5], sobe = Math.abs(Math.sin(f)) * 4 * k; c.save(); c.translate(0, -sobe);
     const L = function (y) { return (-y - M.w * 0.32) / 0.98; }, y1 = Math.min(-M.w * 1.2, -h + 6);
     perna(c, 6, y1, L(y1), f + Math.PI, k, esc, M.w * 0.92);
@@ -250,7 +263,7 @@
     c.fillStyle = osso; [[-9, -10, -23, -20], [-9, 5, -20, 16]].forEach(function (z) { c.beginPath(); c.moveTo(z[0] - 3, z[1] - 4); c.lineTo(z[2], z[3]); c.lineTo(z[0] + 7, z[1] + 4); c.fill(); }); for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(-3 + i * 8, -14 + i * i * 0.9, 5, 3, 0.2, 0, TAU); c.fill(); }
     c.fillStyle = '#1d1712'; c.beginPath(); c.ellipse(34, -1, 1.8, 1.2, 0.4, 0, TAU); c.fill(); olho(c, 13, -4, 3.4, '#8a5a22', o.dorme || t % 4.5 < 0.11, cor); c.restore(); c.restore();
   }
-  G.dino = { cacador: cacador, estego: estego, anquilo: anquilo, maia: maia, rex: rex, rexpe: rexpe, brachio: brachio, trice: trice, ptera: ptera, tom: tom, tubo: tubo };
+  G.dino = { cacador: cacador, lombo: lombo, estego: estego, anquilo: anquilo, maia: maia, rex: rex, rexpe: rexpe, brachio: brachio, trice: trice, ptera: ptera, tom: tom, tubo: tubo };
   // no modo realista cada dinossauro recebe a luz do sítio e deita a sombra no chão
   const CX = { cacador: [260, 220, 270, 44], estego: [250, 180, 190, 40], anquilo: [250, 160, 140, 40], maia: [160, 130, 160, 24], rex: [310, 270, 190, 20], rexpe: [190, 180, 210, 20], trice: [150, 160, 160, 40] };
   if (G.real && G.real.anima) Object.keys(CX).forEach(function (n) { const q = CX[n], q1 = { l: q[0], r: q[1], t: q[2], b: q[3] }; G.dino[n] = G.real.anima(G.dino[n], function () { return q1; }); });

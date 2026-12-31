@@ -80,7 +80,7 @@
   const CENAS = R.cenas = {
     flight: { grande: 'liso' }, luaencolhida: { grande: 'liso' }, ginastica: { grande: 'rocha' }, motas: { semAgua: true, folhagem: true },
     jungle: { folhagem: true }, aranha: { folhagem: true }, lutador: { folhagem: true }, navefoguetoes: { folhagem: true }, carros: { folhagem: true }, drone: { folhagem: true }, leopardos: { folhagem: true },
-    dragaorobo: { folhagem: true }, casaarvore: { folhagem: true, madeira: true }, morcegos: { semNuvens: true }, bowling: { semNuvens: true, semEstrelas: true }, zumbido: { semNuvens: true }, pistolas: { seco: true }, pocoes: { folhagem: true }, viagem: { folhagem: true }, chita: { folhagem: true, copaMax: 110 }, lobinhos: { folhagem: true, copaMax: 110 }, policias: { folhagem: true }, carrosvoadores: { folhagem: true, copaMax: 130 }, carropraia: { folhagem: true }, mundo: { folhagem: true }, salvadores: { folhagem: true }
+    dragaorobo: { folhagem: true }, casaarvore: { folhagem: true, madeira: true }, morcegos: { semNuvens: true }, bowling: { semNuvens: true, semEstrelas: true }, zumbido: { semNuvens: true }, pistolas: { seco: true }, pocoes: { folhagem: true }, velociraptor: { folhagem: true, semAgua: true }, viagem: { folhagem: true }, chita: { folhagem: true, copaMax: 110 }, lobinhos: { folhagem: true, copaMax: 110 }, policias: { folhagem: true }, carrosvoadores: { folhagem: true, copaMax: 130 }, carropraia: { folhagem: true }, mundo: { folhagem: true }, salvadores: { folhagem: true }
   }; let afina = {};
   R.arruma = function (nome) { afina = CENAS[nome] || {}; R.folhagem = !!afina.folhagem; if (afina.semCeu) R.ceuFeito = true; };
   // quem desenha em medidas do ecrã diz aqui onde vai a câmara (em pontos do ecrã)
