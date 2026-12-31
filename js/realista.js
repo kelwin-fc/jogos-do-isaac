@@ -97,7 +97,7 @@
   /* ---------------- que material é ---------------- */
   // cada cena pode dizer o que é: folhagem (as bolas verdes são copas), semCeu, e trocar materiais { verde: 'folhas' }
   const CENAS = R.cenas = {
-    carrobranco: { semAgua: true, semCeu: true, semNuvens: true, semEstrelas: true }, ash: { aguaLisa: true }, flight: { grande: 'liso' }, luaencolhida: { grande: 'liso' }, ginastica: { grande: 'rocha' }, motas: { semAgua: true, folhagem: true },
+    carrinhos: { semAgua: true, semCeu: true, semNuvens: true, semEstrelas: true }, carrobranco: { semAgua: true, semCeu: true, semNuvens: true, semEstrelas: true }, ash: { aguaLisa: true }, flight: { grande: 'liso' }, luaencolhida: { grande: 'liso' }, ginastica: { grande: 'rocha' }, motas: { semAgua: true, folhagem: true },
     jungle: { folhagem: true }, aranha: { folhagem: true }, lutador: { folhagem: true }, navefoguetoes: { folhaMax: 150, aguaLisa: true, folhagem: true }, carros: { folhagem: true }, drone: { folhagem: true }, leopardos: { folhagem: true },
     dragaorobo: { folhagem: true }, casaarvore: { folhagem: true, madeira: true }, morcegos: { semNuvens: true }, bowling: { semNuvens: true, semEstrelas: true }, zumbido: { semNuvens: true }, pistolas: { seco: true }, pocoes: { folhagem: true }, velociraptor: { folhagem: true, semAgua: true }, repteis: { folhagem: true, semAgua: true }, viagem: { folhagem: true }, chita: { folhagem: true, copaMax: 110 }, lobinhos: { folhagem: true, copaMax: 110 }, policias: { folhagem: true }, carrosvoadores: { folhagem: true, copaMax: 130 }, carropraia: { folhagem: true }, mundo: { folhagem: true }, salvadores: { folhagem: true }
   }; let afina = {};

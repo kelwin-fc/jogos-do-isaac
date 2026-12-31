@@ -21,13 +21,15 @@
   /* ---------------- caras, números e placas ---------------- */
   // a cabeça é uma bola: o meio do desenho é a ponta do nariz e a borda é a nuca
   function cara(c, x, y, P, humor) {
-    c.save(); c.beginPath(); c.rect(x, y, 256, 256); c.clip(); c.translate(x + 128, y + 128); c.fillStyle = P.cap; c.fillRect(-128, -128, 256, 256);
-    c.fillStyle = P.risca; c.fillRect(-13, -128, 26, 62); c.strokeStyle = P.risca; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 100, 0, TAU); c.stroke();
+    c.save(); c.beginPath(); c.rect(x, y, 256, 256); c.clip(); c.translate(x + 128, y + 128); c.fillStyle = P.cap || P.cab; c.fillRect(-128, -128, 256, 256);
+    // sem capacete (js/carrinhos3d.js): a pele desce até ao queixo e às orelhas, e o cabelo é feito em 3D
+    const solto = !P.cap; if (solto) { c.fillStyle = P.pele; c.fillRect(-128, -8, 256, 136); c.beginPath(); c.ellipse(0, 0, 74, 66, 0, 0, TAU); c.fill(); }
+    if (!solto) { c.fillStyle = P.risca; c.fillRect(-13, -128, 26, 62); c.strokeStyle = P.risca; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 100, 0, TAU); c.stroke(); }
     // a abertura do capacete e a pele
     c.translate(0, 3); c.scale(0.86, 0.86);
-    c.beginPath(); c.ellipse(0, 6, 57, 60, 0, 0, TAU); c.fillStyle = '#15171c'; c.fill(); c.beginPath(); c.ellipse(0, 7, 52, 55, 0, 0, TAU); c.save(); c.clip();
-    let g = c.createRadialGradient(-12, -8, 6, 0, 8, 62); g.addColorStop(0, '#ffffff'); g.addColorStop(0.12, P.pele); g.addColorStop(0.7, P.pele); g.addColorStop(1, '#7d4a30'); c.fillStyle = P.pele; c.fillRect(-60, -60, 120, 130); c.globalAlpha = 0.55; c.fillStyle = g; c.fillRect(-60, -60, 120, 130); c.globalAlpha = 1;
-    c.fillStyle = P.cab; c.beginPath(); c.moveTo(-60, -60); c.lineTo(60, -60); c.lineTo(56, -24); for (let i = 0; i <= 10; i++) c.lineTo(52 - i * 10.4, -29 - (i % 2) * 7 - Math.sin(i * 0.31) * 5); c.lineTo(-56, -24); c.fill(); if (P.longo) { c.fillRect(-56, -40, 13, 90); c.fillRect(43, -40, 13, 90); }
+    c.beginPath(); c.ellipse(0, 6, 57, 60, 0, 0, TAU); c.fillStyle = '#15171c'; if (!solto) c.fill(); c.beginPath(); c.ellipse(0, 7, 52, 55, 0, 0, TAU); c.save(); if (!solto) c.clip();
+    if (!solto) { let g = c.createRadialGradient(-12, -8, 6, 0, 8, 62); g.addColorStop(0, '#ffffff'); g.addColorStop(0.12, P.pele); g.addColorStop(0.7, P.pele); g.addColorStop(1, '#7d4a30'); c.fillStyle = P.pele; c.fillRect(-60, -60, 120, 130); c.globalAlpha = 0.55; c.fillStyle = g; c.fillRect(-60, -60, 120, 130); c.globalAlpha = 1; }
+    if (!solto) { c.fillStyle = P.cab; c.beginPath(); c.moveTo(-60, -60); c.lineTo(60, -60); c.lineTo(56, -24); for (let i = 0; i <= 10; i++) c.lineTo(52 - i * 10.4, -29 - (i % 2) * 7 - Math.sin(i * 0.31) * 5); c.lineTo(-56, -24); c.fill(); if (P.longo) { c.fillRect(-56, -40, 13, 90); c.fillRect(43, -40, 13, 90); } }
     if (P.barba) { c.globalAlpha = 0.5; c.fillStyle = P.cab; c.beginPath(); c.ellipse(0, 42, 46, 27, 0, 0, TAU); c.fill(); c.globalAlpha = 1; c.fillStyle = P.pele; c.beginPath(); c.ellipse(0, 12, 34, 20, 0, 0, TAU); c.fill(); }
     c.fillStyle = 'rgba(226,90,80,.2)'; [-1, 1].forEach(function (l) { c.beginPath(); c.ellipse(l * 28, 21, 12, 9, 0, 0, TAU); c.fill(); });
     [-1, 1].forEach(function (l) {
@@ -207,7 +209,7 @@
     b = E.obra(); for (let i = 0; i < 9; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 0.42, x = Math.cos(a) * d, z = Math.sin(a) * d, g = r() * TAU, c = Math.cos(g), s = Math.sin(g), w = 0.035 + r() * 0.02, h = 0.6 + r() * 0.45, q = 0.12 + r() * 0.28, l = 0.75 + r() * 0.5, P = function (u, e, k) { return b.v(x + c * w * e - s * q * u * u, h * u, z + s * w * e + c * q * u * u, -s, 0.6, c, [l * k, l * k, l * k], 0.25, 0, 0, 12); }, A = [P(0, -1, 0.3), P(0, 1, 0.3), P(0.55, 0.75, 0.75), P(0.55, -0.75, 0.75), P(1, 0, 1.15)]; b.q(A[0], A[1], A[2], A[3]); b.t(A[3], A[2], A[4]); } M.erva = E.malha(b);
     b = E.obra(); b.bola(0, 0.3, 0, 0.5, 0.62, 0.42, '#8a867d', 0.05, 2, function (x, y, z) { return [x * 6 + y * 2, z * 6 + y * 4]; }, 9, 7); { const d = b.d; for (let k = 0; k < d.length; k += 13) { const e = 1 + 0.2 * Math.sin(d[k] * 9 + d[k + 1] * 5) * Math.cos(d[k + 2] * 8 + d[k + 1] * 7); d[k] *= e; d[k + 1] *= e; d[k + 2] *= e; } } M.pedra = E.malha(b); return M;
   }
-  G.carro3D = { plantas: plantas, GENTE: GENTE, letras: letras, figuras: figuras, malhas: malhas, altura: altura, EIXO: EIXO, RAIO: RAIO, meia: meia,
+  G.carro3D = { rosto: cara, plantas: plantas, GENTE: GENTE, letras: letras, figuras: figuras, malhas: malhas, altura: altura, EIXO: EIXO, RAIO: RAIO, meia: meia,
     cara: function (i, h) { return i > 3 ? [0.75, (i % 2 ? 768 : 512) / LH] : [h * 0.25, i * 0.125]; }, num: function (n) { return [((n - 1) % 2) * 0.125, Math.floor((n - 1) / 2) * 0.0625]; },
     faixa: function (i) { return [0, (1024 + i * 128) / LH, 1, (1152 + i * 128) / LH]; }, placa: function (i) { return [i * 0.25, 0.875, (i + 1) * 0.25, 1]; } };
 })();
