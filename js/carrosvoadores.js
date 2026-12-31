@@ -723,7 +723,7 @@
      O PUZZLE DO DRAGÃO (na costa)
      ===================================================================== */
   const PZ_C = 3, PZ_L = 2;     // 3 colunas e 2 linhas = 6 peças
-  let pzImg = null;
+  let pzImg = null; G.cofre(function () { pzImg = null; });
   function imagemPuzzle() {
     if (pzImg || typeof document === 'undefined') return pzImg;
     const cv = document.createElement('canvas');

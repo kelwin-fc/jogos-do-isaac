@@ -34,7 +34,7 @@
   };
 
   /* ---------------- longe ---------------- */
-  const longe = {}; let nuvens = null;
+  const longe = G.cofre({}); let nuvens = null;
   function fila(d, j) {      // uma fila de prédios ao longe, pequena de propósito: ao esticar fica desfocada
     const q = d.i + '-' + j; if (longe[q]) return longe[q]; const W = [512, 640, 900][j], H = [150, 220, 330][j], v = R.tela(W, H), c = v.getContext('2d'), r = al(j * 17 + 5), ar = d.ar, base = mist([58, 66, 84], [26, 30, 52], d.noite); let x = 0;
     while (x < W) {
@@ -58,7 +58,7 @@
   };
 
   /* ---------------- prédios ---------------- */
-  const feitos = {}; let ordem = [];
+  const feitos = G.cofre({}); let ordem = []; G.cofre(function () { ordem = []; nuvens = vaso = cxt = relva = arv = null; });
   function vidro(c, x, y, w, h, luz, d, r, i) {      // uma janela funda: a sombra do caixilho, o reflexo do céu ou a sala acesa
     c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x - 5, y - 5, w + 10, h + 9); let g;
     if (luz) { const f = 0.75 + d.noite * 0.25; g = c.createLinearGradient(x, y, x, y + h); g.addColorStop(0, css([255, 222, 150], f)); g.addColorStop(1, css([214, 138, 62], f)); c.fillStyle = g; c.fillRect(x, y, w, h); c.fillStyle = 'rgba(120,62,30,.4)'; const m = i % 3; if (m === 0) { c.fillRect(x + w * 0.62, y + h * 0.45, w * 0.24, h * 0.55); c.beginPath(); c.arc(x + w * 0.74, y + h * 0.36, w * 0.1, 0, TAU); c.fill(); } else if (m === 1) { c.fillRect(x + 4, y + h * 0.68, w * 0.4, h * 0.32); c.fillRect(x + w * 0.2, y + h * 0.44, 2, h * 0.25); c.beginPath(); c.moveTo(x + 4, y + h * 0.48); c.lineTo(x + w * 0.42, y + h * 0.48); c.lineTo(x + w * 0.32, y + h * 0.32); c.lineTo(x + w * 0.14, y + h * 0.32); c.fill(); } }

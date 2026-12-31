@@ -202,7 +202,7 @@
   };
 
   /* ---------------- desenhar ---------------- */
-  const paredes = {};
+  const paredes = G.cofre({});
   function parede(b) {      // o prédio pinta-se uma vez e guarda-se
     const q = b.cor + Math.round(b.w) + '-' + b.h; if (paredes[q]) return paredes[q]; if (Object.keys(paredes).length > 60) Object.keys(paredes).forEach(function (k) { delete paredes[k]; });
     const v = document.createElement('canvas'); v.width = Math.ceil(b.w); v.height = b.h; const c = v.getContext('2d'), W = v.width, H = b.h, g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, K.tom(b.cor, 1.14)); g.addColorStop(0.7, b.cor); g.addColorStop(1, K.tom(b.cor, 0.72)); c.fillStyle = g; c.fillRect(0, 0, W, H);

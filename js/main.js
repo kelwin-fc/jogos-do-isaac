@@ -37,8 +37,9 @@
 
   let nomeCena = '';
   if (G.real) G.real.prepara(c);   // luz e sombra a sério em todos os jogos (js/real.js)
+  let escala = 1;
   function resize() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = escala = Math.min(2, window.devicePixelRatio || 1);
     G.W = window.innerWidth; G.H = window.innerHeight;
     cv.width = Math.round(G.W * dpr); cv.height = Math.round(G.H * dpr);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -46,6 +47,7 @@
   }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
+  cv.addEventListener('contextrestored', function () { if (G.cofre) G.cofre.esvazia(); resize(); });      // a placa gráfica reiniciou-se
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(G.fitSplash);
   resize();
 
@@ -310,7 +312,8 @@
     const dt = Math.min(0.05, Math.max(0.001, t - last));
     last = t;
     if (G.paused) return;
-    if (window.innerWidth !== G.W || window.innerHeight !== G.H) resize();
+    if (window.innerWidth !== G.W || window.innerHeight !== G.H || Math.min(2, window.devicePixelRatio || 1) !== escala) resize();
+    c.setTransform(escala, 0, 0, escala, 0, 0); c.globalAlpha = 1;      // sempre: se a placa gráfica falhar, a escala perde-se e o jogo ficava num canto
     G.shake = Math.max(0, G.shake - dt * 1.1);
     c.save();
     if (G.shake > 0.01) c.translate((Math.random() - 0.5) * G.shake * 24, (Math.random() - 0.5) * G.shake * 24);

@@ -235,7 +235,7 @@
     K.botao(c, 'mapa', sa.l + 38, sa.t + 92, 27, '🗺️', {}); if (!luta && !dentro) K.botao(c, 'surpresa', sa.l + 38, sa.t + 156, 27, '🎲', { cor: '#ffc2e0' });
     const jr = !dentro && pertoRobo(); if (jr || (perto && !luta)) { const w = Math.min(290, W - 40), x = W / 2 - w / 2, y = deitado ? H - sa.b - 74 : H - sa.b - r * 2 - 100, u = 1 + Math.sin(t * 7) * 0.02; K.zona(jr ? 'robo' : 'entra', x, y, w, 58); caixa(c, W / 2 - w * u / 2, y, w * u, 58, 29, '#22c55e', '#fff', 4); K.letra(c, (jr ? '🤖' : perto.ic) + '  ENTRAR', W / 2, y + 30, 26, '#fff', w - 30); }
   };
-  let paineis = {};
+  let paineis = {}; G.cofre(function () { paineis = {}; });
   // os jogos de uma terra desenhados numa chapa do robô (fica guardada para não pesar)
   function painel(T, w, h, cols) {
     if (paineis[T.id]) return paineis[T.id]; const cv = document.createElement('canvas'), u = 2; cv.width = w * u; cv.height = h * u; const c = cv.getContext('2d'); c.scale(u, u); const l = casas.filter(function (q) { return q.T === T; }), lin = Math.ceil(l.length / cols), cw = w / cols, ch = h / lin, m = Math.min(cw, ch);

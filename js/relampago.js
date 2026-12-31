@@ -313,7 +313,7 @@
     if (!amigo) { s.cabeca = capuz(cor, fx); s.mao = pistola(e.alto ? '#39a7ff' : '#ff9f43'); } return (estilos[k] = s);
   }
   // os deitados podem ser muitos: cada pose desenha-se uma vez e depois só se copia (k = -1 quieto, 0 a 4 a acenar)
-  const DT = {};
+  const DT = G.cofre({}); G.cofre(function () { (casas || []).forEach(function (q) { q.im = null; }); });
   function deitado(tipo, k) {
     const q = tipo + k + (RR ? 'r' : ''); if (DT[q]) return DT[q]; const im = document.createElement('canvas'), z = 2.5; im.width = 200 * z; im.height = 140 * z; const c = im.getContext('2d'); c.scale(z, z); c.translate(162, 100); c.rotate(-HP);
     G.humano(c, poseDeitado(k < 0 ? null : -1.5 + (k - 2) * 0.15, 0, 0), estilo({ t: tipo }, true)); return (DT[q] = im);

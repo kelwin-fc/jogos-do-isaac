@@ -61,7 +61,7 @@
   // as texturas fazem-se no menu, uma de cada vez, para o jogo não encravar ao abrir
   R.aquece = function () { if (G.modo !== 'realista') return; const n = Object.keys(FAZ).find(function (k) { return !feitas[k]; }); if (n) { R.textura(n); setTimeout(R.aquece, 120); } };
   setTimeout(R.aquece, 900);
-  const feitas = {}, padroes = {}, macios = {};
+  const feitas = G.cofre({}), padroes = G.cofre({}), macios = G.cofre({});
   R.textura = function (n) { return feitas[n] || (feitas[n] = FAZ[n]()); };
   R.padrao = function (c, n) { return padroes[n] || (padroes[n] = c.createPattern(R.textura(n), 'repeat')); };
   R.macio = function (cor) {
@@ -109,13 +109,13 @@
     if (q.s < 0.14 && q.l < 0.75 && !reto && Math.min(w, h) > 24) return mat('rocha', 0.55, 0.36); return mat(Math.min(w, h) > 70 ? 'grao' : 'liso', 0.8, 0.36);
   };
   // a beira de cima de um relvado: fios de relva
-  const franjas = {};
+  const franjas = G.cofre({});
   R.franja = function (c, x, y, w, estilo, ox, dpr, alfa) {
     const cor = typeof estilo === 'string' ? estilo : (estilo.cores || [])[0] || estilo.cor, p = hsl(cor).p; let v = franjas[cor]; if (!v) { v = franjas[cor] = tela(512, 40); const b = v.getContext('2d'), r = acaso(39); b.lineCap = 'round'; for (let i = 0; i < 620; i++) { const X = r() * 512, l = 8 + r() * r() * 26, d = (r() - 0.5) * 13, k = 0.6 + r() * 0.62; b.strokeStyle = 'rgb(' + p.map(function (z) { return Math.round(Math.min(255, z * k)); }) + ')'; b.lineWidth = 1.1 + r() * 1.3; [-512, 0, 512].forEach(function (o) { b.beginPath(); b.moveTo(X + o, 41); b.quadraticCurveTo(X + o + d * 0.2, 40 - l * 0.6, X + o + d, 40 - l); b.stroke(); }); } }
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = alfa; const lw = 256 * dpr, lh = 20 * dpr, i0 = Math.floor((Math.max(0, x) - ox) / lw); for (let X = ox + i0 * lw; X < Math.min(x + w, c.canvas.width); X += lw) c.drawImage(v, X, y - lh + 3 * dpr, lw + 1, lh); c.restore();
   };
   // uma bola verde de uma árvore passa a ser uma copa com folhas e beira irregular
-  const copas = {};
+  const copas = G.cofre({});
   R.copa = function (c, x0, y0, x1, y1, dpr) {
     const e = c.fillStyle, cor = typeof e === 'string' ? (e.charCodeAt(0) === 35 ? e : null) : e.cor, w = x1 - x0, h = y1 - y0; if (!cor || Math.min(w, h) < 15 * dpr || w > (afina.copaMax || 400) * dpr || c.globalCompositeOperation !== 'source-over') return false; const q = hsl(cor); if (q.h < 66 || q.h > 176 || q.s < 0.14 || q.l > 0.72) return false;
     let v = copas[cor]; if (!v) {

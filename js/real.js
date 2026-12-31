@@ -7,6 +7,10 @@
 (function () {
   const TAU = Math.PI * 2, R = G.real = { nivel: 2, activa: false, raso: false, sombras: 0 };
   // raso = true enquanto se pinta um chão em perspetiva: o chão é plano, não leva volume
+  /* Quando a placa gráfica bloqueia ou reinicia, o browser apaga os desenhos guardados. Quem guarda telas
+     mete-as aqui, G.cofre({}), e main.js esvazia tudo em 'contextrestored' para se voltarem a fazer. */
+  const cofres = [function () { vinheta = nuvens = brilho = null; }]; G.cofre = function (o) { cofres.push(o); return o; };
+  G.cofre.esvazia = function () { cofres.forEach(function (o) { if (typeof o === 'function') o(); else for (const k in o) delete o[k]; }); };
   const FORA = {};      // cenas que ficam como estavam
   let c, P, luzPlana, luzRedonda, dpr = 1, W = 0, H = 0, vinheta = null, nuvens = null, brilho = null;
   // o caminho actual, medido em pontos do ecrã a sério (com a posição que a tela tinha quando ele foi feito)

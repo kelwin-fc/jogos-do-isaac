@@ -299,7 +299,7 @@
   }
   while (BICHOS.length < 45) { const x = (rs() - 0.5) * 620, z = (rs() - 0.5) * 620; if (livre(x, z, 3)) BICHOS.push({ x: x, z: z, e: EMO[BICHOS.length % 9], f: rs() * 6 }); }
   // os bichos são desenhados uma vez numa folhinha à parte: escrever emojis de muitos tamanhos é lento
-  const selos = {};
+  const selos = G.cofre({});
   function selo(c, e, x, y, tam) {
     let k = selos[e]; if (!k) { k = selos[e] = document.createElement('canvas'); k.width = k.height = 160; K.emoji(k.getContext('2d'), e, 80, 84, 120); }
     const l = tam * 160 / 120; c.drawImage(k, x - l / 2, y - l / 2, l, l);
@@ -577,35 +577,12 @@
   }
   // só as mãos (ou patas) no volante: o Isaac não quer ver a cabeça
   /* "Eu e a minha avó sempre estamos lá dentro do nosso avião, só nesse é que estamos" (2026-12-31): o Isaac e a
-     avó Olga vão os dois sentados no avião. Por fora veem-se as cabeças; por dentro ela vai ao lado e fala. */
-  const LUGAR = { heli: [1, 0.8], grande: [0.86, 1.7], jato: [0.72, 0.5], nave: [0.86, 0.8], foguete: [0.76, 0.6], falcao: [0.74, 0.3] };      // [altura, para a frente]
-  function lugares(i) { const q = LUGAR[AVIOES[i].tipo] || [0.74, -0.25]; return [[-0.36, q[0] + 0.08, q[1], piloto], [0.36, q[0] + 0.08, q[1], 'avo']]; }
-  function passageiro(c, q, o) {
-    const a = olha(roda(q, o)), f = olha(roda([q[0], q[1], q[2] + 1], o)), u = olha(roda([q[0], q[1] + 1, q[2]], o)); if (a[2] < 1) return;
-    const e = ecra(a), r = 0.35 * cam.f / a[2], fx = f[0] - a[0], perto = a[2] - f[2], avo = q[3] === 'avo', pelo = PELO[q[3]], pele = avo ? '#f0c6a6' : '#f2c6a0', cab = avo ? '#d8d3cd' : '#4a2f1b';
-    c.save(); c.translate(e[0], e[1]); c.rotate(Math.atan2(u[0] - a[0], u[1] - a[1])); c.scale(r, r);
-    c.fillStyle = avo ? '#8e6bb0' : '#2f9e44'; c.beginPath(); c.ellipse(0, 1.35, 1.05, 0.65, 0, 0, TAU); c.fill();
-    if (pelo) {      // o Isaac transformado em bicho
-      [-1, 1].forEach(function (l) { K.circ(c, l * 0.68, -0.72, 0.36, K.tom(pelo, 0.75)); }); K.circ(c, 0, 0, 1, pelo);
-      if (perto > 0.15) { [-1, 1].forEach(function (l) { K.circ(c, fx * 0.5 + l * 0.33, -0.08, 0.13, '#1b1b1f'); }); K.circ(c, fx * 0.7, 0.28, 0.17, '#1b1b1f'); }
-    } else {
-      if (avo) K.circ(c, -fx * 0.35, -0.95, 0.48, '#c9c3bc'); else if (q[3] === '👧' || q[3] === '👩') { c.fillStyle = cab; c.beginPath(); c.ellipse(-fx * 0.3, 0.5, 0.95, 1.05, 0, 0, TAU); c.fill(); }
-      K.circ(c, 0, 0, 1.06, cab);
-      if (perto > -0.55) {      // a cara, virada para onde vai o avião
-        c.save(); c.beginPath(); c.arc(0, 0, 1.02, 0, TAU); c.clip(); c.fillStyle = pele; c.beginPath(); c.ellipse(fx * 0.62, 0.24, 0.86, 0.9, 0, 0, TAU); c.fill();
-        if (perto > -0.2) {
-          [-1, 1].forEach(function (l) { const x = fx * 0.75 + l * 0.33 * Math.max(0.35, perto); K.circ(c, x, 0.1, 0.12, '#1b1b1f'); if (avo) { c.strokeStyle = '#7a4b2a'; c.lineWidth = 0.09; c.beginPath(); c.arc(x, 0.1, 0.25, 0, TAU); c.stroke(); } });
-          c.strokeStyle = '#a5383f'; c.lineWidth = 0.13; c.lineCap = 'round'; c.beginPath(); c.arc(fx * 0.75, 0.32, 0.32, 0.35, Math.PI - 0.35); c.stroke();
-        }
-        c.restore();
-      }
-    }
-    c.restore();
-  }
+     avó Olga vão os dois no avião. "Só podemos ver a avó se nós estivermos dentro do avião, a conduzir": ela só
+     aparece, e só fala, na vista de dentro (🎥). */
   const DIZ_AVO = ['Que lindo é voar contigo, Isaac!', 'Olha, já se vê tudo lá em baixo!', 'Que bom piloto tenho eu!', 'Vamos mais alto, Isaac!', 'Eu e tu, sempre no nosso avião!'];
   let avoT = 9, avoN = 0, avoFala = 0;
   function atualizaAvo(dt) {
-    avoFala -= dt; if (noChao) return; avoT -= dt; if (avoT > 0) return;
+    avoFala -= dt; if (noChao || vista !== 2) return; avoT -= dt; if (avoT > 0) return;
     avoT = 40; avoFala = 3.5; const f = DIZ_AVO[avoN++ % DIZ_AVO.length]; K.banner('👵 ' + f, 2400); K.diz(f);
   }
   function avoAoLado(c, W, H, y, t) {
@@ -787,10 +764,9 @@
       const nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0], n = Math.hypot(nx, ny, nz) || 1;
       fs.push({ z: v.reduce(function (s, q) { return s + q[2]; }, 0) / v.length, e: v.map(ecra), cor: K.tom(f.cor, clamp(0.68 + 0.42 * (f.d ? Math.abs(ny / n) : (ny / n + 1) / 2), 0, 1.1)) });
     }
-    if (!solta && (fase === 'voa' || fase === 'escolha' || fase === 'festa')) lugares(i).forEach(function (q) { fs.push({ z: olha(roda(q, o))[2] - 0.45, gente: q }); });
     fs.sort(function (a, b) { return b.z - a.z; });
     c.lineJoin = 'round';
-    for (const f of fs) if (f.gente) passageiro(c, f.gente, o); else K.poli(c, f.e, f.cor, f.cor, 1);
+    for (const f of fs) K.poli(c, f.e, f.cor, f.cor, 1);
     if (m.helice && motor > 0.02 && (!so || so.indexOf('nariz') >= 0)) {
       const pts = []; for (let k = 0; k < 14; k++) pts.push(roda([Math.cos(k / 14 * TAU) * 1.1, Math.sin(k / 14 * TAU) * 1.1, m.helice], o));
       plano(c, pts, 'rgba(255,255,255,.17)');
@@ -961,11 +937,11 @@ levanta([]);
     if (dano && noChao && p.v < 6 && K.tocou('conserta')) { vaiLoja(); K.acaba(); return; }
     if (K.tocou('trocar')) { fase = 'escolha'; if (G.audio.engineSet) G.audio.engineSet(0); K.acaba(); return; }
     rodaCamara(dt);
-    if (K.tocou('vista')) { vista = (vista + 1) % 4; if (vista === 1 && (cometa() || p.mer)) vista = 2; if (vista === 3) orbita = { w: 0.8, e: 0.3 }; K.sfx('pop'); K.banner(['🎥 Atrás do avião', '🧒 Visto pelo menino', '👨‍✈️ Dentro do avião', '🖐️ Arrasta o dedo no céu!'][vista], 1200); }
+    if (K.tocou('vista')) { vista = (vista + 1) % 4; if (vista === 1 && (cometa() || p.mer)) vista = 2; if (vista === 3) orbita = { w: 0.8, e: 0.3 }; if (vista === 2) avoT = Math.min(avoT, 2.5); K.sfx('pop'); K.banner(['🎥 Atrás do avião', '🧒 Visto pelo menino', '👨‍✈️ Dentro do avião', '🖐️ Arrasta o dedo no céu!'][vista], 1200); }
     if (K.tocou('gente')) transforma(GENTE[(GENTE.indexOf(piloto) + 1) % GENTE.length]);
     for (const b of bichos()) if (b.salto) b.salto = Math.max(0, b.salto - dt * 1.4);
     if (K.tocou('fumo')) { fumo = !fumo; K.sfx('melt'); }
-    if (K.tocou('pirueta') && !noChao && !pir) { pir = { t: 0, loop: Math.random() < 0.5 }; K.sfx('whee'); K.diz('Segura-te, avó! Pirueta!'); }
+    if (K.tocou('pirueta') && !noChao && !pir) { pir = { t: 0, loop: Math.random() < 0.5 }; K.sfx('whee'); K.diz(vista === 2 ? 'Segura-te, avó! Pirueta!' : 'Pirueta!'); }
     atualizaAvo(dt);
     if (K.tocou('larga')) {
       if (noChao || p.mer) K.banner('📦 Só a voar!', 1000);

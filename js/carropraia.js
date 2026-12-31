@@ -22,7 +22,7 @@
   let dentro = false, manual = false;
   let fase, D, tempo, ft, estrada, obs, eu, relogio, limite, aviso, zona, feitas, b, estrelas, bate;
 
-  const selos = {};
+  const selos = G.cofre({});
   function selo(c, e, x, y, tam) {
     let k = selos[e]; if (!k) { k = selos[e] = document.createElement('canvas'); k.width = k.height = 160; K.emoji(k.getContext('2d'), e, 80, 84, 120); }
     const l = tam * 160 / 120; c.drawImage(k, x - l / 2, y - l / 2, l, l);

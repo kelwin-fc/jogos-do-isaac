@@ -8,7 +8,7 @@
   const css = N.css = function (p, k, a) { return 'rgba(' + p.map(function (v) { return Math.round(Math.max(0, Math.min(255, v * (k == null ? 1 : k)))); }).join(',') + ',' + (a == null ? 1 : a) + ')'; };
   const mist = N.mist = function (p, q, k) { return p.map(function (v, i) { return v + (q[i] - v) * k; }); };
   const rgb = N.rgb = function (h) { if (h[0] !== '#') return (h.match(/[\d.]+/g) || [128, 128, 128]).slice(0, 3).map(Number); if (h.length < 7) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3]; const n = parseInt(h.slice(1, 7), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
-  const feitas = {}; N.folha = function (nome, w, h, fn) { if (feitas[nome]) return feitas[nome]; const v = R.tela(w, h); fn(v.getContext('2d'), w, h); return (feitas[nome] = v); };
+  const feitas = G.cofre({}); N.folha = function (nome, w, h, fn) { if (feitas[nome]) return feitas[nome]; const v = R.tela(w, h); fn(v.getContext('2d'), w, h); return (feitas[nome] = v); };
   // enche um retângulo sem passar pela luz automática de js/real.js
   const cheio = N.cheio = function (c, x, y, w, h, cor) { c.fillStyle = cor; P.fillRect.call(c, x, y, w, h); };
 

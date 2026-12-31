@@ -289,7 +289,7 @@
   };
 
   /* ---------------- desenhar: plantas e fundos feitos uma vez e guardados ---------------- */
-  const folhas = {};
+  const folhas = G.cofre({});
   function planta(t) {
     if (folhas[t]) return folhas[t]; const q = document.createElement('canvas'); q.width = 300; q.height = 460; const c = q.getContext('2d'); c.translate(150, 452); c.lineCap = 'round';
     const tr = function (w, h, a, b) { const g = c.createLinearGradient(-w, 0, w, 0); g.addColorStop(0, a); g.addColorStop(0.35, b); g.addColorStop(1, a); c.fillStyle = g; c.beginPath(); c.moveTo(-w, 6); c.quadraticCurveTo(-w * 0.5, -h * 0.4, -w * 0.4, -h); c.lineTo(w * 0.4, -h); c.quadraticCurveTo(w * 0.5, -h * 0.4, w, 6); c.closePath(); c.fill(); };
@@ -305,7 +305,7 @@
     return (folhas[t] = q);
   }
   function tubinho(c, x, h) { c.fillStyle = '#cfe8e0'; c.beginPath(); c.moveTo(x - 7, 4); c.quadraticCurveTo(x - 2, -h * 0.5, x - 5, -h); c.lineTo(x + 5, -h); c.quadraticCurveTo(x + 3, -h * 0.5, x + 8, 4); c.closePath(); c.fill(); }
-  const fundos = {};
+  const fundos = G.cofre({});
   function fundo(z) {
     if (fundos[z]) return fundos[z]; const q = document.createElement('canvas'); q.width = 1400; q.height = 420; const c = q.getContext('2d'), cor = ZONAS[z].longe;
     [[0.9, 120, 1.22], [0.62, 220, 1]].forEach(function (k, n) {
@@ -408,7 +408,7 @@
     K.pinta(c); painel(c, t, sa, W, H, cor);
   };
   // o retrato de cada dinossauro, para os botões (feito uma vez por cor)
-  const retratos = {};
+  const retratos = G.cofre({});
   function retrato(i, cor) {
     const n = i + (i % 5 ? '' : cor); if (retratos[n]) return retratos[n]; const q = document.createElement('canvas'); q.width = q.height = 160; const c = q.getContext('2d'), E = [[72, 148, 1], [66, 150, 0.8], [62, 154, 0.36], [80, 138, 0.68], [66, 96, 0.8], [76, 104, 0.8]][i]; c.translate(E[0], E[1]); c.scale(E[2], E[2]);
     const o = { f: 0.6, k: 0.4, t: 1 }; if (!i) D.maia(c, { f: 0, k: 0, t: 1, cor: cor, bebe: true }); else if (i === 1) D.rexpe(c, o); else if (i === 2) D.brachio(c, { f: 0.6, k: 0.3, t: 1, hx: 214, hy: -372 }); else if (i === 3) D.trice(c, o); else if (i === 4) D.ptera(c, { t: 1 }); else D.ptera(c, { t: 1, bebe: true, cor: cor }); return (retratos[n] = q);
