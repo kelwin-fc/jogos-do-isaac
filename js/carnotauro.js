@@ -12,6 +12,10 @@
    mochila e dá-lhe mais tiros de cada vez.
    "Nós": a irmã Carnotaura corre connosco e ajuda. Ninguém se magoa a sério: quem perde fica cansado e foge ou fica
    amigo; se formos nós, descansamos, a irmã segura o outro e voltamos à luta. Cada volta ganha fica mais difícil.
+   O ISAAC vai montado no Carnotauro e há uma OFICINA (pedido dele, 2026-12-31: "nós temos o Isaac e quando nós montarmos
+   o que nós quisermos, umas coisas que são círculos e são tipo elétricas que nos fazem ficar mais fortes e pormos mais
+   coisas"): argolas elétricas que se põem nos cornos, no pescoço, na cauda ou na pata, até três em cada sítio. Cada sítio
+   dá a sua força, e todas juntas carregam o RAIO ⚡. Cada luta ganha dá mais uma argola e destranca capacete, foguetes e íman.
    Este motor serve para mais jogos: G.lutaDinos(C) faz uma cena de lutas com outro herói e outros bichos (js/trex.js).
    O Carnotauro é do tamanho do T-Rex (o Isaac fez questão): os dois têm es 1.14.
    Unidades: x para a direita, y é a altura acima do chão. Os desenhos estão em js/dinos.js. */
@@ -21,7 +25,7 @@
      trepa (trepa paredes de pedra e cada uma dá-lhe força), pisa (pisão em vez de cornada), mochila, mana { tipo, es, cor }, bichos, terras, amigos (na festa) e as falas em t */
   G.lutaDinos = function (C) {
   const S = {}, TAU = Math.PI * 2, GUARDA = C.guarda, VMAX = C.vmax, GR = 1560, F = C.t; let ES = 0.76, FRENTE = 98, MEIO = 60;
-  const K = G.kit(C.cena, { salta: 'jump', morde: 'fire', corno: 'desliza', ruge: 'chama', mochila: 'campo' }, { salta: 0, morde: 2, corno: 1, ruge: 3, mochila: 5 });
+  const K = G.kit(C.cena, { salta: 'jump', morde: 'fire', corno: 'desliza', ruge: 'chama', mochila: 'campo', raio: 'horn' }, { salta: 0, morde: 2, corno: 1, ruge: 3, mochila: 5, raio: 4 });
   const clamp = K.clamp, lerp = K.lerp, rnd = K.rnd, D = G.dino;
 
   const BICHOS = C.bichos, TERRAS = C.terras;
@@ -39,6 +43,12 @@
   const FILA = ['foguetao', 'foguetao', 'foguetao', 'coco', 'foguetao', 'foguetao', 'foguetao', 'rede', 'foguetao', 'foguetao', 'foguetao', 'tomate'], CHEIA = 14;
   const DICAS = { dentada: 'Quando ele abrir a boca, foge para trás!', garras: 'São duas patadas! Foge para trás!', salto: 'Quando ele se baixar, sai do sítio!', carga: 'Quando ele correr, salta por cima!', cauda: 'Quando ele rodar a cauda, salta!', pisao: 'Quando ele bater com a pata, salta as ondas!', pedra: 'Olha para a sombra no chão e foge!', jato: 'Espera que o jato pare!' };
 
+  // a oficina: em cada sítio, o que as argolas fazem; e as outras coisas, com quantas lutas ganhas aparecem
+  const SITIOS = { cornos: ['CORNADA', 'Nos cornos! A cornada fica mais forte!'], pescoco: ['DENTADA', 'No pescoço! A dentada fica mais forte!'], cauda: ['ESCUDO', 'Na cauda! Quem nos atacar leva um choque!'], pata: ['VELOCIDADE', 'Na pata! Corremos mais depressa!'] };
+  const EXTRAS = { capacete: { e: '🪖', nome: 'CAPACETE', g: 1, voz: 'Um capacete! Os golpes doem menos!' }, foguetes: { e: '🚀', nome: 'SALTO DUPLO', g: 2, voz: 'Foguetes! Salta duas vezes no ar!' }, iman: { e: '🧲', nome: 'ÍMAN', g: 3, voz: 'Um íman! A comida vem ter connosco!' } };
+  function arg(q) { return C.oficina ? G0.eq[q] || 0 : 0; }
+  function postas() { return arg('cornos') + arg('pescoco') + arg('cauda') + arg('pata'); }
+  function tem(q) { return !!(C.oficina && G0.ex[q]); }
   let G0, fase, ft, tempo, T, p, mana, es, coisas, ondas, pedras, cam, z, ch, AX, viu, quedas, gelo, amigos, comida, comT, decor, escuro, tAjuda, bichinhos, pedraT, ultimo, tiros, nTiro = 0, paredes = [];
 
   function chao(x) { const k = clamp((AX - 620 - x) / 200, 0, 1); return (Math.sin(x * 0.0043) * 16 + Math.sin(x * 0.011) * 7) * k + alt(x); }
@@ -56,7 +66,8 @@
   function brilha(q) { return nv() < 2 && q; }
 
   S.enter = function () {
-    const g = K.le(GUARDA, {}) || {}; G0 = { n: Math.max(1, g.n || 1), terra: clamp(g.terra || 0, 0, 4), vit: g.vit || 0, carne: g.carne || 0, trepa: g.trepa || 0 }; K.reset(); tempo = 0; viu = {}; quedas = 0; medida();
+    const g = K.le(GUARDA, {}) || {}; G0 = { n: Math.max(1, g.n || 1), terra: clamp(g.terra || 0, 0, 4), vit: g.vit || 0, carne: g.carne || 0, trepa: g.trepa || 0 };
+    if (C.oficina) { G0.ganhou = g.ganhou === undefined ? G0.terra + G0.vit * 5 : g.ganhou; G0.eq = Object.assign({ cornos: 0, pescoco: 0, cauda: 0, pata: 0 }, g.eq); G0.ex = g.ex || {}; } K.reset(); tempo = 0; viu = {}; quedas = 0; medida();
     monta(G0.terra); fase = 'capa'; ft = 0; K.diz(F.ola, true);
   };
   S.exit = function () { guarda(); };
@@ -78,6 +89,26 @@
     partida(i);
   }
   // os dois caçadores põem-nos a mochila
+  function argolas() { return Math.min(12, 3 + G0.ganhou); }
+  function oficina(i) {
+    monta(i); fase = 'oficina'; ft = 0; guarda(); medida(); p.mochila = i > 0 || !!viu.mochila; K.sfx('clic'); const l = argolas() - postas();
+    K.diz(!viu.oficina ? 'Põe as argolas elétricas onde quiseres! Toca num círculo!' : l ? 'Ganhaste mais uma argola elétrica! Onde a pomos?' : 'Podes mudar as argolas de sítio!', true); viu.oficina = true;
+  }
+  function naOficina() {
+    if (ft < 0.35) return; p.vx = 0;
+    for (const q in SITIOS) if (K.tocou('s_' + q)) {
+      const n = arg(q), o = lugar(q); if (n < 3 && argolas() > postas()) { G0.eq[q] = n + 1; K.sfx('zap'); K.sfx('clic'); G.shake = 0.12; p.flash = 0.12; p.boca = 1; K.explode(o.x, o.y, 14, [D.COR_ARGOLA[q], '#ffffff'], 260); K.diz(SITIOS[q][1], true); }
+      else if (n) { G0.eq[q] = 0; K.sfx('pop'); } else { K.sfx('boing'); K.diz('Já não há argolas! Toca num sítio que tenha para as tirar.', true); } guarda(); return;
+    }
+    for (const q in EXTRAS) if (K.tocou('x_' + q)) { if (G0.ganhou < EXTRAS[q].g) { K.sfx('boing'); K.diz('Ganha mais lutas para abrir isto!', true); } else { G0.ex[q] = !G0.ex[q]; K.sfx(G0.ex[q] ? 'tada' : 'pop'); if (G0.ex[q]) K.diz(EXTRAS[q].voz, true); guarda(); } return; }
+    if (K.tocou('luta') || K.tocou('morde') || K.tocou('salta')) { K.sfx('roar'); comeca(G0.terra); }
+  }
+  function lugar(q) { const s = D.sitios(C.tipo, estadoPose(p, tempo))[q], o = tela(p.x, chao(p.x) + p.y), e = ES * z; return { x: o.x + s[0] * e * p.f, y: o.y + 4 * z + s[1] * e }; }
+  // o RAIO das argolas: apanha todos os que estão perto e deixa-os tontos
+  function raio() {
+    p.carga = 0; const n = postas(); K.sfx('zap'); K.sfx('trovao'); G.shake = 0.5; gelo = 0.08; p.raioT = 0.45; p.raioA = []; K.banner('⚡ RAIO ELÉTRICO!', 1100);
+    for (const e of vivos()) if (Math.abs(e.x - p.x) < 680) { p.raioA.push(e); const o = tela(e.x, e.m.alt * 0.6); K.explode(o.x, o.y, 18, ['#19c8ff', '#ffffff', '#ffe14a'], 380); if (e.st === 'ruge' || e.st === 'entra' || e.st === 'olha') continue; e.hp -= 4 + n * 1.5; e.flash = 0.2; e.st = 'tonto'; e.tt = 0.9 + n * 0.06; e.y = 0; e.at = null; fimHp(e); if (fase !== 'luta') break; }
+  }
   function equipa(dt) {
     p.vx = 0; if (ft > 2 && !p.mochila) { p.mochila = true; K.sfx('clic'); K.sfx('tada'); G.shake = 0.12; K.banner('🚀 PISTOLA DE 14 CANOS!', 2000); K.diz('A mochila tem de lado uma pistola de catorze canos! Dispara foguetões!', true); const o = tela(p.x, 100 * ES); K.explode(o.x, o.y, 18, null, 260); }
     if (ft > 4 || ft > 0.6 && (K.tocou('mochila') || K.tocou('morde') || K.tocou('corno') || K.tocou('salta'))) { p.mochila = true; fase = 'corre'; ft = 0; partida(0); }
@@ -92,14 +123,14 @@
   /* ---------------- update ---------------- */
   S.update = function (dt) {
     K.comeca(dt); if (gelo > 0) { gelo -= dt; dt *= 0.12; }      // um bocadinho parado em cada golpe forte, para se sentir
-    tempo += dt; ft += dt; p.inv = Math.max(0, p.inv - dt); p.flash = Math.max(0, p.flash - dt); es.forEach(function (e) { e.flash = Math.max(0, e.flash - dt); e.rede = Math.max(0, (e.rede || 0) - dt); }); escuro = Math.max(0, escuro - dt * 2);
-    if (fase === 'capa') capa(); else if (fase === 'equipa') equipa(dt); else if (fase === 'corre') { corre(dt); if (p.x > AX - 420) entraLuta(); } else if (fase === 'entra') entra(dt); else if (fase === 'luta') luta(dt); else if (fase === 'venceu') venceu(dt); else if (fase === 'fim') fim(dt);
+    tempo += dt; ft += dt; p.inv = Math.max(0, p.inv - dt); p.flash = Math.max(0, p.flash - dt); p.raioT = Math.max(0, (p.raioT || 0) - dt); es.forEach(function (e) { e.flash = Math.max(0, e.flash - dt); e.rede = Math.max(0, (e.rede || 0) - dt); }); escuro = Math.max(0, escuro - dt * 2);
+    if (fase === 'capa') capa(); else if (fase === 'oficina') naOficina(); else if (fase === 'equipa') equipa(dt); else if (fase === 'corre') { corre(dt); if (p.x > AX - 420) entraLuta(); } else if (fase === 'entra') entra(dt); else if (fase === 'luta') luta(dt); else if (fase === 'venceu') venceu(dt); else if (fase === 'fim') fim(dt);
     moveMana(dt); moveBichinhos(dt); moveCam(dt); pose(dt); K.acaba();
   };
   function capa() {
     if (ft < 0.4) return;
-    if (K.tocou('joga') || K.tocou('morde') || K.tocou('corno') || K.tocou('salta')) { K.sfx('roar'); comeca(G0.terra); }
-    else if (K.tocou('inicio')) { K.sfx('pop'); G0.trepa = 0; comeca(0); } else if (K.tocou('final')) { K.sfx('roar'); G0.trepa = Math.max(G0.trepa, PASSOS[5]); comeca(4); }
+    if (K.tocou('joga') || K.tocou('morde') || K.tocou('corno') || K.tocou('salta')) { K.sfx('roar'); if (C.oficina && !postas()) oficina(G0.terra); else comeca(G0.terra); }
+    else if (K.tocou('oficina')) oficina(G0.terra); else if (K.tocou('inicio')) { K.sfx('pop'); G0.trepa = 0; comeca(0); } else if (K.tocou('final')) { K.sfx('roar'); G0.trepa = Math.max(G0.trepa, PASSOS[5]); comeca(4); }
   }
   function corre(dt) { jogador(dt); if (C.mochila) { mochila(dt); moveTiros(dt); } else moveOndas(dt); moveCoisas(dt); moveComida(dt); }
   function entraLuta() {
@@ -126,12 +157,13 @@
     const mx0 = K.eixo('volante').x, mx = Math.abs(mx0) < 0.18 ? 0 : clamp(mx0 * 1.25, -1, 1); p.tt += dt;
     if (K.tocou('morde') || K.taps.length) { p.buf = 'morde'; p.bufT = 0.22; } if (K.tocou('corno')) { p.buf = 'corno'; p.bufT = 0.22; } if (K.tocou('ruge') && p.raiva >= 100) { p.buf = 'ruge'; p.bufT = 0.3; }
     if ((p.bufT -= dt) < 0) p.buf = null;
+    if (C.oficina) { const n = postas(); p.carga = Math.min(100, (p.carga || 0) + (n && fase === 'luta' ? dt * (1.4 + n * 0.5) : 0)); if (K.tocou('raio') && p.carga >= 100 && fase === 'luta' && p.st !== 'cansa') { raio(); if (fase !== 'luta') return; } if (p.y <= 0) p.duplo = false; }
     if (p.st !== 'trepa') p.rot = lerp(p.rot || 0, 0, Math.min(1, dt * 9));
     if (p.st === 'trepa') { trepa(dt, mx); return; }
     if (p.st === 'livre') {
       if (mx && !p.buf) p.f = mx > 0 ? 1 : -1;
-      const vira = mx * p.vx < -10; p.vx += clamp(mx * VMAX - p.vx, -dt * (mx ? 1700 : 1500), dt * (vira ? 1700 : mx ? 980 : 1500));
-      if (p.y <= 0 && K.tocou('salta')) { p.vy = 590; p.y = 1; K.sfx('hop'); po(p.x, 4); }
+      const vira = mx * p.vx < -10; p.vx += clamp(mx * VMAX * (1 + arg('pata') * 0.06) - p.vx, -dt * (mx ? 1700 : 1500), dt * (vira ? 1700 : mx ? 980 : 1500));
+      if (p.y <= 0 && K.tocou('salta')) { p.vy = 590; p.y = 1; K.sfx('hop'); po(p.x, 4); } else if (tem('foguetes') && p.y > 20 && !p.duplo && K.tocou('salta')) { p.duplo = true; p.vy = 520; K.sfx('whoosh'); const o = tela(p.x, chao(p.x) + p.y); K.explode(o.x, o.y, 12, ['#ff9f1c', '#ffd166', '#ff5a1f'], 220); }
       if (p.buf) ataca(p.buf);
     } else if (p.st === 'morde') {
       p.vx *= Math.pow(0.02, dt); p.x += p.f * 210 * dt * (p.tt < 0.14 ? 1 : 0);
@@ -231,6 +263,7 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
     if (frente && (e.st === 'ronda' || e.st === 'guarda') && Math.random() < e.m.bl * (tipo === 'corno' ? 1 - p.pot * 0.95 : 1)) {      // defendeu-se
       e.hp -= dano * 0.12; e.st = 'guarda'; e.tt = 0.4; e.cd = Math.min(e.cd, 0.2); p.vx = -p.f * 260; K.sfx('clong'); K.part(o.x, o.y, { txt: '🛡️', vy: -90, d: 0.8, r: 40 }); if (!viu.guarda) { viu.guarda = true; K.diz(F.guarda, true); } fimHp(e); return;
     }
+    dano *= 1 + 0.13 * arg(tipo === 'morde' ? 'pescoco' : 'cornos'); if (postas()) { p.carga = Math.min(100, (p.carga || 0) + dano * 0.55); K.explode(o.x, o.y, 3, ['#19c8ff', '#ffffff'], 300); }
     dano *= aberto ? 2.1 : 0.72; const trava = e.st === 'aviso' && tipo === 'corno' && p.pot > 0.55; if (trava) dano *= 1.3;
     e.hp -= dano; e.flash = 0.16; e.vx = p.f * (70 + (tipo === 'corno' ? 330 * p.pot : 30)) / e.m.peso; p.raiva = Math.min(100, p.raiva + dano * 0.75); const forte = dano > 13;
     K.explode(o.x, o.y, forte ? 16 : 7, ['#fff3b0', '#ffd166', '#ffffff'], forte ? 380 : 240); if (forte) K.part(o.x, o.y - 10, { txt: '💥', vy: -50, d: 0.45, r: 62 }); K.sfx(tipo === 'morde' ? 'nhac' : 'smash'); if (forte) { gelo = 0.08; G.shake = 0.25; } else gelo = 0.03;
@@ -247,7 +280,9 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
     else if (e.m.leve) { K.banner('🏃 FUGIU! FALTAM ' + vivos().length, 1300); } else if (!e.m.chefe && !es[0].m.chefe) K.banner('💤 JÁ ESTÁ UM! FALTA O OUTRO!', 1500);
   }
   function magoa(dano, de, tipo, forca) {
-    if (p.inv > 0 || p.st === 'cansa' || ch) return false; const l = Math.sign(p.x - de) || -p.f; p.hp -= dano * (1 + nv() * 0.08) / (1 + (grau() - 1) * 0.04); p.st = 'dor'; p.tt = 0; p.vx = l * (forca || 380); p.vy = 200; p.y = Math.max(1, p.y); p.inv = 1; p.flash = 0.2; ultimo = tipo; G.shake = 0.3; gelo = 0.06; K.sfx('kick'); K.sfx('ouch');
+    if (p.inv > 0 || p.st === 'cansa' || ch) return false; if (C.oficina) {
+      dano *= (1 - 0.06 * arg('cauda')) * (tem('capacete') ? 0.85 : 1); if (arg('cauda') && fase === 'luta' && tipo !== 'pedra' && tipo !== 'pisao') { const v = vivos().find(function (e) { return e.st === 'ataca' && Math.abs(e.x - p.x) < 420; }); if (v) { v.hp = Math.max(1, v.hp - 2 * arg('cauda')); v.flash = 0.2; K.sfx('zap'); const o = tela(v.x, v.m.alt * 0.6); K.explode(o.x, o.y, 12, ['#b15cff', '#ffffff'], 300); } }
+    } const l = Math.sign(p.x - de) || -p.f; p.hp -= dano * (1 + nv() * 0.08) / (1 + (grau() - 1) * 0.04); p.st = 'dor'; p.tt = 0; p.vx = l * (forca || 380); p.vy = 200; p.y = Math.max(1, p.y); p.inv = 1; p.flash = 0.2; ultimo = tipo; G.shake = 0.3; gelo = 0.06; K.sfx('kick'); K.sfx('ouch');
     const o = tela(p.x, p.y + 70); K.part(o.x, o.y, { txt: '💥', vy: -40, d: 0.5, r: 54 }); K.explode(o.x, o.y, 8, ['#ffffff', '#ffd166'], 260);
     if (!viu['d' + tipo]) { viu['d' + tipo] = true; K.diz(DICAS[tipo], true); }
     if (p.hp <= 0) {
@@ -324,7 +359,7 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
       if (q.t === 'jato') { const c = q.t0 % 2.7; q.on = c > 1.7; q.quase = c > 1.15 && c <= 1.7; if (q.on && d < 44 && p.y < 170 && p.inv <= 0) magoa(14, q.x + (p.vx >= 0 ? 20 : -20), 'jato', 330); }
     }
   }
-  function moveComida(dt) { for (const q of comida) { if (q.y > 0 || q.vy > 0) { q.vy -= 900 * dt; q.y += q.vy * dt; if (q.y < 0) { q.y = 0; q.vy = 0; } } if (Math.abs(q.x - p.x - p.f * 30) < 70 && q.y < 120 && alt(q.x) === alt(p.x) && p.st !== 'cansa' && p.st !== 'trepa') { q.ok = true; p.hp = Math.min(100, p.hp + 22); p.nham = 0.5; p.mun = Math.min(CHEIA, p.mun + 6); const n0 = nivel(); G0.carne++; if (C.mochila && nivel() > n0) { K.sfx('tada'); K.banner('🎒 A MOCHILA DISPARA ' + nivel() + ' DE CADA VEZ!', 2000); K.diz('Comemos tanto que a mochila ficou mais forte!', true); } K.sfx('nham'); G.addStars(1); const o = tela(q.x, 70); K.part(o.x, o.y, { txt: '😋', vy: -80, d: 0.9, r: 34 }); } } comida = comida.filter(function (q) { return !q.ok; }); }
+  function moveComida(dt) { for (const q of comida) { if (tem('iman') && Math.abs(q.x - p.x) < 430) q.x += clamp((p.x - q.x) * 4, -330, 330) * dt; if (q.y > 0 || q.vy > 0) { q.vy -= 900 * dt; q.y += q.vy * dt; if (q.y < 0) { q.y = 0; q.vy = 0; } } if (Math.abs(q.x - p.x - p.f * 30) < 70 && q.y < 120 && alt(q.x) === alt(p.x) && p.st !== 'cansa' && p.st !== 'trepa') { q.ok = true; p.hp = Math.min(100, p.hp + 22); p.nham = 0.5; p.mun = Math.min(CHEIA, p.mun + 6); const n0 = nivel(); G0.carne++; if (C.mochila && nivel() > n0) { K.sfx('tada'); K.banner('🎒 A MOCHILA DISPARA ' + nivel() + ' DE CADA VEZ!', 2000); K.diz('Comemos tanto que a mochila ficou mais forte!', true); } K.sfx('nham'); G.addStars(1); const o = tela(q.x, 70); K.part(o.x, o.y, { txt: '😋', vy: -80, d: 0.9, r: 34 }); } } comida = comida.filter(function (q) { return !q.ok; }); }
   function sobe(b, dt) { if (!paredes.length) { b.dy = 0; return; } const a = alt(b.x); b.dy = lerp((b.dy || 0) + (b.ant === undefined ? 0 : b.ant - a), 0, Math.min(1, dt * 5)); b.ant = a; b.rot = lerp(b.rot || 0, b.dy < -40 ? 1.2 : 0, Math.min(1, dt * 9)); }
   function moveBichinhos(dt) { bichinhos.forEach(function (b) { sobe(b, dt); }); sobe(mana, dt); for (const b of bichinhos) { if (b.foi) { b.x += b.vx * dt; b.fase += 50 * dt; continue; } const d = b.x - p.x; if (d > -80 && d < 430) { b.f = 1; b.vx = b.v; } else b.vx *= Math.pow(0.1, dt); b.x += b.vx * dt; b.fase += Math.abs(b.vx) * dt * 0.09; } }
   function moveMana(dt) {      // a irmã: vem atrás, ajuda na luta e segura o outro quando descansamos
@@ -340,12 +375,12 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
   }
   function venceu(dt) {
     p.vx *= Math.pow(0.02, dt); p.x += p.vx * dt; p.y = Math.max(0, p.y - 400 * dt); p.vy = 0; p.st = 'livre'; p.hp = Math.min(100, p.hp + dt * 40); anda(p, dt, p.vx); es.forEach(function (e) { bicho(e, dt); e.mostra = lerp(e.mostra, 0, dt * 5); });
-    if (T.final) { if (ft > 3.4) { const e = es[0]; es.forEach(function (q) { q.st = 'amigo'; }); G0.trepa = 0; e.f = p.x > e.x ? 1 : -1; fase = 'fim'; ft = 0; G0.vit++; G0.n++; G0.terra = 0; guarda(); K.sfx('roar'); G.shake = 0.3; K.banner(F.amigoB, 2600); K.diz(F.amigo, true); } }
-    else if (ft > 3) { const e = es[0]; if (e.st === 'vencido') { e.st = 'amigo'; } escuro = 0; if (ft > 4.3) { p.vx = 0; comeca(G0.terra + 1); } }
+    if (T.final) { if (ft > 3.4) { const e = es[0]; es.forEach(function (q) { q.st = 'amigo'; }); G0.trepa = 0; e.f = p.x > e.x ? 1 : -1; fase = 'fim'; ft = 0; G0.vit++; G0.n++; G0.terra = 0; if (C.oficina) G0.ganhou++; guarda(); K.sfx('roar'); G.shake = 0.3; K.banner(F.amigoB, 2600); K.diz(F.amigo, true); } }
+    else if (ft > 3) { const e = es[0]; if (e.st === 'vencido') { e.st = 'amigo'; } escuro = 0; if (ft > 4.3) { p.vx = 0; if (C.oficina) { G0.ganhou++; viu.mochila = true; oficina(G0.terra + 1); } else comeca(G0.terra + 1); } }
   }
   function fim(dt) {
     const r = es[0], l = Math.sign(p.x - r.x) || -1, longe = Math.abs(p.x - r.x) > 330; p.vx = longe ? 0 : l * 150; p.x += p.vx * dt; anda(p, dt, p.vx); p.f = longe ? -l : l; r.f = l; if (Math.random() < dt * 5) K.chuva(3); if (Math.floor(ft / 3) !== Math.floor((ft - dt) / 3)) { K.sfx('roar'); G.shake = 0.2; }
-    if (ft > 2.4) { if (K.tocou('mais') || K.tocou('morde')) { K.sfx('whoosh'); comeca(0); } else if (K.tocou('final')) { K.sfx('roar'); G0.n = Math.max(1, G0.n); G0.trepa = PASSOS[5]; comeca(4); } }
+    if (ft > 2.4) { if (K.tocou('mais') || K.tocou('morde')) { K.sfx('whoosh'); if (C.oficina) oficina(0); else comeca(0); } else if (K.tocou('final')) { K.sfx('roar'); G0.n = Math.max(1, G0.n); G0.trepa = PASSOS[5]; comeca(4); } }
   }
 
   /* ---- a pose de cada um, sempre a caminho da pose pedida ---- */
@@ -367,7 +402,7 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
   function zBase() { return G.W > G.H ? clamp(G.H / 490, 0.56, 1.6) : clamp(G.W / 640, 0.46, 1.4); }
   function solo() { return G.H * (G.W > G.H ? 0.7 : 0.56); }
   function moveCam(dt) {
-    let ax = p.x + p.f * (G.W > G.H ? 150 : 90), az = zBase(); if (fase === 'equipa') ax = p.x + 40; const e = ch ? ch.e : fase === 'luta' || fase === 'entra' ? alvo() : fase === 'venceu' || fase === 'fim' ? es[es[0].m.chefe ? 0 : es.length - 1] : null;
+    let ax = p.x + p.f * (G.W > G.H ? 150 : 90), az = zBase(); if (fase === 'equipa') ax = p.x + 40; if (fase === 'oficina') { ax = p.x + 4; az = Math.min(G.W / 440, (solo() - 62) / 262, 1.7); } const e = ch ? ch.e : fase === 'luta' || fase === 'entra' ? alvo() : fase === 'venceu' || fase === 'fim' ? es[es[0].m.chefe ? 0 : es.length - 1] : null;
     if (e && !(e.st === 'foge')) { ax = lerp(p.x, clamp(e.x, AX - 560, AX + 560), 0.5); az = clamp(G.W / (Math.abs(e.x - p.x) + e.m.frente + 232 + FRENTE), zBase() * 0.62, zBase() * (fase === 'fim' ? 0.9 : 1)); }
     if (fase === 'capa') { ax = p.x + 110; } const k = Math.min(1, dt * 4.5); cam.x = lerp(cam.x, ax, k); cam.h = paredes.length ? lerp(cam.h, alt(p.x) + (p.st === 'trepa' ? p.y : Math.max(0, p.y - 60) * 0.4), k) : 0; z = lerp(z, az, Math.min(1, dt * 3));
   }
@@ -425,13 +460,16 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
     for (const b of bichinhos) if (visivel(b.x) && fase === 'corre') poeBicho(c, b, 'raptor', b.x, Math.abs(Math.sin(b.fase)) * 5 + (b.dy || 0), b.f, 0.2, { t: t + b.fase, f: b.fase, k: Math.min(1, Math.abs(b.vx) / 200), cor: '#7d9a4a' });
     if (fase === 'corre' || fase === 'capa' || fase === 'entra') for (const q of coisas) if (visivel(q.x)) coisa(c, q, t);
     for (const q of comida) if (visivel(q.x)) { const o = tela(q.x, chao(q.x) + q.y + 26 + Math.sin(t * 4 + q.x) * 5); K.circ(c, o.x, o.y, 27 * z, 'rgba(255,240,150,.45)'); K.emoji(c, '🍖', o.x, o.y, 40 * z); }
-    sombra(c, mana.x, 0, C.trepa ? 44 : 74); poeBicho(c, mana, C.mana.tipo, mana.x, 13 + (mana.dy || 0), mana.f, ES * C.mana.es, Object.assign(estadoPose(mana, t + 3), { cor: C.mana.cor, riscas: C.mana.riscas, inc: mana.inc }));
+    if (fase !== 'oficina') sombra(c, mana.x, 0, C.trepa ? 44 : 74); if (fase !== 'oficina') poeBicho(c, mana, C.mana.tipo, mana.x, 13 + (mana.dy || 0), mana.f, ES * C.mana.es, Object.assign(estadoPose(mana, t + 3), { cor: C.mana.cor, riscas: C.mana.riscas, inc: mana.inc }));
     for (const q of pedras) { const o = tela(q.x, 0), k = q.t / 1.15; c.fillStyle = 'rgba(0,0,0,' + (0.2 + k * 0.4) + ')'; c.beginPath(); c.ellipse(o.x, o.y + 4 * z, 58 * k * z + 10, 11 * k * z + 3, 0, 0, TAU); c.fill(); const a = tela(q.x + (1 - k) * 120, (1 - k) * 620 + 26); K.circ(c, a.x, a.y, 30 * z, T.neve ? 'rgba(255,255,255,.4)' : 'rgba(255,120,30,.4)'); K.circ(c, a.x, a.y, 20 * z, T.neve ? '#ffffff' : '#4b3230', T.neve ? '#9cc7de' : '#ff7a1a', 4); }
     es.forEach(function (e) { if (!visivel(e.x, 330)) return; sombra(c, e.x, e.y, e.m.meio * 1.25); e.treme = e.st === 'aviso'; poeBicho(c, e, e.m.tipo || e.q, e.x, e.y, e.f, e.m.es, Object.assign(estadoPose(e, t), { zanga: e.m.chefe && e.st !== 'amigo' && e.st !== 'vencido', cor: e.m.cores ? e.m.cores[es.indexOf(e) % 3] : e.m.cor, crista: e.m.crista })); });
     if (p.st !== 'trepa') sombra(c, p.x, p.y, 103 * ES); if (p.st === 'corno' && p.pot > 0.3 && p.tt < 0.36) for (let i = 1; i < 4; i++) { const o = tela(p.x - p.f * (80 + i * 42) * ES, p.y + (40 + i * 24) * ES); c.strokeStyle = 'rgba(255,255,255,' + (0.6 - i * 0.13) + ')'; c.lineWidth = 6 * z; c.lineCap = 'round'; c.beginPath(); c.moveTo(o.x, o.y); c.lineTo(o.x - p.f * 80 * z, o.y); c.stroke(); }
     c.globalAlpha = p.inv > 0 && p.st !== 'cansa' && Math.sin(t * 34) > 0.3 ? 0.55 : 1; c.save(); if (p.st === 'trepa') { c.beginPath(); c.rect(0, 0, W, tela(0, chao(p.par.x - 60) - 4).y); c.clip(); }      // a cauda fica atrás da erva
-    poeBicho(c, p, C.tipo, p.x, p.y, p.f, ES, Object.assign(estadoPose(p, t), { cor: C.cor, riscas: C.riscas, barriga: C.barriga, costas: p.mochila ? desenhaMochila : null })); c.restore(); c.globalAlpha = 1;
+    poeBicho(c, p, C.tipo, p.x, p.y, p.f, ES, Object.assign(estadoPose(p, t), { cor: C.cor, riscas: C.riscas, barriga: C.barriga, costas: C.oficina ? levaIsaac : p.mochila ? desenhaMochila : null, argolas: C.oficina ? G0.eq : null })); c.restore(); c.globalAlpha = 1;
     if (C.mochila && G0.terra === 0 && (fase === 'equipa' || fase === 'corre' && p.x < 900)) cacadores(c, t);
+    if (p.raioT > 0) {      // os raios que saem das argolas
+      const a = tela(p.x + p.f * 40, 150 * ES); for (const e of p.raioA) { const b = tela(e.x, e.y + e.m.alt * 0.6); for (let v = 0; v < 3; v++) { c.beginPath(); c.moveTo(a.x, a.y); for (let i = 1; i < 9; i++) c.lineTo(lerp(a.x, b.x, i / 9) + rnd(-14, 14) * z, lerp(a.y, b.y, i / 9) + rnd(-34, 34) * z); c.lineTo(b.x, b.y); c.lineJoin = 'round'; c.strokeStyle = '#19c8ff'; c.globalAlpha = 0.55; c.lineWidth = 9 * z; c.stroke(); c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = 3 * z; c.stroke(); } }
+    }
     for (const q of tiros) { const o = tela(q.x, q.y + chao(q.x)); c.save(); c.translate(o.x, o.y); if (q.t === 'foguetao') { c.scale(Math.sign(q.vx) || 1, 1); c.rotate(Math.PI / 4 + Math.atan2(-q.vy, Math.abs(q.vx))); } else c.rotate(q.a); K.emoji(c, TIROS[q.t].e, 0, 0, (q.t === 'foguetao' ? 44 : 32) * z); c.restore(); }
     for (const o of ondas) { const q = tela(o.x, chao(o.x)); c.globalAlpha = clamp(((o.nossa ? 0.8 : 1.7) - o.t) * 3, 0, 1); K.poli(c, [[q.x - 32 * z, q.y + 6 * z], [q.x - 16 * z, q.y - 24 * z], [q.x - 4 * z, q.y - 10 * z], [q.x + 8 * z, q.y - 36 * z], [q.x + 18 * z, q.y - 14 * z], [q.x + 34 * z, q.y + 6 * z]], o.nossa ? '#cfe3a0' : '#8b6a52', o.nossa ? '#ffffff' : '#ffb02e', 3); c.globalAlpha = 1; }
     es.forEach(function (e) {      // os sinais por cima da cabeça
@@ -441,6 +479,15 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
     for (const d of decor) if (!d.tr && visivel(d.x, 100)) { const o = tela(d.x, chao(d.x) - 34); planta(c, d, o.x, o.y, d.s * z * 0.8); }
     if (T.neve) neve(c, W, H, t); K.pinta(c); if (escuro > 0) { c.fillStyle = 'rgba(0,0,0,' + escuro + ')'; c.fillRect(0, 0, W, H); } if (fase === 'venceu' && !T.final && ft > 3.7) { c.fillStyle = 'rgba(0,0,0,' + clamp((ft - 3.7) * 1.8, 0, 1) + ')'; c.fillRect(0, 0, W, H); } painel(c, W, H, t, sa, deit);
   };
+  // o Isaac, montado: em cima da mochila, ou no lombo enquanto ela não chega
+  const ISAAC = { alt: 96, cab: 1.42, forte: 0.15, pele: '#f1c9a5', cabelo: '#4a2f1b', corte: 'menino', camisola: '#e63946', manga: 'curta', calca: '#2b3a55', sapato: '#f1faee', humor: 'feliz' };
+  function levaIsaac(c) {
+    if (p.mochila) desenhaMochila(c); const m = p.mochila, festa = fase === 'venceu' || fase === 'fim' || p.st === 'ruge' || p.raioT > 0, w = Math.sin(tempo * 9), b = Math.min(1, Math.abs(p.vx) / 300) * Math.abs(Math.sin(p.fase)) * 3;
+    if (tem('foguetes')) [-30, -20].forEach(function (x, i) { const y = m ? -20 - i * 13 : 2 + i * 8; c.save(); c.translate(x - 12, y); if (p.y > 0 && p.duplo || fase === 'oficina') K.poli(c, [[-10, -4], [-26 - 7 * w, 0], [-10, 4]], '#ff9f1c'); K.rr(c, -12, -5, 26, 10, 5); c.fillStyle = '#e9eef2'; c.fill(); c.fillStyle = '#e63946'; c.fillRect(6, -5, 5, 10); c.restore(); });
+    ISAAC.cabeca = tem('capacete') ? function (c) { c.fillStyle = '#4a7a3f'; c.beginPath(); c.arc(0, -4, 15.5, Math.PI, TAU); c.closePath(); c.fill(); c.fillStyle = '#355c2d'; c.fillRect(-16.5, -6, 35, 4); K.circ(c, 0, -13, 3.4, '#ffe14a'); } : null;
+    c.save(); c.translate(-12, (m ? -30 : 13) - b); c.rotate(-0.12 - (p.inc || 0) * 0.35); c.scale(0.74, 0.74); G.humano(c, { pa: -1.25, da: 1.15, pb: -1.1, db: 1.2, chao: false, bA: festa ? -1.2 + w * 0.3 : 0.25, eA: festa ? 0 : -0.3, bB: festa ? -1.5 - w * 0.3 : 0.35, eB: festa ? 0 : -0.2, t: tempo }, ISAAC); c.restore();
+    if (tem('iman')) K.emoji(c, '🧲', m ? -34 : -30, m ? -48 : -12, 22);
+  }
   // a mochila de couro com o canhão que roda; (0,0) é o lombo, virado para a direita
   function desenhaMochila(c) {
     c.strokeStyle = '#5a3a20'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(-22, -6); c.quadraticCurveTo(-26, 24, -16, 46); c.moveTo(22, -6); c.quadraticCurveTo(28, 24, 20, 46); c.stroke();
@@ -481,7 +528,14 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
   function painel(c, W, H, t, sa, deit) {
     if (fase === 'capa') {
       const cy = deit ? H * 0.24 : H * 0.17; K.letra(c, F.titulo, W / 2, cy, deit ? 50 : 42, '#ffd166', W * (deit ? 0.6 : 0.9)); K.letra(c, 'Terra ' + (G0.terra + 1) + ' de 5 · ' + T.nome + (G0.n > 1 ? ' · Volta ' + G0.n : ''), W / 2, cy + 40, 18, '#fff', W * 0.86);
-      const by = H * (deit ? 0.82 : 0.76), l = [['joga', '▶️', 'JOGAR', '#95d5b2']]; if (G0.terra > 0) l.push(['inicio', '⏮️', 'DO PRINCÍPIO', '#a8dadc']); if (G0.vit > 0) l.push(['final', C.icone || '🌋', 'LUTA FINAL', '#ffb4a2']); l.forEach(function (q, i) { K.botao(c, q[0], W / 2 + (i - (l.length - 1) / 2) * 118, by, i ? 38 : 46, q[1], { cor: q[3], nome: q[2], brilha: !i }); }); return;
+      const by = H * (deit ? 0.82 : 0.76), l = [['joga', '▶️', 'JOGAR', '#95d5b2']]; if (C.oficina) l.push(['oficina', '⚡', 'ARGOLAS', '#ffe14a']); if (G0.terra > 0) l.push(['inicio', '⏮️', 'DO PRINCÍPIO', '#a8dadc']); if (G0.vit > 0) l.push(['final', C.icone || '🌋', 'LUTA FINAL', '#ffb4a2']); l.forEach(function (q, i) { K.botao(c, q[0], W / 2 + (i - (l.length - 1) / 2) * Math.min(118, W * 0.94 / l.length), by, Math.min(i ? 38 : 46, W * 0.42 / l.length), q[1], { cor: q[3], nome: q[2], brilha: !i }); }); return;
+    }
+    if (fase === 'oficina') {
+      const l = argolas() - postas(); K.letra(c, l ? '⚡ ' + l + (l > 1 ? ' argolas para pôr' : ' argola para pôr') : 'Tudo posto! Toca para tirar', W / 2, sa.t + 26, deit ? 24 : 21, '#ffd166', W * 0.62);
+      for (const q in SITIOS) { const o = lugar(q), n = arg(q), rr = Math.max(27, 25 * z), pu = l && n < 3 ? Math.sin(t * 6) * 3 : 0; K.zona('s_' + q, o.x - rr - 4, o.y - rr - 4, rr * 2 + 8, rr * 2 + 8); c.lineWidth = 4; c.strokeStyle = D.COR_ARGOLA[q]; c.globalAlpha = 0.9; c.setLineDash([9, 7]); c.lineDashOffset = -t * 20; c.beginPath(); c.arc(o.x, o.y, rr + pu, 0, TAU); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+        const lx = q === 'cauda' ? o.x : o.x + (rr + (q === 'pescoco' ? 34 : 10)), al = q === 'cauda' ? 'center' : 'left', ly = q === 'cauda' ? o.y - rr - 24 : o.y - 7; K.letra(c, SITIOS[q][0], lx, ly, 14, '#fff', al === 'left' ? W - lx - 8 : 120, al); for (let i = 0; i < 3; i++) K.circ(c, (al === 'left' ? lx + 7 : lx - 16) + i * 16, ly + 16, 5.5, i < n ? D.COR_ARGOLA[q] : 'rgba(20,25,40,.55)', '#fff', 1.6); }
+      const rb = deit ? 29 : 30, by = H - sa.b - rb - 24; let i = 0; for (const q in EXTRAS) { const a = G0.ganhou >= EXTRAS[q].g; K.botao(c, 'x_' + q, sa.l + rb + 16 + i++ * (rb * 2.75), by, rb, a ? EXTRAS[q].e : '🔒', { cor: tem(q) ? '#95d5b2' : 'rgba(255,255,255,.8)', nome: a ? EXTRAS[q].nome : 'GANHA ' + EXTRAS[q].g, apagado: !a }); }
+      K.botao(c, 'luta', W - sa.r - 58, H - sa.b - 62, 42, '▶️', { cor: '#95d5b2', brilha: !l, nome: 'VAMOS!' }); return;
     }
     if (fase === 'fim') { if (ft > 3.2) K.letra(c, F.campeoes, W / 2, H * (deit ? 0.2 : 0.2), 38, '#ffd166', W * 0.62); if (ft > 2.4) { K.botao(c, 'mais', W / 2 - 66, H * (deit ? 0.83 : 0.76), 46, '▶️', { cor: '#95d5b2', brilha: true, nome: 'MAIS DIFÍCIL' }); K.botao(c, 'final', W / 2 + 66, H * (deit ? 0.83 : 0.76), 42, C.icone || '🌋', { cor: '#ffb4a2', nome: 'OUTRA FINAL' }); } return; }
     const y = sa.t + 12, l = Math.min(200, W - 170), x = sa.l + 10; K.caixa(c, x, y, l, 62, 16, 'rgba(15,23,42,.6)'); K.emoji(c, '🦖', x + 20, y + 20, 24); barra(c, x + 40, y + 11, l - 52, 18, clamp(p.hp / 100, 0, 1), p.hp < 30 ? (Math.sin(t * 12) > 0 ? '#ff3b30' : '#ff9f1c') : '#4ade80'); K.emoji(c, '📣', x + 20, y + 45, 18); barra(c, x + 40, y + 38, l - 52, 13, p.raiva / 100, p.raiva >= 100 ? (Math.sin(t * 10) > 0 ? '#ffd60a' : '#ff9f1c') : '#ff9f1c');
@@ -495,9 +549,10 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
     if (ch) { const w = Math.min(340, W * 0.8), yy = deit ? H - sa.b - 46 : H * 0.3, k = clamp((ch.v + 1) / 2, 0, 1); K.caixa(c, W / 2 - w / 2, yy, w, 26, 13, '#ff5d5d', '#fff', 3); K.caixa(c, W / 2 - w / 2 + 2, yy + 2, Math.max(20, (w - 4) * k), 22, 11, '#4ade80'); K.letra(c, 'CARREGA DEPRESSA!', W / 2, yy - 18, 24, '#ffd166', w); K.botao(c, 'empurra', bx - rb * 0.7, by - rb * 0.4, rb * 1.55, C.pisa ? '💪' : '🐂', { cor: '#ffd166', brilha: true, nome: 'EMPURRA!' }); return; }
     K.botao(c, 'corno', bx, by, rb, C.pisa ? '🦶' : '🐂', { cor: '#ffd166', nome: C.pisa ? 'PISÃO' : 'CORNADA', brilha: brilha(aberto || fase === 'corre' && ro) }); K.botao(c, 'morde', bx - rb * 2.2, by + rb * 0.12, rb * 0.94, '🦷', { cor: '#ffb4a2', nome: 'MORDER', brilha: brilha(aberto || !C.mochila && fase === 'corre' && bichinhos.some(function (b) { return !b.foi && (b.x - p.x) * p.f > 0 && Math.abs(b.x - p.x) < 170; })) }); K.botao(c, 'salta', bx - rb * 0.05, by - rb * 2.2, rb * 0.94, '⬆️', { cor: '#90e0ef', nome: p.st === 'trepa' ? 'TREPAR' : 'SALTAR', brilha: brilha(p.st === 'trepa' || A && A.salta || fase === 'corre' && jt) });
     if (C.mochila) { const mx = deit ? bx - rb * 4.4 : bx - rb * 0.05, my = deit ? by + rb * 0.12 : by - rb * 4.4; K.botao(c, 'mochila', mx, my, rb * 0.98, '🎒', { cor: '#c8a26b', nome: 'DISPARAR', apagado: p.mun < 1, brilha: brilha(fase === 'corre' && ft < 6 && p.x < 900) }); K.circ(c, mx + rb * 0.72, my - rb * 0.72, rb * 0.34, '#e63946', '#fff', 2); K.letra(c, String(Math.floor(p.mun)), mx + rb * 0.72, my - rb * 0.7, rb * 0.42, '#fff'); }
+    if (C.oficina && fase === 'luta' && postas()) { const ch2 = (p.carga || 0) >= 100, rx = bx - rb * (deit ? 4.3 : 2.15), ry = by - rb * (deit ? 2 : 4.2); K.botao(c, 'raio', rx, ry, rb * 0.94, '⚡', { cor: '#8be9ff', nome: 'RAIO', brilha: ch2, apagado: !ch2 }); if (!ch2) { c.strokeStyle = '#19c8ff'; c.lineWidth = 6; c.beginPath(); c.arc(rx, ry, rb * 0.94, -Math.PI / 2, -Math.PI / 2 + TAU * (p.carga || 0) / 100); c.stroke(); } }
     if (p.raiva >= 100) K.botao(c, 'ruge', bx - rb * 2.15, by - rb * 2.0, rb * 0.94, '📣', { cor: '#ffdd57', nome: 'RUGIR', brilha: true });
   }
-  S.api = function () { return { fase: fase, ft: ft, p: p, es: es, G0: G0, ch: ch, coisas: coisas, comida: comida, ondas: ondas, pedras: pedras, AX: AX, quedas: quedas, mana: mana, tiros: tiros, bichinhos: bichinhos, ataques: ATAQUES, vai: comeca, alvo: alvo }; };
+  S.api = function () { return { fase: fase, ft: ft, p: p, es: es, G0: G0, ch: ch, coisas: coisas, comida: comida, ondas: ondas, pedras: pedras, AX: AX, quedas: quedas, mana: mana, tiros: tiros, bichinhos: bichinhos, ataques: ATAQUES, vai: comeca, oficina: oficina, alvo: alvo }; };
   G.scenes[C.cena] = S; return S;
   };
 
@@ -518,7 +573,7 @@ parteRocha(r, tipo === 'corno' ? 0.4 + p.pot : C.pisa ? 0.4 : 0.22); return true
     { nome: 'O VULCÃO', quem: ['trex'], voz: 'O Tiranossauro Rex! É a grande luta final!', ceu: ['#3a1a35', '#ff8a4a'], monte: ['#6b3242', '#4a2233'], chao: ['#5a4640', '#3d2c2c', '#1d1416'], dec: ['seca', 'rocha', 'seca'], longe: '#2b1622', L: 2800, cria: ['jato', 'rocha', 'jato', 'tronco'], fogo: true, final: true }
   ];
   G.lutaDinos({
-    cena: 'carnotauro', guarda: 'isaac-carnotauro', tipo: 'carno', vmax: 430, es: 1.14, morde: 5.5, mochila: true, mana: { tipo: 'carno', es: 0.88, cor: '#b9803a' }, bichos: BICHOS, terras: TERRAS,
+    cena: 'carnotauro', guarda: 'isaac-carnotauro', tipo: 'carno', vmax: 430, es: 1.14, morde: 5.5, mochila: true, oficina: true, mana: { tipo: 'carno', es: 0.88, cor: '#b9803a' }, bichos: BICHOS, terras: TERRAS,
     amigos: [{ t: 'trice', x: -430, s: 0.5 }, { t: 'anquilo', x: -250, s: 0.5 }, { t: 'espino', x: 300, s: 0.5 }, { t: 'raptor', x: 440, s: 0.5 }],
     t: { titulo: 'O CARNOTAURO', ola: 'Olá! Nós somos os Carnotauros! Temos dois cornos e corremos muito depressa!', arranque: 'Carrega na mochila para disparar! Apanha comida! E com a cornada partes as rochas!', vamos: '! Vamos, Carnotauros!',
       zangaB: '🦖 O REX ZANGOU-SE!', zanga: ['O Rex zangou-se! Agora bate com as patas no chão! Salta!', 'É agora! O vulcão está a acordar! Força, Carnotauro!'], guarda: 'Ele defendeu-se! Espera que ele ataque e falhe, ou vem a correr com os cornos!', rocha: 'Uma rocha! Vem a correr e dá uma cornada!', ajudaB: '😮‍💨 A DESCANSAR... A MANA AJUDA!', ajuda: 'Estamos cansados! A mana segura-o! ',

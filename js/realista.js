@@ -168,9 +168,9 @@
     c.globalAlpha = alfa; c.drawImage(F.q, 0, 0, w, h, X, Y, w, h); c.restore();
   };
   R.dentro = 0;
-  // embrulha quem já se desenha com os pés em (0, 0): fn(c, ...). caixa(args) dá { l, r, t, b, sombra } ou null
+  // embrulha quem já se desenha com os pés em (0, 0): fn(c, ...). caixa(args) dá { l, r, t, b, sombra, chao (altura acima do chão) } ou null
   R.anima = function (fn, caixa) {
-    return function (c) { const A = arguments; if (!R.real || R.painel || R.dentro || R.nivel < 1 || c.canvas !== R.tela0) return fn.apply(this, A); const q = caixa.apply(null, A), M = c.getTransform(); if (!q || (q.t + q.b) * Math.hypot(M.a, M.b) < 46) return fn.apply(this, A); const eu = this; let r, foi = false; R.vivo(c, q, function (a) { A[0] = a; foi = true; r = fn.apply(eu, A); }, { pes: 0, deita: q.sombra !== false && Math.abs(M.b) < 0.12 * Math.abs(M.a) }); if (!foi) { A[0] = c; r = fn.apply(eu, A); } return r; };
+    return function (c) { const A = arguments; if (!R.real || R.painel || R.dentro || R.nivel < 1 || c.canvas !== R.tela0) return fn.apply(this, A); const q = caixa.apply(null, A), M = c.getTransform(); if (!q || (q.t + q.b) * Math.hypot(M.a, M.b) < 46) return fn.apply(this, A); const eu = this; let r, foi = false; R.vivo(c, q, function (a) { A[0] = a; foi = true; r = fn.apply(eu, A); }, { pes: 0, chao: q.chao || 0, deita: q.sombra !== false && Math.abs(M.b) < 0.12 * Math.abs(M.a) }); if (!foi) { A[0] = c; r = fn.apply(eu, A); } return r; };
   };
 
   /* ---------------- a câmara: brilho, contraste e grão ---------------- */

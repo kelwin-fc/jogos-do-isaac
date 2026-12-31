@@ -39,9 +39,12 @@
     const a = Math.atan2(y1 - y0, x1 - x0); c.fillStyle = cor; c.beginPath(); c.arc(x0, y0, r0, a + Math.PI / 2, a - Math.PI / 2); c.arc(x1, y1, r1, a - Math.PI / 2, a + Math.PI / 2); c.closePath(); c.fill();
   }
   // perna de ave: coxa grossa, canela, pé comprido e três dedos com unhas
-  function perna(c, x, y, L, f, k, cor, w) {
+  function juntas(x, y, L, f, k) {      // joelho, calcanhar e pé
     const s = Math.sin(f), co = Math.max(0, Math.cos(f)), a = 0.36 + 0.55 * k * s, b = a - 0.98 - 0.75 * k * co, d = b + 0.86 + 0.5 * k * co;
-    const j = [x + Math.sin(a) * L * 0.42, y + Math.cos(a) * L * 0.42], t = [j[0] + Math.sin(b) * L * 0.4, j[1] + Math.cos(b) * L * 0.4], p = [t[0] + Math.sin(d) * L * 0.27, t[1] + Math.cos(d) * L * 0.27];
+    const j = [x + Math.sin(a) * L * 0.42, y + Math.cos(a) * L * 0.42], t = [j[0] + Math.sin(b) * L * 0.4, j[1] + Math.cos(b) * L * 0.4], p = [t[0] + Math.sin(d) * L * 0.27, t[1] + Math.cos(d) * L * 0.27]; return [j, t, p];
+  }
+  function perna(c, x, y, L, f, k, cor, w) {
+    const J = juntas(x, y, L, f, k), j = J[0], t = J[1], p = J[2];
     tubo(c, t[0], t[1], p[0], p[1], w * 0.3, w * 0.28, cor); tubo(c, j[0], j[1], t[0], t[1], w * 0.52, w * 0.3, cor);
     c.fillStyle = cor; c.beginPath(); c.moveTo(p[0] - w * 0.4, p[1] - w * 0.25); c.quadraticCurveTo(p[0] + w * 0.4, p[1] - w * 0.4, p[0] + w * 1.15, p[1] + w * 0.12); c.lineTo(p[0] + w * 1.15, p[1] + w * 0.32); c.lineTo(p[0] - w * 0.4, p[1] + w * 0.32); c.closePath(); c.fill();
     c.fillStyle = '#3a3128'; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(p[0] + w * (0.45 + i * 0.35), p[1] + w * 0.22, w * 0.16, w * 0.1, 0.2, 0, TAU); c.fill(); }
@@ -207,6 +210,26 @@
     (TOPO[tipo] || []).forEach(function (q) { const x = q[0] * M.hs, y = q[1] * M.hs; l.push([P[0] + 3 + x * cs - y * sn, P[1] - 2 + x * sn + y * cs - sobe]); });
     return l.sort(function (x, y) { return x[0] - y[0]; });
   }
+  /* AS ARGOLAS ELÉTRICAS (pedido do Isaac, 2026-12-31: "umas coisas que são círculos e são tipo elétricas que nos fazem
+     ficar mais fortes"). o.argolas = { cornos, pescoco, cauda, pata }: quantas há em cada sítio (0..3).
+     G.dino.sitios(tipo, o) dá o centro de cada sítio [x, y, ângulo, raio] na mesma pose, para lhes poder tocar. */
+  function sitios(tipo, o) {
+    const M = MODELOS[tipo], p = espinha(M, o), n = p.length, P = p[n - 1], f = o.f || 0, k = o.k || 0, d = o.deita || 0, h = M.alt * (1 - 0.6 * d), sobe = Math.abs(Math.sin(f)) * 4 * k, y1 = Math.min(-M.w * 1.2, -h + 6), J = juntas(-6, y1, (-y1 - M.w * 0.32) / 0.98, f, k);
+    const a = ((o.inc || 0) + d * 1.25) * 0.42 - d * 0.42 - (o.boca || 0) * 0.16, x0 = 9 * M.hs, y0 = -39 * M.hs, no = function (i) { return [p[i][0], p[i][1] - sobe, Math.atan2(p[i + 1][1] - p[i - 1][1], p[i + 1][0] - p[i - 1][0]), p[i][2]]; };
+    return { cornos: [P[0] + 3 + x0 * Math.cos(a) - y0 * Math.sin(a), P[1] - 2 + x0 * Math.sin(a) + y0 * Math.cos(a) - sobe, a - Math.PI / 2, 9], pescoco: no(n - 2), cauda: no(2),
+      pata: [(J[0][0] + J[1][0]) / 2, (J[0][1] + J[1][1]) / 2 - sobe, Math.atan2(J[1][1] - J[0][1], J[1][0] - J[0][0]), M.w * 0.44] };
+  }
+  const COR_ARGOLA = { cornos: '#ff8c1a', pescoco: '#19c8ff', cauda: '#b15cff', pata: '#ffe14a' };
+  function argola(c, s, n, cor, t) {
+    c.save(); c.translate(s[0], s[1]); c.rotate(s[2]); c.lineCap = 'round'; const ry = s[3] + 3.5, rx = 3 + ry * 0.24, passo = Math.min(9, 5 + ry * 0.25);
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * passo, luz = 0.5 + 0.5 * Math.sin(t * 9 + i * 1.7); const arco = function (w, q) { c.lineWidth = w; c.strokeStyle = q; c.beginPath(); c.ellipse(x, 0, rx, ry, 0, -Math.PI / 2, Math.PI / 2); c.stroke(); };
+      c.globalAlpha = 0.22 + 0.25 * luz; arco(13, cor); c.globalAlpha = 1; arco(7, '#27313c'); arco(4.6, cor); arco(1.6, '#ffffff');
+    }
+    const g = Math.floor(t * 14); c.strokeStyle = '#ffffff'; c.lineWidth = 1.7; for (let i = 0; i < n + 1; i++) {      // faíscas aos ziguezagues
+      const q = Math.abs(Math.sin((g + i * 5.3) * 12.9)) , y = (q * 2 - 1) * ry, l = 5 + ((g * 7 + i * 5) % 9); c.beginPath(); c.moveTo(rx, y); c.lineTo(rx + l * 0.5, y - 5); c.lineTo(rx + l * 0.6, y + 3); c.lineTo(rx + l * 1.3, y - 3); c.stroke();
+    } c.restore();
+  }
   function cacador(c, tipo, o) {
     const M = MODELOS[tipo], cor = o.cor || M.cor, esc = tom(cor, 0.68), f = o.f || 0, k = o.k || 0, t = o.t || 0, d = o.deita || 0, h = M.alt * (1 - 0.6 * d), inc = (o.inc || 0) + d * 1.25, est = o.est || 0, resp = Math.sin(t * (1.8 + d * 1.6)) * (0.9 + d);
     const n = M.esp.length, xf = M.esp[n - 1][0], xt = -M.esp[0][0], a0 = inc * 0.62;
@@ -220,7 +243,13 @@
       if (M.penas) { c.fillStyle = tom(cor, 0.5); for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(l * 0.2 + i * 3.4, l * 0.5); c.lineTo(-6 + i * 2.6, l * 1.5 + i * 1.4); c.lineTo(l * 0.42 + i * 3.4, l * 0.6); c.fill(); } }
       tubo(c, 0, 0, l * 0.3, l * 0.72, r, r * 0.72, q); tubo(c, l * 0.3, l * 0.72, l * 1.1, l * 0.72, r * 0.72, r * 0.5, q); c.strokeStyle = '#2c241a'; c.lineCap = 'round'; c.lineWidth = Math.max(1.2, l * 0.07); for (let i = -1; i < 2; i++) { c.beginPath(); c.moveTo(l * 1.1, l * 0.72); c.quadraticCurveTo(l * 1.36, l * 0.72 + i * l * 0.12, l * 1.42, l * 0.86 + i * l * 0.16); c.stroke(); } c.restore();
     };
-    braco(7, -2, esc, 1);
+    // asas de penas (o.asas: 0 fechadas ao lado do corpo, 1 abertas; o.bate: -1 em baixo, 1 em cima)
+    const asa = function (q, dx) {
+      const a = o.asas, v = o.bate || 0; c.save(); c.translate(pe[0] - 4 + dx, pe[1] - pe[2] * 0.35); c.rotate(-1.5 * (1 - a)); c.scale(0.5 + 0.5 * a, lerp1(0.72, Math.abs(v) < 0.18 ? 0.18 * (v < 0 ? -1 : 1) : v, a));
+      [[11, 1, 0.5], [8, 0.68, 0.78]].forEach(function (g, j) { for (let i = 0; i < g[0]; i++) { const u = i / (g[0] - 1), x0 = -4 - 34 * u * u * g[1], y0 = -8 - 84 * u * g[1], l = (46 + 34 * u) * g[1], w = -2.75 + u * 0.95, x1 = x0 + Math.cos(w) * l, y1 = y0 + Math.sin(w) * l * 0.9, nx = -Math.sin(w) * 7, ny = Math.cos(w) * 7; c.fillStyle = tom(q, j ? 1.12 : i % 2 ? g[2] : g[2] * 1.25); c.beginPath(); c.moveTo(x0 + 4, y0 + 5); c.quadraticCurveTo((x0 + x1) / 2 + nx, (y0 + y1) / 2 + ny, x1, y1); c.quadraticCurveTo((x0 + x1) / 2 - nx, (y0 + y1) / 2 - ny, x0 + 4, y0 - 5); c.fill(); } });
+      c.strokeStyle = q; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(6, -46, -20, -78); c.stroke(); c.restore();
+    };
+    if (o.asas === undefined) braco(7, -2, esc, 1); else asa(esc, 8);
     if (M.vela) {      // a vela do Espinossauro, com os ossos compridos à vista
       const cima = [], v = [[-70, 0], [-40, 0.55], [-10, 0.92], [16, 1], [40, 0.8], [60, 0.4], [74, 0]].map(function (q) { let i = 1; while (i < n - 1 && M.esp[i][0] < q[0]) i++; const a = pts[i - 1], b = pts[i], u = clamp01((q[0] - M.esp[i - 1][0]) / (M.esp[i][0] - M.esp[i - 1][0])), x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u - (a[2] + (b[2] - a[2]) * u) * 0.8; cima.push([x, y]); return [x - 3, y - q[1] * 74 * (1 - d * 0.2)]; });
       const p = new Path2D(); p.moveTo(cima[0][0], cima[0][1] + 6); macia(p, v, false); for (let i = 6; i >= 0; i--) p.lineTo(cima[i][0], cima[i][1] + 8); p.closePath(); const g = c.createLinearGradient(0, -h - 100, 0, -h); g.addColorStop(0, '#e8955a'); g.addColorStop(0.55, M.vela); g.addColorStop(1, tom(cor, 0.8)); c.fillStyle = g; c.fill(p); c.strokeStyle = 'rgba(70,28,14,.5)'; c.lineWidth = 2.6; v.forEach(function (q, i) { if (i && i < 6) { c.beginPath(); c.moveTo(cima[i][0], cima[i][1]); c.lineTo(q[0], q[1] + 5); c.stroke(); } });
@@ -229,8 +258,8 @@
     corpo(c, pts, cor, o.barriga || M.barriga, o.riscas || M.riscas); if (o.costas) { const a = pts[4], b = pts[3]; c.save(); c.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - (a[2] + b[2]) / 2); c.rotate(Math.atan2(a[1] - a[2] - b[1] + b[2], a[0] - b[0])); o.costas(c); c.restore(); }      // o que leva às costas
     if (M.bossas) { c.fillStyle = tom(cor, 0.62); for (let i = 1; i < n - 1; i++) for (let j = 0; j < 3; j++) { const u = j / 3, a = pts[i], b = pts[i + 1], r = a[2] + (b[2] - a[2]) * u, x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l; c.beginPath(); c.arc(x + nx * r * 0.98, y + ny * r * 0.98, 2 + r * 0.05, 0, TAU); c.fill(); if (r > 14) { c.globalAlpha *= 0.5; c.beginPath(); c.arc(x + nx * r * 0.3 + 5, y + ny * r * 0.3, 2.2, 0, TAU); c.fill(); c.globalAlpha /= 0.5; } } }
     c.save(); c.translate(P[0] + 3, P[1] - 2); c.rotate(inc * 0.42 - d * 0.42 - (o.boca || 0) * 0.16 + (o.cab || 0)); c.scale(M.hs, M.hs); M.cab(c, cor, o); c.restore();
-    braco(0, 0, cor, 0); perna(c, -6, y1, L(y1), f, k, cor, M.w); if (M.penas) { c.strokeStyle = '#1c1610'; c.lineWidth = 2.4; c.beginPath(); c.arc(9 + Math.sin(f) * 14 * k, -8, 5, Math.PI, TAU); c.stroke(); }
-    c.restore();
+    if (o.asas === undefined) braco(0, 0, cor, 0); perna(c, -6, y1, L(y1), f, k, cor, M.w); if (M.penas) { c.strokeStyle = '#1c1610'; c.lineWidth = 2.4; c.beginPath(); c.arc(9 + Math.sin(f) * 14 * k, -8, 5, Math.PI, TAU); c.stroke(); }
+    if (o.asas !== undefined) asa(cor, 0); c.restore(); if (o.argolas) { const s = sitios(tipo, o); for (const q in s) if (o.argolas[q]) argola(c, s[q], o.argolas[q], COR_ARGOLA[q], t); }
   }
   // o Estegossauro: duas filas de placas e quatro espinhos na cauda (o.cauda: -1 no ar, 1 no chão)
   function estego(c, o) {
@@ -246,6 +275,7 @@
     l(-48, -68, 24, Math.PI, cor); l(44, -44, 15.5, 0, cor);
     c.save(); c.translate(118, -31 + (o.inc || 0) * 12); c.rotate((o.inc || 0) * 0.4 + Math.sin(t * 1.5) * 0.04); queixo(c, cor, (o.boca || 0) * 0.6, 2, 5, 24, 4.5); c.fillStyle = grad(c, -12, 9, cor); c.beginPath(); c.moveTo(-11, 3); c.bezierCurveTo(-11, -11, 2, -13, 11, -9); c.bezierCurveTo(22, -6, 32, -4, 32, 2); c.quadraticCurveTo(30, 7, 22, 7); c.quadraticCurveTo(4, 10, -11, 3); c.closePath(); c.fill(); c.fillStyle = tom(cor, 0.5); c.beginPath(); c.moveTo(24, -5); c.quadraticCurveTo(34, -3, 31, 5); c.lineTo(25, 6); c.closePath(); c.fill(); olho(c, 7, -3, 2.8, '#7a4a1c', o.dorme || t % 4.4 < 0.11, cor); c.restore(); c.restore();
   }
+  function lerp1(a, b, k) { return a + (b - a) * k; }
   function clamp01(v) { return Math.max(0, Math.min(1, v)); }
   // o Anquilossauro: um tanque baixo, com placas de osso e uma maça na ponta da cauda (o.cauda: -1 no ar, 1 no chão)
   function anquilo(c, o) {
@@ -263,8 +293,8 @@
     c.fillStyle = osso; [[-9, -10, -23, -20], [-9, 5, -20, 16]].forEach(function (z) { c.beginPath(); c.moveTo(z[0] - 3, z[1] - 4); c.lineTo(z[2], z[3]); c.lineTo(z[0] + 7, z[1] + 4); c.fill(); }); for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(-3 + i * 8, -14 + i * i * 0.9, 5, 3, 0.2, 0, TAU); c.fill(); }
     c.fillStyle = '#1d1712'; c.beginPath(); c.ellipse(34, -1, 1.8, 1.2, 0.4, 0, TAU); c.fill(); olho(c, 13, -4, 3.4, '#8a5a22', o.dorme || t % 4.5 < 0.11, cor); c.restore(); c.restore();
   }
-  G.dino = { cacador: cacador, lombo: lombo, estego: estego, anquilo: anquilo, maia: maia, rex: rex, rexpe: rexpe, brachio: brachio, trice: trice, ptera: ptera, tom: tom, tubo: tubo };
+  G.dino = { cacador: cacador, lombo: lombo, sitios: sitios, COR_ARGOLA: COR_ARGOLA, estego: estego, anquilo: anquilo, maia: maia, rex: rex, rexpe: rexpe, brachio: brachio, trice: trice, ptera: ptera, tom: tom, tubo: tubo };
   // no modo realista cada dinossauro recebe a luz do sítio e deita a sombra no chão
   const CX = { cacador: [260, 220, 270, 44], estego: [250, 180, 190, 40], anquilo: [250, 160, 140, 40], maia: [160, 130, 160, 24], rex: [310, 270, 190, 20], rexpe: [190, 180, 210, 20], trice: [150, 160, 160, 40] };
-  if (G.real && G.real.anima) Object.keys(CX).forEach(function (n) { const q = CX[n], q1 = { l: q[0], r: q[1], t: q[2], b: q[3] }; G.dino[n] = G.real.anima(G.dino[n], function () { return q1; }); });
+  if (G.real && G.real.anima) Object.keys(CX).forEach(function (n) { const q = CX[n], q1 = { l: q[0], r: q[1], t: q[2], b: q[3] }; G.dino[n] = G.real.anima(G.dino[n], function (c, a, o) { q1.chao = o && o.alto || 0; return q1; }); });
 })();
