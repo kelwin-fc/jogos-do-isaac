@@ -763,6 +763,7 @@
 
   function desenhaCenario(c, cen, a, t) {
     const W = G.W, H = G.H, g0 = gy;
+    if (cen === 0 && a === 1 && G.cidadeReal && G.cidadeReal.rua(c, W, H, g0, cam * U * 1.6, 0.62, G.cidadeReal.dia(0), t)) return;
     const ceu = c.createLinearGradient(0, 0, 0, g0);
     if (cen === 0) { ceu.addColorStop(0, '#4cc9f0'); ceu.addColorStop(1, '#caf0f8'); }
     else { ceu.addColorStop(0, '#ff9e00'); ceu.addColorStop(1, '#ffe8a3'); }

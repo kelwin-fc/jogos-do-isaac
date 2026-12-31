@@ -46,6 +46,11 @@
     const f = c.fillStyle; if (!redondo || ops !== 1 || typeof f !== 'string' || f.slice(0, 13) !== 'rgba(0, 0, 0,' || y1 - y0 > (x1 - x0) * 0.62 || c.globalCompositeOperation !== 'source-over') return false; const a = parseFloat(f.slice(13)); if (!(a > 0.02 && a < 0.62)) return false;
     const t = c.getTransform(), q = c.globalAlpha, w = (x1 - x0) * 0.72, h = (y1 - y0) * 0.85, x = (x0 + x1) / 2, y = (y0 + y1) / 2; P.setTransform.call(c, 1, 0, 0, 1, 0, 0); c.globalAlpha = Math.min(1, q * a * 2.1); P.drawImage.call(c, R.macio('rgb(6,8,22)'), x - w, y - h, w * 2, h * 2); P.setTransform.call(c, t); c.globalAlpha = q; return true;
   }
+  // três ou mais bolas brancas juntas, lá em cima, são uma nuvem
+  function nuvemDeBolas() {
+    const f = c.fillStyle, w = x1 - x0, h = y1 - y0; if (typeof f !== 'string' || w < 40 * dpr || w < h * 1.25 || (y0 + y1) / 2 > H * 0.74 || c.globalCompositeOperation !== 'source-over') return false; const a = f === '#ffffff' ? 1 : f.slice(0, 19) === 'rgba(255, 255, 255,' ? parseFloat(f.slice(19)) : 0; if (a < 0.4) return false;
+    const t = c.getTransform(), X = (x0 + x1) / 2, Y = (y0 + y1) / 2 + h * 0.1, q = c.globalAlpha; P.setTransform.call(c, 1, 0, 0, 1, 0, 0); nuvemReal(c, X, Y, w / 2.7, q * a); P.setTransform.call(c, t); c.globalAlpha = q; return true;
+  }
   function opaca() { const f = c.fillStyle; return typeof f === 'string' && f.charCodeAt(0) === 35 && c.globalCompositeOperation === 'source-over' && !c.shadowBlur; }
 
   // desenha noutra folha com a mesma luz
@@ -77,6 +82,7 @@
       if (R.real && !R.painel && ops === 1 && sombraMacia()) return;
       if (R.real && !R.painel && !R.plastico && ops === 1 && redondo && R.folhagem && R.copa(c, x0, y0, x1, y1, dpr)) { pintado = true; return; }
       if (R.real && !R.painel && !R.plastico && ops > 2 && circs.length === ops && circs.every(function (q) { return R.copa(c, q[0], q[1], q[2], q[3], dpr); })) { pintado = true; return; }      // várias bolas verdes juntas são uma árvore
+      if (R.real && !R.painel && !R.plastico && ops > 2 && circs.length === ops && nuvemDeBolas()) { pintado = true; return; }
       P.fill.call(c); if (!R.activa) return; pintado = true; if (!ops) return; const op = opaca(); if (!R.raso && op) ilumina(1); if (R.real && !R.painel && !R.plastico && (op || c.fillStyle.cor) && c.globalCompositeOperation === 'source-over') grao();
     });
     // as passagens de cor guardam a cor do meio, para se saber de que material são

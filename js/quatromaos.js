@@ -178,6 +178,7 @@
     const bx = mx(m), by = m.y - 118 * m.k; if (m.st === 'avisa') K.letra(c, '!', bx + 44, by + 6, 46, '#fde047'); circ(c, bx, by, 23, 'rgba(255,255,255,.92)', CORES[T.fraco], 5); K.emoji(c, ARMAS[T.fraco], bx, by + 1, 26); if (!m.boss) { caixa(c, bx - 34, by + 27, 68, 10, 5, 'rgba(15,15,35,.7)'); caixa(c, bx - 32, by + 29, Math.max(4, 64 * clamp(m.hp / m.max, 0, 1)), 6, 3, '#4ade80'); }
   }
   function fundo(c, W, H, t) {
+    if ((terra === 0 || terra === 3) && G.cidadeReal && G.cidadeReal.rua(c, W, H, chaoY(), cam, z, terra ? G.cidadeReal.outro('neve') : G.cidadeReal.dia(0), t)) return;
     const T = TERRAS[terra], y = chaoY(), q = c.createLinearGradient(0, 0, 0, y); q.addColorStop(0, T.ceu[0]); q.addColorStop(1, T.ceu[1]); c.fillStyle = q; c.fillRect(0, 0, W, H); circ(c, W * 0.78, H * 0.17, 30, terra === 4 ? '#fde7ff' : '#fff6bf');
     const passo = 118 * z, o = cam * 0.35 * z; for (let i = Math.floor((o - passo) / passo); i * passo - o < W + passo; i++) {
       const x = i * passo - o, h = (90 + (Math.abs(i * 53) % 110)) * z, w = passo * 0.8; c.fillStyle = T.longe;

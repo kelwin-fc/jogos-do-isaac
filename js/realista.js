@@ -49,6 +49,7 @@
     agua: function () { const a = ruido(512, 5, 4, 97), b = ruido(512, 14, 3, 13); return pinta(512, function (x, y, i) { const v = 1 - Math.abs(Math.sin(y * TAU / 512 * 14 + (a[i] - 0.5) * 22 + (b[i] - 0.5) * 5)); return v > 0.8 ? [240, 252, 255, (v - 0.8) * 520] : [0, 18, 60, Math.max(0, 0.5 - a[i]) * 190]; }); },
     neve: function () { const a = ruido(512, 4, 5, 43); return pinta(512, function (x, y, i) { return Math.random() > 0.9985 ? [255, 255, 255, 210] : a[i] > 0.5 ? [255, 255, 255, (a[i] - 0.5) * 260] : [70, 100, 160, (0.5 - a[i]) * 210]; }); },
     casca: function () { const a = ruido(256, 4, 4, 19), b = ruido(256, 30, 2, 7); return pinta(256, function (x, y, i) { const v = Math.sin(x * TAU / 256 * 17 + (a[i] - 0.5) * 16); return luzOuSombra(v * 0.32 + (b[i] - 0.5) * 0.7, 150, 300); }); },
+    madeira: function () { const a = ruido(256, 4, 4, 31), b = ruido(256, 30, 2, 9); return pinta(256, function (x, y, i) { const f = y >> 6, junta = y % 64 < 3 || (x + f * 113) % 256 < 2, v = Math.sin((y + (a[i] - 0.5) * 26) * TAU / 256 * 22); return luzOuSombra(junta ? -0.85 : v * 0.2 + (b[i] - 0.5) * 0.3 + (f % 2 ? 0.12 : -0.1), 150, 300); }); },
     liso: function () { const b = ruido(256, 128, 1, 23); return pinta(256, function (x, y, i) { return luzOuSombra((b[i] - 0.5) * 0.32, 130, 160); }); },
     nuvens: function () { const a = ruido(512, 3, 6, 103); return pinta(512, function (x, y, i) { const v = Math.max(0, a[i] - 0.5) * 3.4, s = 235 + (a[i] - a[(i + 512 * 9) % 262144]) * 260; return [Math.min(255, s), Math.min(255, s + 4), 255, Math.min(235, v * 330 * Math.sin(Math.min(1, y / 512) * Math.PI))]; }); },
     filme: function () { return pinta(256, function () { const v = Math.random() - 0.5; return v > 0 ? [255, 255, 255, v * 90] : [0, 0, 0, -v * 90]; }); },
@@ -79,7 +80,7 @@
   const CENAS = R.cenas = {
     flight: { grande: 'liso' }, luaencolhida: { grande: 'liso' }, ginastica: { grande: 'rocha' }, motas: { semAgua: true, folhagem: true },
     jungle: { folhagem: true }, aranha: { folhagem: true }, lutador: { folhagem: true }, navefoguetoes: { folhagem: true }, carros: { folhagem: true }, drone: { folhagem: true }, leopardos: { folhagem: true },
-    dragaorobo: { folhagem: true }, casaarvore: { folhagem: true }, pocoes: { folhagem: true }, viagem: { folhagem: true }, chita: { folhagem: true, copaMax: 110 }, lobinhos: { folhagem: true, copaMax: 110 }, policias: { folhagem: true }, carrosvoadores: { folhagem: true }, carropraia: { folhagem: true }, mundo: { folhagem: true }, salvadores: { folhagem: true }
+    dragaorobo: { folhagem: true }, casaarvore: { folhagem: true, madeira: true }, morcegos: { semNuvens: true }, bowling: { semNuvens: true, semEstrelas: true }, zumbido: { semNuvens: true }, pistolas: { seco: true }, pocoes: { folhagem: true }, viagem: { folhagem: true }, chita: { folhagem: true, copaMax: 110 }, lobinhos: { folhagem: true, copaMax: 110 }, policias: { folhagem: true }, carrosvoadores: { folhagem: true, copaMax: 130 }, carropraia: { folhagem: true }, mundo: { folhagem: true }, salvadores: { folhagem: true }
   }; let afina = {};
   R.arruma = function (nome) { afina = CENAS[nome] || {}; R.folhagem = !!afina.folhagem; if (afina.semCeu) R.ceuFeito = true; };
   // quem desenha em medidas do ecrã diz aqui onde vai a câmara (em pontos do ecrã)
@@ -99,6 +100,7 @@
       if (verde) return mat(reto ? 'relva' : afina.montes || 'folhas', (reto ? 0.95 : 0.7) * longe, reto ? 0.5 : 0.32);
       if (claro) return alto > 0.45 ? mat('neve', 0.8, 0.5) : null;
       if (q.s < 0.16) return q.l < 0.42 && reto ? mat('terra', 0.42, 0.34) : mat(reto ? 'liso' : 'rocha', reto ? 0.9 : 0.8 * longe, 0.5);
+      if (afina.seco && q.h > 170 && q.h < 250) return mat('liso', 0.8, 0.5); if (afina.madeira && q.h > 12 && q.h < 46 && q.l < 0.6) return mat('madeira', 0.8, 0.5);
       if (q.h > 170 && q.h < 250) return alto > 0.5 ? mat(reto || q.s > 0.45 ? 'agua' : 'rocha', 0.7, 0.55) : reto ? null : mat('rocha', 0.55 * longe, 0.5);
       if (q.h > 14 && q.h < 64) return q.l > 0.58 ? mat('areia', 0.75, 0.5) : mat('terra', 0.9, 0.5); return mat('rocha', 0.4, 0.5);
     }

@@ -26,6 +26,12 @@
     vulcao: { i: 'vulcao', vulcao: true, ceu: ['#1c0d16', '#5a1d1a', '#c85a2a'], ar: [120, 48, 34], astro: [0.86, 0.14], sol: '255,170,110', luz: { x: 1, cor: '255,130,60', forca: 1, noite: 0.42, sombra: 0.5 }, noite: 0.5, nuvem: [92, 56, 54], raios: 0.05 }
   };
   C.outro = function (nome) { return MAIS[nome]; };
+  // a cidade inteira para um jogo de lado: o céu e os prédios ao longe, o passeio, a estrada e os candeeiros.
+  // y: o chão no ecrã; x: o que já se andou, em medidas do jogo; k: a escala. Fora do modo realista não faz nada.
+  C.rua = function (c, W, H, y, x, k, d, t) {
+    if (!(R && R.real)) return false; R.luz = d.luz; C.fundo(c, W, H, { x: x + W / 2 / k, y: (H / 2 - y) / k, k: k }, d, t);
+    const x0 = x - 60, x1 = x + W / k + 60; c.save(); c.translate(-x * k, y); c.scale(k, k); C.chao(c, x0, x1, (H - y) / k + 10, d); for (let i = Math.floor(x0 / 520); i * 520 < x1; i++) C.candeeiro(c, i * 520, d); c.restore(); return true;
+  };
 
   /* ---------------- longe ---------------- */
   const longe = {}; let nuvens = null;

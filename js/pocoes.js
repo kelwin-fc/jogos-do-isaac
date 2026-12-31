@@ -35,7 +35,7 @@
   const CACADOR = { alt: 128, forte: 0.3, pele: '#f0c09a', cabelo: '#6b4226', corte: 'menino', iris: '#5b3a21', humor: 'feliz', camisola: '#4f7942', camisolaB: '#38572f', calca: '#6b4f35', sapato: '#3c2a1e', bota: true, cab: 1.12,
     cabeca: function (c) { K.poli(c, [[-15, -8], [13, -9], [9, -20], [1, -26], [-9, -19]], '#3f6b36'); c.fillStyle = '#31552a'; c.beginPath(); c.ellipse(0, -8, 17, 3.4, -0.04, 0, TAU); c.fill(); c.fillStyle = '#e63946'; c.beginPath(); c.ellipse(-9, -24, 2.6, 9, -0.5, 0, TAU); c.fill(); },
     costas: function (c) { K.caixa(c, -27, -110, 17, 33, 6, '#8a5a34', '#5e3c22', 1.5); K.circ(c, -22, -113, 4, '#e4572e'); K.circ(c, -14, -113, 4, '#4361ee'); } };
-  const OLGA = { alt: 126, forte: 0.35, pele: '#f0c6a6', cabelo: '#d8d3cd', corte: 'curto', iris: '#4b6b4a', humor: 'feliz', camisola: '#8e6bb0', camisolaB: '#6d4f8c', saia: '#5a4a86', sapato: '#3b2b3a',
+  const OLGA = G.avoOlga = { alt: 126, forte: 0.35, pele: '#f0c6a6', cabelo: '#d8d3cd', corte: 'curto', iris: '#4b6b4a', humor: 'feliz', camisola: '#8e6bb0', camisolaB: '#6d4f8c', saia: '#5a4a86', sapato: '#3b2b3a',
     peito: function (c) { K.poli(c, [[-5, -108], [9, -108], [12, -78], [-7, -78]], '#fff4e6'); },
     cabeca: function (c) { K.circ(c, -9, -13, 6.5, '#d8d3cd', '#b9b3ac', 1); c.strokeStyle = '#7a4b2a'; c.lineWidth = 1; c.beginPath(); c.arc(2.8, -0.6, 3.6, 0, TAU); c.moveTo(11, -0.6); c.arc(8, -0.6, 3, 0, TAU); c.stroke(); } };
   const CLOTE = { alt: 138, forte: 0.25, pele: '#f2c6a0', cabelo: '#8f4a26', corte: 'comprido', iris: '#6b4a2a', humor: 'feliz', camisola: '#e8825a', camisolaB: '#c4663f', saia: '#e8825a', sapato: '#6a4c93' };

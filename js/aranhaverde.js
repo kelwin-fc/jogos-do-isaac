@@ -67,6 +67,7 @@
   const GRUA = { x: 8350, h: 950, j0: 8050, j1: 8950 };
 
   let tempo, falaT, stats, sa, festa, ganhou, gigAcordou;
+  let diaR = null;      // no modo realista: a luz da cidade
   let heroi, predios, ancoras, viloes, bolas, tiros, carros, policias, parts, textos, skyline, nuvens;
   let gato, menina, ambul, missoes, prisioneiros, mural, parque;
   let camx, camy, camk, botoes, held, just, toques, prevSalto, avisoTrepa, mar;
@@ -2164,19 +2165,21 @@
     const g = c.createLinearGradient(0, 0, 0, H);
     if (ganhou) { g.addColorStop(0, '#ffafcc'); g.addColorStop(0.6, '#ffd6a5'); g.addColorStop(1, '#fdffb6'); }
     else { g.addColorStop(0, '#4cc9f0'); g.addColorStop(0.65, '#bde0fe'); g.addColorStop(1, '#e9f5ff'); }
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const RC = G.real && G.real.real && G.cidadeReal; if (!RC) { c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    diaR = RC ? RC.dia(ganhou ? 1 : 0) : null;
+    if (RC) { G.real.luz = diaR.luz; RC.fundo(c, W, H, { x: camx, y: camy, k: k }, diaR, t); } else
     circ(c, W * 0.82, H * 0.14, Math.min(W, H) * 0.06, 'rgba(255,230,120,0.95)');
 
     c.save();
     c.translate(W / 2, H / 2); c.scale(k, k); c.translate(-camx, -camy);
     // a cidade lá ao fundo (mexe-se mais devagar)
     c.fillStyle = 'rgba(150,175,210,0.35)';
-    skyline.forEach(function (s) {
+    if (!RC) skyline.forEach(function (s) {
       const xx = s.x + camx * 0.55 - 2000;
       if (xx + s.w < x0 || xx > x1) return;
       c.fillRect(xx, -s.h - 60 + camy * 0.6, s.w, s.h + 60 - camy * 0.6 + 10);
     });
-    nuvens.forEach(function (n) {
+    if (!RC) nuvens.forEach(function (n) {
       const xx = n.x + tempo * 15;
       if (xx < x0 - 200 || xx > x1 + 200) return;
       if (G.gfx && G.gfx.cloud) G.gfx.cloud(c, xx, n.y, n.s, 0.85);
@@ -2188,7 +2191,8 @@
     if (ganhou && 8300 < x1 && 9100 > x0) desenhaParque(c, t);
     // a rua
     const rx1 = Math.min(x1, MAR_X0), ybot = camy + vh * 0.6 + 100;
-    if (rx1 > x0) {
+    if (rx1 > x0 && RC) RC.chao(c, x0, rx1, Math.max(210, ybot), diaR);
+    else if (rx1 > x0) {
       c.fillStyle = '#adb5bd'; c.fillRect(x0, 0, rx1 - x0, 34);
       c.fillStyle = '#495057'; c.fillRect(x0, 34, rx1 - x0, 200);
       c.fillStyle = '#8d7b68'; c.fillRect(x0, 234, rx1 - x0, Math.max(0, ybot - 234));
@@ -2263,7 +2267,9 @@
       }
       return;
     }
-    c.fillStyle = b.tipo === 'prisao' ? '#a8dadc' : b.tipo === 'hospital' ? '#f1faee' : b.cor;
+    const cor = b.tipo === 'prisao' ? '#a8dadc' : b.tipo === 'hospital' ? '#f1faee' : b.cor;
+    if (diaR) { const q = b.rb || (b.rb = { x: x, w: w, h: h, cor: cor, i: predios.indexOf(b) }); c.drawImage(G.cidadeReal.predio(q, diaR), x, y, w, h); if (b.tipo !== 'casa') G.cidadeReal.telhado(c, q, diaR); } else {
+    c.fillStyle = cor;
     c.fillRect(x, y, w, h);
     c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(x + w - 14, y, 14, h);
     // a beira do telhado
@@ -2287,6 +2293,7 @@
     // coisas no telhado
     if (b.h > 500 && b.teto === 0) { c.fillStyle = '#6c757d'; c.fillRect(x + w * 0.65, y - 70, 6, 60); circ(c, x + w * 0.65 + 3, y - 74, 6, '#e63946'); }
     else if (b.teto === 1) { c.fillStyle = '#8d6e63'; c.fillRect(x + 20, y - 44, 40, 34); c.fillStyle = '#6d4c41'; c.fillRect(x + 16, y - 50, 48, 8); }
+    }
     // letreiros
     c.textAlign = 'center';
     if (b.tipo === 'prisao') {
@@ -2443,6 +2450,7 @@
   }
 
   function desenhaCandeeiro(c, x) {
+    if (diaR) { G.cidadeReal.candeeiro(c, x, diaR); return; }
     c.fillStyle = '#343a40'; c.fillRect(x - 4, -170, 8, 170);
     c.fillRect(x - 4, -170, 34, 6);
     circ(c, x + 30, -160, 10, '#ffe66d');

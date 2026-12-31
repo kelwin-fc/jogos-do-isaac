@@ -293,6 +293,7 @@
 
   /* ---------- desenhar o mundo ---------- */
   function fundo(c, W, H, t, y) {
+    if (terra === 0 && G.cidadeReal && G.cidadeReal.rua(c, W, H, y, camX, zoom, G.cidadeReal.dia(0), t)) return;
     const T = TERRAS[terra], g = c.createLinearGradient(0, 0, 0, y); g.addColorStop(0, T.ceu[0]); g.addColorStop(1, T.ceu[1]); c.fillStyle = g; c.fillRect(0, 0, W, H);
     if (T.tipo === 'crateras') { for (let i = 0; i < 50; i++) { c.fillStyle = 'rgba(255,255,255,' + (0.4 + 0.5 * Math.abs(Math.sin(t + i))) + ')'; c.fillRect((i * 137) % W, (i * 71) % y, 2.5, 2.5); } circ(c, W * 0.72, y * 0.4, 38, '#4cc9f0'); circ(c, W * 0.72 - 9, y * 0.4 + 5, 15, '#52b788'); }
     else { G.gfx.sun(c, W * 0.14, y * 0.42, 28, t); for (let i = 0; i < 4; i++) G.gfx.cloud(c, ((i * 0.31 - camX * 0.00012 + t * 0.004) % 1.3 + 1.3) % 1.3 * W - W * 0.15, y * (0.2 + 0.13 * i), 28, 0.75); }
