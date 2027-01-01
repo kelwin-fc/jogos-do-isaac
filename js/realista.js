@@ -21,7 +21,7 @@
    Os jogos da Nicole ficam sempre no modo normal. Nos de Lego não há grão, porque são de plástico. */
 (function () {
   const R = G.real, TAU = Math.PI * 2;
-  const NUNCA = { legos: 1, caezinhos: 1, natalnicole: 1, historias: 1, comando: 1 };
+  const NUNCA = { fantasminhas: 1, pizzadino: 1, legos: 1, caezinhos: 1, natalnicole: 1, historias: 1, comando: 1 };
   const PLASTICO = { marvel: 1, casamarvel: 1, corridamarvel: 1, mauzoes: 1, ninjaslego: 1, ninjavermelho: 1, cacadores: 1, morcegonegro: 1, navebranca: 1, navelego: 1, starwars: 1, halloween: 1 };
   try { G.modo = localStorage.getItem('isaacModo') === 'realista' ? 'realista' : 'normal'; } catch (e) { G.modo = 'normal'; }
   R.serve = function (nome) { return G.modo === 'realista' && !NUNCA[nome]; };
@@ -97,9 +97,10 @@
   /* ---------------- que material é ---------------- */
   // cada cena pode dizer o que é: folhagem (as bolas verdes são copas), semCeu, e trocar materiais { verde: 'folhas' }
   const CENAS = R.cenas = {
-    carrinhos: { semAgua: true, semCeu: true, semNuvens: true, semEstrelas: true }, carrobranco: { semAgua: true, semCeu: true, semNuvens: true, semEstrelas: true }, ash: { aguaLisa: true }, flight: { grande: 'liso' }, luaencolhida: { grande: 'liso' }, ginastica: { grande: 'rocha' }, motas: { semAgua: true, folhagem: true },
+    bolas: { semAgua: true, semCeu: true, semNuvens: true, semEstrelas: true }, carrinhos: { semAgua: true, semCeu: true, semNuvens: true, semEstrelas: true }, carrobranco: { semAgua: true, semCeu: true, semNuvens: true, semEstrelas: true }, ash: { aguaLisa: true }, flight: { grande: 'liso' }, luaencolhida: { grande: 'liso' }, ginastica: { grande: 'rocha' }, motas: { semAgua: true, folhagem: true },
     jungle: { folhagem: true }, aranha: { folhagem: true }, lutador: { folhagem: true }, navefoguetoes: { folhaMax: 150, aguaLisa: true, folhagem: true }, carros: { folhagem: true }, drone: { folhagem: true }, leopardos: { folhagem: true },
-    dragaorobo: { folhagem: true }, casaarvore: { folhagem: true, madeira: true }, morcegos: { semNuvens: true }, bowling: { semNuvens: true, semEstrelas: true }, zumbido: { semNuvens: true }, pistolas: { seco: true }, pocoes: { folhagem: true }, velociraptor: { folhagem: true, semAgua: true }, repteis: { folhagem: true, semAgua: true }, viagem: { folhagem: true }, chita: { folhagem: true, copaMax: 110 }, lobinhos: { folhagem: true, copaMax: 110 }, policias: { folhagem: true }, carrosvoadores: { folhagem: true, copaMax: 130 }, carropraia: { folhagem: true }, mundo: { folhagem: true }, salvadores: { folhagem: true }
+    parquevivo: { folhagem: true, semAgua: true }, cobrasbebes: { semCeu: true, semNuvens: true, semAgua: true }, turmaredes: { semCeu: true, semNuvens: true, semAgua: true, semEstrelas: true }, navefininha: { semCeu: true, semNuvens: true, semAgua: true, semEstrelas: true }, espadagigante: { semCeu: true, semNuvens: true, semAgua: true, semEstrelas: true }, mestretornado: { folhagem: true, semNuvens: true, semAgua: true }, pizzadinheiro: { semNuvens: true, semAgua: true }, pistolafoguetoes: { semNuvens: true, semAgua: true }, corridabolas: { semNuvens: true, semAgua: true }, disparacarro: { semNuvens: true, aguaLisa: true }, piranhas: { semNuvens: true, aguaLisa: true },
+    dinopizza: { madeira: true, semNuvens: true }, dragaorobo: { folhagem: true }, casaarvore: { folhagem: true, madeira: true }, morcegos: { semNuvens: true }, bowling: { semNuvens: true, semEstrelas: true }, zumbido: { semNuvens: true }, pistolas: { seco: true }, pocoes: { folhagem: true }, velociraptor: { folhagem: true, semAgua: true }, repteis: { folhagem: true, semAgua: true }, viagem: { folhagem: true }, chita: { folhagem: true, copaMax: 110 }, lobinhos: { folhagem: true, copaMax: 110 }, policias: { folhagem: true }, carrosvoadores: { folhagem: true, copaMax: 130 }, carropraia: { folhagem: true }, mundo: { folhagem: true }, salvadores: { folhagem: true }
   }; let afina = {};
   R.arruma = function (nome) { afina = CENAS[nome] || {}; R.folhagem = !!afina.folhagem; R.aguaLisa = !!afina.aguaLisa; if (afina.semCeu) R.ceuFeito = true; };
   // quem desenha em medidas do ecrã diz aqui onde vai a câmara (em pontos do ecrã)

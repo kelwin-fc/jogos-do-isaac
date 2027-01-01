@@ -1250,3 +1250,7 @@ body.scene-morcegonegro.mn-mar #btnDoor { right: calc(132px + env(safe-area-inse
 #btnPlayCarrosVoadores { background: linear-gradient(#ffd60a, #1e6fd9); }
 #btnPlayAranhaVerde { background: linear-gradient(#7CFC00, #1f8f39); }
 #btnPlayPolicias { background: linear-gradient(#4361ee, #5a189a); }
+
+/* O Clássico: na escolha da equipa não há botões de jogar */
+body.classico-escolhe #btnHorn,
+body.classico-escolhe #btnFire { display: none !important; }

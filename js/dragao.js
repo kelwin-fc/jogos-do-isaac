@@ -47,7 +47,7 @@
 
     let jogadores, bola, meu, arbitro, parts, bancada, holofotes;
     let fase, ft, golos, relogio, penalti, ola, ultimoDono, trocaT, avisoT, segundaParte;
-    let ultimoGolo = DELES, livreDe = NOSSA, dica = false, ultimoCampo = null;
+    let ultimoGolo = DELES, livreDe = NOSSA, dica = false, ultimoCampo = null, posteT = null;
 
     // fases em que a bola não está a rolar (ninguém a disputa)
     function jogoParado() {
@@ -309,6 +309,7 @@
     S.update = function (dt, t) {
       ft += dt;
       ola += dt * 0.35;
+      if (posteT && (posteT.t -= dt) <= 0) posteT = null;
       avisoT = Math.max(0, avisoT - dt);
       const c = campo(), R = raioJ(), V = veloc();
 
@@ -402,11 +403,17 @@
         bate.y = lerp(bate.y, bola.y, 0.1);
         if (!penalti.batido && (G.input.justPressed('fire') || penalti.t > 8)) {
           penalti.batido = true;
-          const destino = { x: linhaAtaca(penalti.eq), y: c.cy + penalti.mira * balizaW() * 0.42 };
+          const destino = { x: linhaAtaca(penalti.eq), y: c.cy + penalti.mira * balizaW() * (cfg.poste ? 0.5 : 0.42) };
           chuta(bate, c.w * 0.72, Math.atan2(destino.y - bola.y, destino.x - bola.x));
+          // o guarda-redes escolhe um lado e atira-se: às vezes adivinha, às vezes não
+          const certo = Math.abs(penalti.mira) < 0.25 ? 0 : Math.sign(penalti.mira);
+          const errados = [-1, 0, 1].filter(function (q) { return q !== certo; });
+          penalti.salto = Math.random() < 0.38 ? certo : errados[Math.random() < 0.5 ? 0 : 1];
+          if (penalti.salto) penalti.gr.mergulho = 0.6;
         }
         if (penalti.batido) {
           penalti.pos += dt;
+          if (penalti.pos < 0.6 && !bola.dono) penalti.gr.y = lerp(penalti.gr.y, c.cy + penalti.salto * balizaW() * 0.32, 1 - Math.pow(0.000002, dt));
           if (penalti.pos > 2.4) { fase = 'jogo'; ft = 0; penalti = null; }
         }
       } else if (fase === 'defesa') {
@@ -418,7 +425,7 @@
         gr.x = linhaDefende(gr.eq) + EQ[gr.eq].dir * R * 0.5;
         if (!penalti.batido && penalti.t > 2.6) {
           penalti.batido = true;
-          const destino = { x: linhaAtaca(penalti.eq), y: c.cy + rnd(-0.42, 0.42) * balizaW() };
+          const destino = { x: linhaAtaca(penalti.eq), y: c.cy + (cfg.poste ? rnd(-0.5, 0.5) : rnd(-0.42, 0.42)) * balizaW() };
           chuta(penalti.bate, c.w * 0.6, Math.atan2(destino.y - bola.y, destino.x - bola.x));
         }
         if (penalti.batido) {
@@ -495,7 +502,8 @@
             if (p.cai > 0) continue;
             if (p === ultimoDono && bola.livre > 0) continue;   // quem chutou não se cola à bola
             if (bola.voo > 0 && ultimoDono && p.eq !== ultimoDono.eq) continue;  // pontapé de baliza no ar
-            const alcance = p.gk
+            // no penálti nosso o guarda-redes só chega onde o corpo chega (a marca é muito perto da baliza)
+            const alcance = p.gk && fase === 'penalti' ? R * 1.05 : p.gk
               ? R * (p.eq === NOSSA ? (p.mergulho > 0 ? 2.3 : 1.8) : (p.mergulho > 0 ? 2.0 : 1.6))
               : R * 1.5;
             const d = dist(p, bola);
@@ -515,7 +523,14 @@
             const lx = lado < 0 ? c.x : c.x + c.w;
             const passou = lado < 0 ? bola.x < lx + rb * 0.2 : bola.x > lx - rb * 0.2;
             if (!passou) continue;
-            if (Math.abs(bola.y - c.cy) < balizaW() / 2 && fase !== 'golo' && fase !== 'fim' && fase !== 'intervalo') {
+            const aoPoste = Math.abs(Math.abs(bola.y - c.cy) - balizaW() / 2);
+            if (cfg.poste && aoPoste < rb * 0.95 && fase !== 'golo' && fase !== 'fim' && fase !== 'intervalo') {
+              bola.x = lado < 0 ? lx + rb : lx - rb;      // ao poste! a bola volta para o campo
+              bola.vx = -bola.vx * 0.62; bola.vy += (bola.y > c.cy ? 1 : -1) * c.h * 0.16; bola.livre = 0;
+              G.audio.sfx('clong'); G.audio.sfx('multidao'); G.shake = 0.5;
+              posteT = { lado: lado, y: c.cy + (bola.y > c.cy ? 1 : -1) * balizaW() / 2, t: 1 };
+              G.banner('AO POSTE! 😮', 1600);
+            } else if (Math.abs(bola.y - c.cy) < balizaW() / 2 && fase !== 'golo' && fase !== 'fim' && fase !== 'intervalo') {
               golo(lado < 0 ? ESQUERDA : DIREITA);
             } else {
               bola.x = lado < 0 ? lx + rb : lx - rb;
@@ -968,13 +983,27 @@
     function ajuda(c) {
       if (fase === 'penalti' && penalti && !penalti.batido) {
         const cp = campo(), lx = linhaAtaca(penalti.eq);
-        const destino = cp.cy + penalti.mira * balizaW() * 0.42;
+        const destino = cp.cy + penalti.mira * balizaW() * (cfg.poste ? 0.5 : 0.42);
         c.save();
-        c.strokeStyle = 'rgba(255,209,102,.9)'; c.lineWidth = 3; c.setLineDash([8, 6]);
+        // a linha fica vermelha quando a mira está mesmo em cima do poste
+        const noPoste = cfg.poste && Math.abs(Math.abs(destino - cp.cy) - balizaW() / 2) < raioB() * 0.95;
+        c.strokeStyle = noPoste ? 'rgba(255,90,90,.95)' : 'rgba(255,209,102,.9)'; c.lineWidth = 3; c.setLineDash([8, 6]);
         c.beginPath(); c.moveTo(bola.x, bola.y); c.lineTo(lx, destino); c.stroke();
         c.setLineDash([]);
         G.gfx.star(c, lx - EQ[penalti.eq].dir * 10, destino, raioJ() * 0.4, '#ffd166', 0);
         c.restore();
+      }
+    }
+
+    // os quatro postes, redondos e bem à vista; o que levou com a bola abana
+    function postes(c) {
+      const cp = campo(), r = Math.max(4, raioB() * 0.62);
+      for (const lado of [-1, 1]) for (const s of [-1, 1]) {
+        const y = cp.cy + s * balizaW() / 2, b = posteT && posteT.lado === lado && Math.abs(posteT.y - y) < 4 ? posteT.t : 0;
+        const x = (lado < 0 ? cp.x : cp.x + cp.w) + Math.sin(b * 50) * b * r;
+        if (b) { c.fillStyle = 'rgba(255,209,102,' + b * 0.6 + ')'; c.beginPath(); c.arc(x, y, r * (4 - b * 2), 0, TAU); c.fill(); }
+        c.fillStyle = '#ffffff'; c.strokeStyle = '#7d879c'; c.lineWidth = r * 0.35;
+        c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke();
       }
     }
 
@@ -990,6 +1019,7 @@
         c.restore();
       }
       c.globalAlpha = 1;
+      if (cfg.poste) postes(c);
       ajuda(c);
       desenhaArbitro(c);
       marcaMeu(c, t);
@@ -1112,8 +1142,20 @@
     }
   });
 
+  // uma coroa dourada no relvado, quando jogamos em casa do Real Madrid
+  function coroaPintada(c, t, cp) {
+    const s = cp.h * 0.011;
+    c.save(); c.translate(cp.cx, cp.cy); c.scale(s, s); c.globalAlpha = 0.3;
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, 0, 24, 0, TAU); c.fill();
+    c.fillStyle = '#7b5fd0'; c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.fill();
+    c.fillStyle = '#ffd166'; c.beginPath(); c.moveTo(-13, 9); c.lineTo(-16, -8); c.lineTo(-7, 0); c.lineTo(0, -13);
+    c.lineTo(7, 0); c.lineTo(16, -8); c.lineTo(13, 9); c.closePath(); c.fill();
+    for (const q of [[-16, -9], [0, -14], [16, -9]]) { c.beginPath(); c.arc(q[0], q[1], 2.6, 0, TAU); c.fill(); }
+    c.restore(); c.globalAlpha = 1;
+  }
+
   // o Isaac é do Barça (ataca para a direita) e o Real Madrid é a equipa de contra
-  G.scenes.classico = criaJogo({
+  const daBarca = criaJogo({
     nossa: 'barca', deles: 'real',
     eq: {
       barca: { nome: 'BARÇA', cor: '#1f4fa8', riscas: '#a50044', nRiscas: 3, espRisca: 0.58, largRisca: 0.3,
@@ -1126,12 +1168,86 @@
     adeptos: [['#1f5fbf', 0.42], ['#a50044', 0.36], ['#ffd166', 0.1], ['#ffffff', 0.12]],
     visitantes: [['#ffffff', 0.7], ['#7b5fd0', 0.3]],
     pintura: barcaPintado,
-    intervalo: true,
+    intervalo: true, poste: true,
     txt: {
       entrada: 'BARÇA x REAL MADRID! ⚽🔵🔴', nosso: 'Barça',
       goloNosso: 'GOLO DO BARÇA! ⚽🔵🔴', goloDeles: 'Golo do Real Madrid ⚪'
     }
   });
+
+  // pedido do Isaac (2027-01-01): "um jogo do Barcelona contra o Real Madrid, que nós somos do Real Madrid,
+  // e há golo, poste, penálti, falta e tudo mais, igual". O mesmo jogo, mas em casa do Real Madrid
+  const doReal = criaJogo({
+    nossa: 'real', deles: 'barca',
+    eq: {
+      real: { nome: 'REAL MADRID', cor: '#f7f7f7', debrum: '#d4af37', calcao: '#ffffff', gk: '#39d353', dir: 1,
+        confetes: ['#ffffff', '#d4af37', '#7b5fd0'] },
+      barca: { nome: 'BARÇA', cor: '#1f4fa8', riscas: '#a50044', nRiscas: 3, espRisca: 0.58, largRisca: 0.3,
+        calcao: '#0a2f6b', gk: '#ff8c42', dir: -1, confetes: ['#1f4fa8', '#a50044', '#ffd166'] }
+    },
+    adeptos: [['#ffffff', 0.62], ['#7b5fd0', 0.24], ['#d4af37', 0.14]],
+    visitantes: [['#1f5fbf', 0.5], ['#a50044', 0.5]],
+    pintura: coroaPintada,
+    intervalo: true, poste: true,
+    txt: {
+      entrada: 'REAL MADRID x BARÇA! ⚽⚪', nosso: 'Real Madrid',
+      goloNosso: 'GOLO DO REAL MADRID! ⚽⚪', goloDeles: 'Golo do Barça 🔵🔴'
+    }
+  });
+
+  // O CLÁSSICO começa por perguntar de que equipa somos: toca-se na camisola
+  const CL = G.scenes.classico = {}, ESCOLHE = 'classico-escolhe';
+  let jogo = null, mao = 0;
+  function escolhe(i) {
+    if (jogo) return;
+    jogo = i ? doReal : daBarca; document.body.classList.remove(ESCOLHE);
+    G.audio.sfx('star'); if (G.audio.fala) G.audio.fala(i ? 'Somos do Real Madrid!' : 'Somos do Barça!');
+    jogo.enter();
+  }
+  CL.enter = function () {
+    jogo = null; mao = 0; document.body.classList.add(ESCOLHE);
+    if (G.audio.fala) G.audio.fala('De que equipa somos? Toca na camisola!');
+  };
+  CL.exit = function () { document.body.classList.remove(ESCOLHE); jogo = null; };
+  document.getElementById('game').addEventListener('pointerdown', function (e) {
+    if (!jogo && document.body.classList.contains(ESCOLHE)) escolhe(G.W >= G.H ? (e.clientX > G.W / 2 ? 1 : 0) : (e.clientY > G.H / 2 ? 1 : 0));
+  });
+  CL.update = function (dt, t) {
+    if (jogo) { jogo.update(dt, t); return; }
+    const a = G.input.axis(), m = Math.abs(a.x) > Math.abs(a.y) ? a.x : a.y;
+    if (m > 0.4) mao = 1; else if (m < -0.4) mao = 0;
+    if (G.input.justPressed('fire')) escolhe(mao);
+  };
+  function camisola(c, x, y, s, real, t) {
+    c.save(); c.translate(x, y + Math.sin(t * 2.4 + (real ? 1.6 : 0)) * s * 0.04); c.scale(s / 100, s / 100);
+    const corpo = function () {
+      c.beginPath(); c.moveTo(-18, -50); c.quadraticCurveTo(0, -38, 18, -50); c.lineTo(36, -44); c.lineTo(58, -18);
+      c.lineTo(40, -4); c.lineTo(32, -14); c.lineTo(32, 50); c.lineTo(-32, 50); c.lineTo(-32, -14); c.lineTo(-40, -4);
+      c.lineTo(-58, -18); c.lineTo(-36, -44); c.closePath();
+    };
+    c.save(); c.translate(4, 7); c.fillStyle = 'rgba(0,0,0,.3)'; corpo(); c.fill(); c.restore();
+    c.save(); corpo(); c.clip(); c.fillStyle = real ? '#fdfdfd' : '#1f4fa8'; c.fillRect(-60, -60, 120, 120);
+    if (!real) { c.fillStyle = '#a50044'; for (let i = -2; i < 3; i++) c.fillRect(i * 24 - 6, -60, 12, 120); }
+    c.restore(); c.strokeStyle = real ? '#d4af37' : '#ffd166'; c.lineWidth = 3.5; c.lineJoin = 'round'; corpo(); c.stroke();
+    G.gfx.label(c, '8', 0, 8, 44, real ? '#4b3a9a' : '#ffd166', 'center', 'none'); c.restore();
+  }
+  CL.draw = function (c, t) {
+    if (jogo) { jogo.draw(c, t); return; }
+    const W = G.W, H = G.H, deit = W >= H, s = deit ? Math.min(W * 0.26, H * 0.46) : Math.min(W * 0.5, H * 0.24);
+    for (let i = 0; i < 2; i++) {
+      const x = deit ? i * W / 2 : 0, y = deit ? 0 : i * H / 2, w = deit ? W / 2 : W, h = deit ? H : H / 2;
+      const g = c.createLinearGradient(x, y, x, y + h);
+      g.addColorStop(0, i ? '#8f7ad8' : '#1f4fa8'); g.addColorStop(1, i ? '#3d2f7a' : '#6b0a34');
+      c.fillStyle = g; c.fillRect(x, y, w, h);
+      if (i === mao) { c.fillStyle = 'rgba(255,255,255,' + (0.06 + 0.05 * Math.sin(t * 5)) + ')'; c.fillRect(x, y, w, h); }
+      const cy = y + h * (deit ? 0.55 : i ? 0.47 : 0.56);
+      camisola(c, x + w / 2, cy, s, !!i, t);
+      G.gfx.label(c, i ? 'REAL MADRID' : 'BARÇA', x + w / 2, cy + s * 0.74, Math.min(30, w * 0.085), '#ffffff', 'center', '#1b1533');
+    }
+    G.gfx.label(c, 'DE QUE EQUIPA SOMOS?', W / 2, deit ? H * 0.13 : H * 0.14, Math.min(34, W * 0.065), '#ffd166', 'center', '#1b1533');
+  };
+  CL.debug = function () { return jogo ? jogo.debug() : { fase: 'escolhe' }; };
+  CL.api = function () { return jogo ? jogo.api() : { fase: 'escolhe', escolhe: escolhe }; };
 
   // pedido do Isaac (2026-11-11): "futebol em que eu e o meu pai, o Kelwin, jogamos e
   // marcamos golos; eu sou o Isaac e também sou o pai". Na mesma equipa estão o Isaac (o 8,
