@@ -1,6 +1,6 @@
 /* BOLAS DISPARADORAS (o Isaac e o pai, 2026-12-31): o primeiro dos quatro jogos de "misturar duas ideias".
    Isto é DISPAROS + PISTA DE BOLAS: uma bola com duas pistolas de tinta desce uma pista de berlindes gigante, com caracóis,
-   e dispara para abrir portões, partir caixas, acertar em alvos (dão turbo) e sujar as outras bolas (ficam tontas).
+   e dispara para abrir portões, acertar em alvos (dão turbo) e sujar as outras bolas (ficam tontas).
    Em 3D a sério, com js/gl3d.js. A pista é uma linha: tudo vive em (s ao longo, x para o lado, h para cima).
    Difícil mas justo: ninguém se magoa; quem cai volta à pista. Sem música. Guarda em 'isaac-bolas'. */
 (function () {
@@ -69,7 +69,9 @@
     for (let s = 95; s < T.L - 110; s += lerp(60, 42, d / 4)) {
       k++; const u = hz(k, n + 3), w = hz(k, n + 17), ab = T.ab[idx(s)], x = (w - 0.5) * 7, f = w * TAU, r = hz(k, 71 + n);
       if (u < 0.2) obs.push({ q: 'alvo', s: s, x: x * 0.6, f: f, v: 0.8 + d * 0.22 + r * 0.5 });
-      else if (u < 0.45) { const livre = Math.floor(w * 5), l2 = d < 2 ? (livre + 2) % 5 : -1; for (let i = 0; i < 5; i++) if (i !== livre && i !== l2) obs.push({ q: 'caixa', s: s, x: (i - 2) * 2.1, linha: k, livre: (livre - 2) * 2.1 }); }
+      // sem caixas (o Isaac: "podes tirar as caixas da bola disparadora?"): no lugar delas, martelos ou um fio de estrelas aos esses
+      else if (u < 0.33 && !ab) obs.push({ q: 'martelo', s: s, x: 0, f: f, v: 1.4 + d * 0.22 });
+      else if (u < 0.45) for (let i = 0; i < 6; i++) obs.push({ q: 'estrela', s: s + i * 4.5, x: Math.sin(f + i * 1.1) * 3.4 });
       else if (u < 0.63) obs.push({ q: 'portao', s: s, x: 0, f: f, v: 0.7 + d * 0.28, ab: 0 });
       else if (u < 0.78 && !ab) obs.push({ q: 'martelo', s: s, x: 0, f: f, v: 1.5 + d * 0.22 });
       else if (u < 0.9) { obs.push({ q: 'pad', s: s, x: clamp(x * 0.8, -2.4, 2.4) }); for (let i = 1; i < 5; i++) obs.push({ q: 'estrela', s: s + i * 5, x: clamp(x * 0.8, -2.4, 2.4) }); }
@@ -98,13 +100,13 @@
   // mira: a coisa mais perto da frente da bola
   function mira() {
     let m = null, mb = 1e9; const t = K.agora; const ve = function (o, x, s, h, f) { const d = s - p.s; if (d < 4 || d > 78) return; const e = Math.abs(x - p.x); if (e > f + d * 0.03) return; const b = d + e * 14; if (b < mb) { mb = b; m = { o: o, x: x, s: s, h: h }; } };
-    for (const q of obs) { if (q.foi) continue; if (q.q === 'alvo' || q.q === 'portao') { if (q.q === 'portao' && q.ab > 0.5) continue; ve(q, xDe(q, t), q.s, q.q === 'alvo' ? 1.5 : 1.7, 1.9); } else if (q.q === 'caixa') ve(q, q.x, q.s, 1, 1); } for (const r of riv) if (!r.tonto && !r.fim) ve(r, r.x, r.s, 0.9 + r.h, 1.8); return m;
+    for (const q of obs) { if (q.foi) continue; if (q.q === 'alvo' || q.q === 'portao') { if (q.q === 'portao' && q.ab > 0.5) continue; ve(q, xDe(q, t), q.s, q.q === 'alvo' ? 1.5 : 1.7, 1.9); } } for (const r of riv) if (!r.tonto && !r.fim) ve(r, r.x, r.s, 0.9 + r.h, 1.8); return m;
   }
   function xDe(q, t) { return q.q === 'alvo' ? q.x + Math.sin(t * q.v + q.f) * 2.2 : q.q === 'portao' ? Math.sin(t * q.v + q.f) * 3.3 : q.q === 'martelo' ? Math.sin(t * q.v + q.f) * 5 : q.x; }
   function acerta(q, eu) {
-    q.foi = 0.001; const g = sitio(q.s, xDe(q, K.agora), 1.5); nuvem(g, 14, q.q === 'caixa' ? '#d9a066' : '#ffd21f', 9, 0.7);
+    q.foi = 0.001; const g = sitio(q.s, xDe(q, K.agora), 1.5); nuvem(g, 14, '#ffd21f', 9, 0.7);
     if (!eu) return; p.certo++;
-    if (q.q === 'alvo') { p.turbo = Math.min(1, p.turbo + 0.28); p.est += 3; K.sfx('ping'); G.addStars(1); } else if (q.q === 'portao') { p.turbo = Math.min(1, p.turbo + 0.12); K.sfx('beep'); K.sfx('door'); } else if (q.q === 'caixa') { p.est++; K.sfx('smash'); p.turbo = Math.min(1, p.turbo + 0.025); } else { K.sfx('clong'); p.turbo = Math.min(1, p.turbo + 0.2); }
+    if (q.q === 'alvo') { p.turbo = Math.min(1, p.turbo + 0.28); p.est += 3; K.sfx('ping'); G.addStars(1); } else if (q.q === 'portao') { p.turbo = Math.min(1, p.turbo + 0.12); K.sfx('beep'); K.sfx('door'); } else { K.sfx('clong'); p.turbo = Math.min(1, p.turbo + 0.2); }
   }
   function suja(o, tt, eu) { if (o === p) { if (p.safe > 0 || p.cai) return false; p.tonto = tt; p.safe = tt + 1.6; p.v *= 0.62; K.sfx('splash'); G.shake = Math.max(G.shake || 0, 9); } else { o.tonto = tt; o.v *= 0.55; if (eu) { p.turbo = Math.min(1, p.turbo + 0.12); p.est += 2; K.sfx('boing'); p.certo++; } } return true; }
   function passoTiros(dt) {
@@ -112,7 +114,7 @@
       const s0 = z.s; z.t += dt; z.s += z.v * dt; z.x += z.vx * dt; if (z.t > 1.25) z.fim = true; const larga = z.a === 3 ? 2.4 : 0;
       if (z.eu) { const m = z.m && !z.m.o.foi ? z.m : z.m = mira(); if (m) { const x = m.o.b != null ? m.o.x : xDe(m.o, K.agora); z.x += clamp(x - z.x, -dt * (z.a === 2 ? 30 : 9), dt * (z.a === 2 ? 30 : 9)); } }
       if (Math.abs(z.x) > HW + 1) z.fim = true;
-      for (const q of obs) { if (z.fim) break; if (q.foi || q.s < s0 - 0.6 || q.s > z.s + 0.4 || q.q === 'pad' || q.q === 'estrela' || q.q === 'arma') continue; const d = Math.abs(z.x - xDe(q, K.agora)), bate = q.q === 'alvo' ? d < 1.35 + larga : q.q === 'portao' ? q.ab < 0.5 : q.q === 'caixa' ? d < 1.15 + larga : d < 1.6 + larga; if (!bate) continue; z.fim = true; if (q.q === 'portao' && d > 1.3 + larga) { nuvem(sitio(q.s - 0.5, z.x, 1.5), 5, z.c, 5, 0.5); if (z.eu) K.sfx('clong'); } else if (z.eu) { acerta(q, true); if (larga) for (const w of obs) if (!w.foi && w.q === 'caixa' && Math.abs(w.s - q.s) < 5) acerta(w, true); } }
+      for (const q of obs) { if (z.fim) break; if (q.foi || q.s < s0 - 0.6 || q.s > z.s + 0.4 || q.q === 'pad' || q.q === 'estrela' || q.q === 'arma') continue; const d = Math.abs(z.x - xDe(q, K.agora)), bate = q.q === 'alvo' ? d < 1.35 + larga : q.q === 'portao' ? q.ab < 0.5 : d < 1.6 + larga; if (!bate) continue; z.fim = true; if (q.q === 'portao' && d > 1.3 + larga) { nuvem(sitio(q.s - 0.5, z.x, 1.5), 5, z.c, 5, 0.5); if (z.eu) K.sfx('clong'); } else if (z.eu) { acerta(q, true); } }
       if (z.fim) continue; const alvo = function (o) { return z.b !== o.b && o.s > s0 - 0.9 && o.s < z.s + 0.9 && Math.abs(o.x - z.x) < 1.35 + larga && Math.abs(o.h + 0.9 - z.h) < 1.5; };
       if (z.eu) { for (const r of riv) if (!r.fim && alvo(r)) { z.fim = true; suja(r, z.a === 2 ? 2.6 : z.a === 3 ? 2 : 1.35, true); nuvem(sitio(r.s, r.x, 1 + r.h), 16, z.c, 8, 0.8); break; } } else if (fase === 'corre' && alvo(p)) { z.fim = true; if (suja(p, 0.9)) { p.tinta = 1; p.corT = z.c; nuvem(sitio(p.s, p.x, 1), 12, z.c, 7, 0.7); K.diz(K.esc(['Tinta!', 'Splash! Salta para fugir!', 'Acertaram-te!'])); } }
     }
@@ -144,7 +146,6 @@
       else if (q.q === 'pad') { if (Math.abs(d) < 2 && dx < 1.7 && alto < 0.5 && p.pad <= 0) { p.pad = 0.9; K.sfx('whoosh'); } }
       else if (q.q === 'arma') { if (Math.abs(d) < 1.7 && dx < 1.7 && alto < 2.4) { q.foi = 1; p.arma = q.a; p.esp = q.a === 3 ? 4 : 9; p.tir = 8; K.sfx('suit'); K.banner(['', '🔫🔫🔫 TINTA TRIPLA!', '🫧 BOLHAS QUE PERSEGUEM!', '🧨 CANHÃO GIGANTE!'][q.a]); } }
       else if (p.safe > 0) continue;
-      else if (q.q === 'caixa') { if (Math.abs(d) < 1.6 && dx < 1.6 && alto < 1.6) { acerta(q, false); K.sfx('smash'); if (p.uso <= 0) { p.v *= 0.66; p.safe = 0.35; G.shake = Math.max(G.shake || 0, 7); } } }
       else if (q.q === 'portao') { if (d < 1.3 && d > -1.5 && q.ab < 0.5) { q.foi = 0.001; p.v *= 0.34; p.safe = 0.8; p.tonto = 0.5; K.sfx('clong'); G.shake = 12; nuvem(sitio(q.s, p.x, 1.5), 14, '#ffffff', 8, 0.8); K.diz('Bum! Acerta no alvo do portão!'); } }
       else if (q.q === 'martelo') { if (Math.abs(d) < 1.8 && dx < 1.9 && alto < 2.3) { p.vx = Math.cos(K.agora * q.v + q.f) > 0 ? 17 : -17; p.v *= 0.6; p.vh = 5; p.ar = true; p.safe = 1.3; p.tonto = 0.5; K.sfx('clong'); G.shake = 12; } }
     }
@@ -153,7 +154,6 @@
   function rivais(dt) {
     for (const r of riv) {
       const i = idx(r.s), at = p.s - r.s; r.tt -= dt; r.f += dt; if (r.tt <= 0) { r.tt = rnd(0.9, 2.2); r.tx = rnd(-2.4, 2.4); } let x = r.tx;
-      for (const q of obs) if (q.q === 'caixa' && !q.foi && q.s > r.s && q.s - r.s < 32) { x = q.livre; break; }
       const el = at > 70 ? 3.4 : at < -95 ? -4 : at < -45 ? -1.4 : 0; let alvo = (r.bom + el + (T.S[i] - 0.11) * 45 + Math.sin(r.f * 0.7) * 1.6) * (r.tonto > 0 ? 0.42 : 1); if (r.s > T.L - 22) alvo = 0;
       r.v += clamp(alvo - r.v, -dt * 20, dt * 10); r.vx = lerp(r.vx, clamp((x - r.x) * 2.2, -7, 7) - T.K[i] * r.v * 6 + (r.tonto > 0 ? Math.sin(r.f * 22) * 4 : 0), Math.min(1, dt * 5)); rola(r, dt); r.x = clamp(r.x, -4.8, 4.8);
       for (const o of riv) if (o !== r && Math.abs(o.s - r.s) < 2 && Math.abs(o.x - r.x) < 1.9) { r.x += Math.sign(r.x - o.x || 1) * dt * 5; if (o.s > r.s) r.v = Math.min(r.v, o.v); }
@@ -223,7 +223,6 @@
     m.pistola = mk(function (o) { o.tubo([[0, 0, 0.5], [0, 0, -0.35]], 0.17, '#e8ebf2', 0.8, 0, 12); o.tubo([[0, 0, -0.35], [0, 0, -1.05]], [0.12, 0.1], '#ffffff', 1, 5, 12); o.tubo([[0, 0, -1.02], [0, 0, -1.16]], 0.14, '#ffd21f', 0.9, 7, 12); o.caixa(0, 0.2, 0, 0.09, 0.09, 0.7, '#23262f', 0.4, 0); o.caixa(0, -0.24, 0.3, 0.13, 0.36, 0.17, '#23262f', 0.4, 0); });
     m.alvo = mk(function (o) { [[1.3, '#ffffff'], [1.05, '#e01b24'], [0.78, '#ffffff'], [0.52, '#e01b24'], [0.26, '#ffe14a']].forEach(function (q, i) { disco(o, 0.03 * i + 0.1, q[0], q[1], i === 4 ? 7 : 0); }); o.tubo([[0, 0, 0.1], [0, 0, -0.2]], 1.32, '#b91c1c', 0.6, 0, 22); });
     m.asa = mk(function (o) { for (const e of [-1, 1]) o.grelha([[[e * 1.2, 0.3, 0, cor('#ffffff'), 0.4], [e * 1.2, -0.2, 0, cor('#ffffff'), 0.4]], [[e * 2.1, 0.8, 0, cor('#dbeafe'), 0.4], [e * 2, 0, 0, cor('#dbeafe'), 0.4]], [[e * 2.8, 0.6, 0, cor('#93c5fd'), 0.4], [e * 2.4, 0.2, 0, cor('#93c5fd'), 0.4]]], 0, 0.4); });
-    m.caixa = mk(function (o) { o.caixa(0, 1, 0, 1.9, 1.9, 1.9, '#d99a52', 0.25, 0); for (const y of [0.18, 1.82]) for (const e of [-1, 1]) { o.caixa(0, y, e * 0.95, 2.06, 0.3, 0.14, '#8a5a2b', 0.25, 0); o.caixa(e * 0.95, y, 0, 0.14, 0.3, 2.06, '#8a5a2b', 0.25, 0); } for (const a of [-1, 1]) for (const e of [-1, 1]) o.caixa(a * 0.93, 1, e * 0.96, 0.26, 1.9, 0.14, '#8a5a2b', 0.25, 0); });
     m.porta = [-1, 1].map(function (l) { return mk(function (o) { for (let i = 0; i < 5; i++) o.caixa(l * (0.58 + i * 1.16), 1.95, 0, 1.12, 3.9, 0.3, i % 2 ? '#ffd21f' : '#23262f', 0.5, 0); o.caixa(l * 2.9, 0.4, 0.2, 5.8, 0.3, 0.2, '#e01b24', 0.5, 0); o.caixa(l * 2.9, 3.6, 0.2, 5.8, 0.3, 0.2, '#e01b24', 0.5, 0); }); });
     m.arco = mk(function (o) { for (const e of [-1, 1]) { o.tubo([[e * 6.4, -1, 0], [e * 6.4, 5, 0]], 0.42, '#f4f6fa', 0.6, 0, 12); o.bola(e * 6.4, 5.3, 0, 0.6, 0.6, 0.6, '#ff3b30', 0.8, 7, null, 12, 9); } o.caixa(0, 4.6, 0, 12.8, 0.5, 0.5, '#f4f6fa', 0.6, 0); });
     m.pend = mk(function (o) { o.tubo([[0, 0, 0], [0, -7.2, 0]], 0.13, '#cbd5e1', 0.8, 0, 8); o.bola(0, -8, 0, 1.35, 1.35, 1.35, '#e01b24', 0.7, 0, null, 20, 14); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; o.tubo([[Math.cos(a) * 1.2, -8 + Math.sin(a) * 1.2, 0], [Math.cos(a) * 1.75, -8 + Math.sin(a) * 1.75, 0]], [0.34, 0.12], '#ffffff', 0.6, 0, 8); } });
@@ -254,7 +253,6 @@
       if (q.q === 'pad') continue; const f = q.foi || 0; if (f > 1.6 || f && (q.q === 'estrela' || q.q === 'arma')) continue; const x = xDe(q, K.agora || 0), g = sitio(q.s, q.q === 'portao' || q.q === 'martelo' ? 0 : x, 0), d = dist(g); if (d > (q.q === 'estrela' ? 130 : 330)) continue; const m = base(g), s = d < 110, h = chaoEm(q.s, x);
       if (q.q === 'estrela') ops.push({ m: M.estrela, M: V3.vezes(V3.vezes(m, V3.anda(0, h + 1.1, 0)), V3.rodaY(t * 2.6 + q.s)), sombra: s });
       else if (q.q === 'arma') ops.push({ m: M.prenda, M: V3.vezes(V3.vezes(m, V3.anda(0, h + 1.3 + Math.sin(t * 3) * 0.15, 0)), V3.rodaY(t * 1.8)), sombra: s });
-      else if (q.q === 'caixa') ops.push({ m: M.caixa, M: f ? V3.vezes(V3.vezes(m, V3.anda(Math.sign(q.x || 1) * f * 6, h + 12 * f - 16 * f * f, -f * 22)), V3.vezes(V3.rodaX(f * 7), V3.rodaZ(f * 5))) : V3.vezes(m, V3.anda(0, h, 0)), sombra: s });
       else if (q.q === 'alvo') { const N = V3.vezes(m, V3.vezes(V3.anda(0, h + 1.5 + Math.sin(t * 2 + q.f) * 0.15 + f * 12, -f * 14), V3.rodaX(f * 14))); ops.push({ m: M.alvo, M: N, sombra: s }, { m: M.asa, M: V3.vezes(N, V3.rodaX(Math.sin(t * 14) * 0.5)) }); }
       else if (q.q === 'portao') { const a = q.ab * q.ab * (3 - 2 * q.ab) * 5.4; ops.push({ m: M.arco, M: m, sombra: s }); if (q.ab < 0.97) { ops.push({ m: M.porta[0], M: V3.vezes(m, V3.anda(-a, 0, 0)), sombra: s }, { m: M.porta[1], M: V3.vezes(m, V3.anda(a, 0, 0)), sombra: s }); if (q.ab < 0.3) ops.push({ m: M.alvo, M: V3.vezes(m, V3.anda(x, 1.85, 0.35)) }); } }
       else { ops.push({ m: M.trave, M: m, sombra: s }); ops.push({ m: M.pend, M: V3.vezes(V3.vezes(m, V3.anda(0, 9.4 + f * 8, 0)), V3.rodaZ(Math.asin(clamp(x / 8, -1, 1)) * (1 + f * 2))), sombra: s }); }
