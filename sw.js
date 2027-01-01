@@ -6,7 +6,7 @@
    - Imagens dos Pokémon (PokeAPI): guardam-se à medida que aparecem, para os
      Pokémon que já saíram também se verem sem internet.
    Ao acrescentar um ficheiro .js novo ao jogo, juntá-lo à lista JOGO. */
-const CACHE = 'jogos-isaac-v135';
+const CACHE = 'jogos-isaac-v136';
 const IMAGENS = 'jogos-isaac-pokemon-v1';
 const JOGO = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
@@ -65,7 +65,7 @@ const JOGO = [
   'js/carropraia.js',
   'js/gl3d.js',
   'js/carro3d.js',
-  'js/carrobranco.js', 'js/policia3d.js', 'js/aviao3d.js', 'js/carrinhos3d.js', 'js/carrinhos.js', 'js/bolas.js', 'js/pizzadino.js', 'js/ninjapistolas.js', 'js/dinopizza.js', 'js/aventura.js', 'js/dragaopistas.js', 'js/mestretornado.js', 'js/parquevivo.js', 'js/cobrasbebes.js', 'js/piranhas.js', 'js/pizzadinheiro.js', 'js/corridabolas.js', 'js/pistolafoguetoes.js', 'js/disparacarro.js', 'js/espadagigante.js', 'js/fantasminhas.js', 'js/navefininha.js', 'js/turmaredes.js',
+  'js/carrobranco.js', 'js/policia3d.js', 'js/aviao3d.js', 'js/mauzoesdoar.js', 'js/carrinhos3d.js', 'js/carrinhos.js', 'js/bolas.js', 'js/pizzadino.js', 'js/ninjapistolas.js', 'js/dinopizza.js', 'js/aventura.js', 'js/dragaopistas.js', 'js/mestretornado.js', 'js/parquevivo.js', 'js/cobrasbebes.js', 'js/piranhas.js', 'js/pizzadinheiro.js', 'js/corridabolas.js', 'js/pistolafoguetoes.js', 'js/disparacarro.js', 'js/espadagigante.js', 'js/fantasminhas.js', 'js/navefininha.js', 'js/turmaredes.js',
   'js/mototerra.js',
   'js/golfinho.js', 'js/basilisco.js', 'js/navelego.js',
   'js/dinos.js',

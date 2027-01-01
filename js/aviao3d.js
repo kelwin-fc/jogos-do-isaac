@@ -382,5 +382,6 @@
     }
   }
   S.api = function () { return { p: p, D: D, W3: W3, fase: fase, ft: ft, pass: pass, M: M, LEG: LEG, RW: RW, MEIA: MEIA, altura: altura, qual: qual, nota: nota, Q: Q, bate: bate, embarca: embarca, paraPista: paraPista, chegou: chegou, vista: function (v) { vista = v; }, vai: function (t, n) { D.terra = t; if (n) D.n = n; prepara(); } }; };
+  G.aero3D = { sm: sm, hz: hz, mancha: mancha, dados: dados, corChao: corChao, asa: asa, nuvem: nuvem };      // Os Mauzões do Ar usam o mesmo chão e as mesmas asas
   G.scenes.aviao3d = S;
 })();
