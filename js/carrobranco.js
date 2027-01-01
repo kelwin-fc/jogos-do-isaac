@@ -156,14 +156,14 @@ G.criaCorrida = function (CENA, GUARDA, TECLAS, PECAS) {
   function blocos(i, tudo) { const c = Math.floor(i / CH), quero = []; for (let k = c - 1; k <= c + 6; k++) if (k >= 0 && (k + 1) * CH <= TOT) quero.push(k); for (const k in M.blocos) if (quero.indexOf(+k) < 0) deitaBloco(k); let feito = 0; for (const k of quero) if (!M.blocos[k] && (tudo || feito < 1)) { M.blocos[k] = constroi(k); feito++; } return quero; }
 
   /* ---------------- começar ---------------- */
-  function guarda() { K.guarda(GUARDA, { n: D.n, km: Math.round(D.km * 10) / 10, quem: D.quem, terra: D.terra, taca: D.taca, teto: D.teto, vista: vista, din: D.din || undefined, moto: D.moto || undefined }); }
+  function guarda() { K.guarda(GUARDA, { n: D.n, km: Math.round(D.km * 10) / 10, quem: D.quem, terra: D.terra, taca: D.taca, teto: D.teto, vista: vista, din: D.din || undefined, moto: D.moto || undefined, mot: D.mot || undefined }); }
   function prepara() {
     geraEstrada(D.n); if (M) { for (const k in M.blocos) deitaBloco(k); }
     const s0 = (I0 + D.terra * LT) * DS - 14; p = { s: s0, x: 1.8, v: 0, psi: 0, y: 0, vy: 0, ar: false, arT: 0, st: 0, pit: 0, rol: 0, tur: 0.5, uso: 0, bate: 0, agua: 0, feliz: 0, desl: 0, rodas: 0, mola: 0, saltos: 0, maior: 0, puxa: 0, salvo: 0, pat: 0, der: 0, trv: 0, vir: 0 }; riscos = []; riscoNovo = true; p.y = chaoEm(p.s, p.x);
     riv = RIVAIS.map(function (q, i) { return { nome: q.n, c: cor(q.c), num: ORDEM[i], s: s0 + 8 + i * 7.5, x: i % 2 ? 2.6 : -2.6, v: 0, y: 0, alvo: 0, jeito: [0.2, 0.62, 0.35, 1, 0.5, 0.8, 0.05][i], quem: i === 6 ? 3 : 4 + i % 2, psi: 0, rodas: 0, air: 0 }; }); riv.forEach(function (r) { r.y = r.base = chaoEm(r.s, r.x); });
     if (D.quem === 3) { riv[6].nome = 'ISAAC'; riv[6].quem = 0; } if (P) P.prepara(); fumo = []; hc = TH[Math.floor(s0 / DS)]; tempo = 0; fg = { s: p.s, alt: p.y }; avisos = {}; chega = 0; lugar = 8; conta = 0; K.reset();
   }
-  S.enter = function () { const g = K.le(GUARDA, {}) || {}; D = { n: Math.max(1, g.n || 1), km: g.km || 0, quem: clamp(g.quem | 0, 0, 3), terra: clamp(g.terra | 0, 0, NT - 1), taca: g.taca || 0, teto: !!g.teto, din: g.din || 0, moto: !!g.moto }; tk = D.teto ? 1 : 0; vista = clamp(g.vista | 0, 0, 4); fase = 'menu'; ft = 0; prepara(); K.diz(P ? P.ola : 'Um carro de corrida branco! Quem é que conduz hoje?', true); };
+  S.enter = function () { const g = K.le(GUARDA, {}) || {}; D = { n: Math.max(1, g.n || 1), km: g.km || 0, quem: clamp(g.quem | 0, 0, 3), terra: clamp(g.terra | 0, 0, NT - 1), taca: g.taca || 0, teto: !!g.teto, din: g.din || 0, moto: !!g.moto, mot: clamp(g.mot | 0, 0, 2) }; tk = D.teto ? 1 : 0; vista = clamp(g.vista | 0, 0, 4); fase = 'menu'; ft = 0; prepara(); K.diz(P ? P.ola : 'Um carro de corrida branco! Quem é que conduz hoje?', true); };
   S.exit = function () { if (D) guarda(); if (G.audio.engineSet) G.audio.engineSet(0); };
   function parte() { fase = 'grelha'; ft = 0; conta = 4; K.sfx('vroom'); K.diz('Preparar!', true); guarda(); }
 
@@ -219,7 +219,7 @@ G.criaCorrida = function (CENA, GUARDA, TECLAS, PECAS) {
   function conduz(dt) {
     const i = Math.floor(p.s / DS), m = mistura(i), neve = m[0] === 3, e = K.eixo('volante'), alvo = e.x; p.st += clamp(alvo - p.st, -dt * 5.5, dt * 5.5);
     p.uso = Math.max(0, p.uso - dt * 3); const turbo = K.segura('turbo') && p.tur > 0.01 && !p.agua; if (turbo) { p.tur = Math.max(0, p.tur - dt * 0.3); if (p.uso < 0.2) K.sfx('whoosh'); p.uso = 1; } else p.tur = Math.min(1, p.tur + dt * 0.018);
-    const trava = K.segura('trava') || e.y > 0.75, fora = Math.abs(p.x) > 7.3, q = noSitio(p.s, p.x), cone = p.puxa > 0 ? 4 : 0; let vm = (turbo ? 96 : 77) + cone + (naMota() ? 6 : 0); if (fora) vm = terraDe(i) === 2 ? 62 : 36;
+    const trava = K.segura('trava') || e.y > 0.75, fora = Math.abs(p.x) > 7.3, q = noSitio(p.s, p.x), cone = p.puxa > 0 ? 4 : 0; let vm = (turbo ? 96 : 77) + cone + (naMota() ? 6 : 0); if (fora && !(naMota() && D.mot === 1)) vm = terraDe(i) === 2 ? 62 : 36;
     if (P && P.conduz(dt)) return; if (p.box) { naBox(dt); return; }
     if (p.mar) { escolheMar(); if (p.agua > 0) { if (p.modo) sobreAgua(dt, turbo); else mergulha(dt, turbo); return; } }
     // o botão do mar: o carro salta da estrada para a água
